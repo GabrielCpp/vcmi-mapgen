@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -10,8 +11,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from vcmi_mapgen.cli.decisions import write_decisions
+from vcmi_mapgen.cli.provenance import PROJECT_LINK, generator_version
 from vcmi_mapgen.cli.settings import Settings
-from vcmi_mapgen.cli.steps import DEFAULT_FRONT, DEFAULT_VEGETATION, StepConfig, build_steps
+from vcmi_mapgen.cli.steps import (
+    DEFAULT_FRONT,
+    DEFAULT_VEGETATION,
+    DEFAULT_WATER,
+    StepConfig,
+    build_steps,
+)
 from vcmi_mapgen.core.grid.pockets import Pockets
 from vcmi_mapgen.core.model import MapState, Zone
 from vcmi_mapgen.core.pipeline import Pipeline
@@ -46,6 +54,7 @@ from vcmi_mapgen.vcmi.content.enabled import (
 from vcmi_mapgen.vcmi.content.manifest import read_manifests
 from vcmi_mapgen.vcmi.content.mods import load_mods
 from vcmi_mapgen.vcmi.content.sprites import SpriteSource
+from vcmi_mapgen.vcmi.export import Provenance
 from vcmi_mapgen.vcmi.formats.lod import lod
 from vcmi_mapgen.vcmi.formats.vmap import PLAYER_COLOURS
 from vcmi_mapgen.vcmi.install import VcmiInstall
@@ -280,6 +289,33 @@ def run_record(opts: GenerateOptions) -> dict[str, object]:
     return record
 
 
+def replay_flags(opts: GenerateOptions) -> str:
+    """The ``generate`` arguments that rebuild the map: the seed, the size and the players,
+    then each flag whose value differs from the ``generate`` default."""
+    mods = " ".join(sorted(opts.content.mods))
+    banned = " ".join(shlex.quote(b) for b in sorted(opts.content.banned))
+    flags = (
+        (f"--water-mode {opts.water_mode}", opts.water_mode != DEFAULT_WATER),
+        ("--subterrain", opts.subterrain),
+        (f"--teams {shlex.quote(opts.teams)}", opts.teams != "ffa"),
+        (f"--front {opts.front}", opts.front != DEFAULT_FRONT),
+        (f"--vegetation {opts.vegetation}", opts.vegetation != DEFAULT_VEGETATION),
+        (f"--density {opts.density}", opts.density != 1.0),
+        (f"--spread {opts.spread}", opts.spread != 1.0),
+        (f"--zone-spread {opts.zone_spread}", opts.zone_spread != 0.0),
+        (f"--mods {mods}", bool(mods)),
+        (f"--ban {banned}", bool(banned)),
+    )
+    parts = [f"--seed {opts.seed}", f"--size {opts.size}", f"--players {opts.players}"]
+    parts.extend(text for text, changed in flags if changed)
+    return f"generate {' '.join(parts)}"
+
+
+def provenance_of(root: Path, opts: GenerateOptions) -> Provenance:
+    """The generator version at ``root``, the project link and the replay flags of ``opts``."""
+    return Provenance(generator_version(root), PROJECT_LINK, replay_flags(opts))
+
+
 def write_run(folder: Path, opts: GenerateOptions) -> Path:
     """Write ``run.json`` into the map's folder and return its path."""
     path = folder / "run.json"
@@ -349,7 +385,7 @@ def write_topology(folder: Path, places: PlaceMap, guards: DoorGuards) -> Path:
     return path
 
 
-def generate(install: VcmiInstall, settings: Settings, opts: GenerateOptions) -> None:
+def generate(install: VcmiInstall, settings: Settings, opts: GenerateOptions) -> Path:
     renderers = _parse_renderers(opts.renderers)
     if opts.install and "vmap" not in renderers:
         sys.exit("--install needs the vmap renderer")
@@ -417,9 +453,11 @@ def generate(install: VcmiInstall, settings: Settings, opts: GenerateOptions) ->
             f"{stem}.vmap",
             name=opts.name or f"pp-map s{opts.seed}",
             teams_spec=opts.teams,
+            provenance=provenance_of(settings.root, opts),
         )
         if map_state.player_towns:
             print(f"  playable: {len(map_state.player_towns)} players, victory=defeat-all")
         print(f"  {vmap}")
         if opts.install:
             print(f"  installed: {install_map(vmap, install)}")
+    return folder

@@ -17,9 +17,11 @@ from vcmi_mapgen.cli.generate import (
     install_map,
     map_folder,
     parse_overlays,
+    replay_flags,
     write_run,
     write_topology,
 )
+from vcmi_mapgen.cli.provenance import generator_version
 from vcmi_mapgen.core.model import Footprint, PlacedObject, Role
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.steps.doors.result import DoorGuard, DoorGuards, Shortfall, ShortPair
@@ -159,3 +161,35 @@ def test_topology_json_holds_the_adjacency_the_territories_the_doors_and_the_riv
         },
         "rivals": [{"players": [0, 1], "days": 5, "reason": "sea"}],
     }
+
+
+def test_replay_flags_name_only_the_seed_the_size_and_the_players_by_default() -> None:
+    opts = replace(OPTS, teams="ffa")
+    assert replay_flags(opts) == "generate --seed 3 --size 72 --players 2"
+
+
+def test_replay_flags_name_each_flag_that_leaves_its_default() -> None:
+    opts = replace(
+        OPTS,
+        seed=7,
+        size=144,
+        players=6,
+        teams="ffa",
+        water_mode="none",
+        subterrain=True,
+        front="planned",
+    )
+    assert replay_flags(opts) == (
+        "generate --seed 7 --size 144 --players 6 --water-mode none --subterrain --front planned"
+    )
+
+
+def test_replay_flags_name_the_mods_and_the_bans() -> None:
+    content = ContentSetting(frozenset({"hota"}), frozenset({"pandoraBox", "angel"}))
+    opts = replace(OPTS, teams="ffa", content=content, density=0.5)
+    assert replay_flags(opts).endswith("--density 0.5 --mods hota --ban angel pandoraBox")
+
+
+def test_generator_version_is_the_version_alone_outside_a_git_repo(tmp_path: Path) -> None:
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.2.3"\n')
+    assert generator_version(tmp_path) == "vcmi-mapgen 1.2.3"

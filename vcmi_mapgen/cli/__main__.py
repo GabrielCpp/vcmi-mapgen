@@ -185,7 +185,7 @@ def cmd_audit(args: Args) -> None:
 
 def cmd_generate(args: Args) -> None:
     settings = load_settings()
-    generate(
+    _ = generate(
         _open_catalog(settings),
         settings,
         GenerateOptions(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject
 from vcmi_mapgen.vcmi.catalog import objects as OB
 from vcmi_mapgen.vcmi.content.mods import NO_MODS, ModContent
@@ -14,6 +16,20 @@ from vcmi_mapgen.vcmi.players import main_town
 from vcmi_mapgen.vcmi.tiles import TilerTables, tile_strings
 
 ALL_SIDES: tuple[str, ...] = ("+++", "+-+", "+++")
+
+
+@dataclass(frozen=True, slots=True)
+class Provenance:
+    """Who made a map and how to rebuild it: the generator and its version, the project
+    link and the ``generate`` arguments that replay the map. An empty field is left out of
+    the description."""
+
+    generator: str = ""
+    link: str = ""
+    replay: str = ""
+
+
+NO_PROVENANCE = Provenance()
 
 
 def _default_header(install: VcmiInstall | None) -> dict[str, JsonValue]:
@@ -33,9 +49,24 @@ def _default_header(install: VcmiInstall | None) -> dict[str, JsonValue]:
     return header
 
 
-def _description(doc: VM.VmapDocument, players: int) -> dict[str, JsonValue]:
+def _description(
+    doc: VM.VmapDocument, players: int, provenance: Provenance
+) -> dict[str, JsonValue]:
     levels = ", two levels" if doc.two_level else ""
-    text = f"Generated map, {doc.width}x{doc.height}{levels}, {players} players."
+    lines = [f"Generated map, {doc.width}x{doc.height}{levels}, {players} players."]
+    made = ", ".join(
+        part
+        for part in (
+            f"Made by {provenance.generator}" if provenance.generator else "",
+            provenance.link,
+        )
+        if part
+    )
+    if made:
+        lines.append(made)
+    if provenance.replay:
+        lines.append(f"Replay: {provenance.replay}")
+    text = "\n".join(lines)
     return {
         "exactStrings": [text],
         "localStrings": None,
@@ -86,12 +117,13 @@ def _objects(real: list[tuple[PlacedObject, Identity]], mods: ModContent) -> lis
     return objects
 
 
-def build_document(
+def build_document(  # noqa: PLR0913, PLR0917
     state: MapState,
     name: str,
     install: VcmiInstall | None,
     tables: TilerTables,
     mods: ModContent = NO_MODS,
+    provenance: Provenance = NO_PROVENANCE,
 ) -> VM.VmapDocument:
     """A finished MapState -> a full, writable VmapDocument: tiles each level's terrain
     and roads with ``tables``, derives each object's VCMI
@@ -172,5 +204,5 @@ def build_document(
             pl.main_town = None
             pl.can_play = "false"
     wired = sum(pl.can_play != "false" for pl in doc.players)
-    doc.extra["description"] = _description(doc, len(state.player_towns) or wired)
+    doc.extra["description"] = _description(doc, len(state.player_towns) or wired, provenance)
     return doc

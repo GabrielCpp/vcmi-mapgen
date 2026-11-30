@@ -11,7 +11,7 @@ from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.content.mods_test import LAIR, fair_content
-from vcmi_mapgen.vcmi.export import build_document
+from vcmi_mapgen.vcmi.export import NO_PROVENANCE, Provenance, build_document
 from vcmi_mapgen.vcmi.formats import json_value as jv
 from vcmi_mapgen.vcmi.formats import vmap as VM
 from vcmi_mapgen.vcmi.install import VcmiInstall
@@ -115,3 +115,29 @@ def test_six_players_keep_six_slots_when_the_installed_header_has_five(tmp_path:
     assert len(doc.teams or []) == 3
     description = jv.str_list(jv.as_object(doc.extra["description"]).get("exactStrings"))
     assert description == ["Generated map, 64x64, 6 players."]
+
+
+def _description_of(provenance: Provenance) -> list[str]:
+    terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
+    state = MapState(size=8, terrain={0: terrain}, objs=[])
+    doc = build_document(state, "test", None, corpus_tiler(), provenance=provenance)
+    strings = jv.str_list(jv.as_object(doc.extra["description"]).get("exactStrings"))
+    return strings[0].split("\n")
+
+
+def test_the_description_holds_the_generator_the_link_and_the_replay() -> None:
+    full = Provenance("vcmi-mapgen 0.1.0 (abc1234)", "https://example.org/p", "generate --seed 7")
+    assert _description_of(full) == [
+        "Generated map, 8x8, 0 players.",
+        "Made by vcmi-mapgen 0.1.0 (abc1234), https://example.org/p",
+        "Replay: generate --seed 7",
+    ]
+
+
+def test_the_description_without_provenance_is_the_first_line_only() -> None:
+    assert _description_of(NO_PROVENANCE) == ["Generated map, 8x8, 0 players."]
+
+
+def test_the_description_drops_the_empty_provenance_parts() -> None:
+    assert _description_of(Provenance(generator="g"))[1:] == ["Made by g"]
+    assert _description_of(Provenance(link="l"))[1:] == ["l"]
