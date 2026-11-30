@@ -1,0 +1,141 @@
+"""The judges: each reads one candidate map file and answers pass or fail with the facts
+behind the answer."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol, final
+
+from vcmi_mapgen.cli.pack.lineup import Recipe
+from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
+from vcmi_mapgen.core.reading.promise import OWN_MINE_RES, PROMISE_DAYS, Promise, promise_from
+from vcmi_mapgen.vcmi.formats import json_value as jv
+from vcmi_mapgen.vcmi.load import load_map, map_owners
+
+CLAIM_HORIZON = 40
+PLAY_AI = "Nullkiller2"
+RUNNER_GRACE = 600
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """One judge's answer on one candidate."""
+
+    judge: str
+    passed: bool
+    facts: dict[str, float | int | str]
+
+
+class Judge(Protocol):
+    name: str
+
+    def judge(self, vmap: Path, recipe: Recipe) -> Verdict: ...
+
+
+def reading_reason(
+    seats: int, players: int, fair_share: float | None, floor: float, worst_days: int | None
+) -> str:
+    """The first failed check of the reading judge, empty when the map passes: the town owners
+    differ from the players asked for, the weakest seat claims under ``floor`` of the
+    strongest, or a seat reaches no sawmill or ore pit within PROMISE_DAYS."""
+    if seats != players:
+        return f"{seats} seats, {players} asked"
+    if fair_share is None or fair_share < floor:
+        share = "none" if fair_share is None else f"{fair_share:.3f}"
+        return f"fair share {share} under {floor}"
+    if worst_days is None or worst_days > PROMISE_DAYS:
+        reached = "never" if worst_days is None else f"{worst_days} days"
+        return f"a seat reaches its wood or ore {reached}, limit {PROMISE_DAYS}"
+    return ""
+
+
+def worst_mine_days(promise: Promise) -> int | None:
+    """The longest walk any seat has to a basic mine, None when a seat never reaches one."""
+    found = [d for per in promise.days for d in per.values()]
+    if not found or any(d is None for d in found):
+        return None
+    return max(d for d in found if d is not None)
+
+
+@final
+class ReadingJudge:
+    """Reads the fairness and the mine promise off the written file."""
+
+    name: str = "reading"
+
+    def __init__(self, catalog: Catalog, toll: Sequence[int], fair_floor: float) -> None:
+        self.catalog = catalog
+        self.toll = toll
+        self.fair_floor = fair_floor
+
+    def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
+        state = load_map(str(vmap))
+        owners = map_owners(str(vmap))
+        maps = owner_maps(self.catalog, state, owners, self.toll)
+        claims = claims_of(self.catalog, state, maps)
+        share = worst_share(claims, CLAIM_HORIZON)
+        days = worst_mine_days(promise_from(self.catalog, state.objs, maps, OWN_MINE_RES))
+        seats = len(set(owners.values()))
+        reason = reading_reason(seats, recipe.players, share, self.fair_floor, days)
+        facts: dict[str, float | int | str] = {
+            "seats": seats,
+            "fair_share": -1.0 if share is None else round(share, 3),
+            "worst_mine_days": -1 if days is None else days,
+        }
+        if reason:
+            facts["reason"] = reason
+        return Verdict(self.name, not reason, facts)
+
+
+@final
+class PlayJudge:
+    """Plays the map with AI seats to ``days`` through the arena runner."""
+
+    name: str = "play"
+
+    def __init__(self, runner: Path, days: int, timeout: int) -> None:
+        self.runner = runner
+        self.days = days
+        self.timeout = timeout
+
+    def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
+        run_folder = vmap.parent / f"play_{vmap.stem}"
+        command = [
+            sys.executable,
+            str(self.runner),
+            "--map",
+            str(vmap),
+            "--ai",
+            *[PLAY_AI] * recipe.players,
+            "--days",
+            str(self.days),
+            "--out",
+            str(run_folder),
+            "--timeout",
+            str(self.timeout),
+        ]
+        try:
+            done = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=self.timeout + RUNNER_GRACE,
+            )
+        except subprocess.TimeoutExpired:
+            return Verdict(self.name, False, {"reason": "the runner did not return"})
+        facts: dict[str, float | int | str] = {}
+        result = run_folder / "result.json"
+        if result.exists():
+            record = jv.as_object(jv.loads(result.read_text(encoding="utf-8")))
+            facts = {
+                key: value
+                for key in ("seconds", "lastDay", "exit")
+                if isinstance(value := record.get(key), int | float | str)
+            }
+        return Verdict(self.name, done.returncode == 0, facts)

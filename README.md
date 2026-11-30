@@ -183,6 +183,24 @@ It saves the piece beside the input as `<name>_crop_<x>_<y>_r<n>.png`, or at `--
 uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 out/ppmap_s1029_144/surface.png
 ```
 
+### Build a map pack
+
+`pack` fills a numbered line-up of maps and writes them as one VCMI mod folder. It tries up to
+`--attempts` seeds per slot and keeps the first map that passes the gate. The gate has two
+judges. The reading judge checks that the weakest seat claims at least `--fair` of the
+strongest seat's value over 40 hero-days, and that every seat reaches wood and ore within
+14 days. The play judge runs one AI-only game to day `--days` through the arena runner.
+A slot with no passing map stays empty and the summary names it. A rerun skips the slots it
+already kept. Each map's description holds the project link, the generator version and the
+`generate` flags that rebuild it.
+
+```bash
+uv run python -m vcmi_mapgen.cli pack --sizes 36 --count 7 --jobs 4 --no-play --out out/map-pack-probe
+```
+
+`--arena` (or `VCMI_ARENA`) names the arena runner, which needs Docker. `--no-play` skips the
+play judge and the mod record says so.
+
 ## Map
 
 - `vcmi_mapgen/`: the Python package. It generates, renders and reads maps, and extracts the corpus.

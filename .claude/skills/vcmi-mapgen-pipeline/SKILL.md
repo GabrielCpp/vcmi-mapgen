@@ -136,6 +136,8 @@ a sampler from `SAMPLERS` in `cli/steps.py`. A second algorithm for part of a st
 variant of a role the step takes in its constructor, as `VegetationStep` takes a
 `Sampler`. The step stays one class and publishes the same values, so the later steps
 never know which variant ran. Never subclass a step to swap an algorithm.
+`pack` calls `generate` once per candidate and judges each written file, so it builds the
+pipeline only through `generate`.
 `render-ontology` renders the object catalog through `renderers/ontology_render.py`. It
 builds no pipeline and never touches a generated map. `crop` builds none either. It reads
 a PNG that `generate` already wrote and cuts it to the tiles around one tile.

@@ -36,6 +36,11 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     on a `.vmap`, a corpus map or a seed generated in memory. `crop.py` cuts a map PNG
     down to the tiles around one tile. `inspect_territories.py`
     prints the same map's territories, their doors and an ASCII map of them.
+    `provenance.py` holds the project link and the generator version that `generate` writes
+    into each map's description beside the flags that replay it. `pack/` fills a VCMI map mod:
+    `lineup.py` gives each numbered slot of a size its recipe, `select.py` tries seeds on a
+    slot until one passes every judge in `judge.py`, `mod.py` writes the mod folder, and
+    `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.
     - `catalog.py`: the `Catalog` port, the only way the core learns about objects.
@@ -124,6 +129,7 @@ uv run python -m vcmi_mapgen.cli readings --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
 uv run python -m vcmi_mapgen.cli readings --seeds 1 2 3 --size 144 --players 6
 uv run python -m vcmi_mapgen.cli effort-report --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
 uv run python -m vcmi_mapgen.cli patch-report --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
+uv run python -m vcmi_mapgen.cli pack --sizes 36 --count 7 --jobs 4 --no-play --out out/map-pack-probe
 uv run python -m vcmi_mapgen.cli inspect --seed 25 --size 72 route P0 P1 --verbose
 uv run python -m vcmi_mapgen.cli inspect --corpus "All for One" tile 23,8
 uv run python -m vcmi_mapgen.cli inspect --corpus "All for One" territories

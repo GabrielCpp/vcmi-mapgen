@@ -5,6 +5,9 @@ Subcommands:
                      (CLI-selectable overlays, renderers, stop point and vegetation
                      sampler). `--mods` enables mods with their dependencies and `--ban`
                      keeps named objects, artifacts, spells and creatures off.
+  pack            -> fill a VCMI map mod with generated maps: for each numbered slot of each
+                     size, try seeds until one passes the fairness reading, the two-week mine
+                     check and an AI game to day 28, then write the mod folder.
   render-vegetation -> run the pipeline through vegetation and save terrain-and-vegetation
                      PNGs for a few seeds, with either vegetation sampler.
   render-ontology -> render one sprite (+ passability mask overlay) per documented
@@ -75,6 +78,7 @@ from vcmi_mapgen.cli.inspect_map import (
 )
 from vcmi_mapgen.cli.inspect_territories import territory_lines
 from vcmi_mapgen.cli.mine_stats import MINERS, mine_stats
+from vcmi_mapgen.cli.pack.run import PackOptions, pack
 from vcmi_mapgen.cli.patch_report import patch_report
 from vcmi_mapgen.cli.readings import readings
 from vcmi_mapgen.cli.render_sprites import render_sprites
@@ -148,6 +152,16 @@ class Args(argparse.Namespace):
     verbose: bool = False
     png: str = ""
     tiles_around: int = 20
+    sizes: Sequence[int] = ()
+    count: int = 50
+    jobs: int = 4
+    attempts: int = 8
+    fair: float = 0.5
+    arena: str | None = None
+    no_play: bool = False
+    days: int = 28
+    play_timeout: int = 1800
+    author: str = "vcmi-mapgen"
 
 
 def _open_catalog(settings: Settings) -> VcmiInstall:
@@ -208,6 +222,30 @@ def cmd_generate(args: Args) -> None:
             front=args.front,
         ),
     )
+
+
+def cmd_pack(args: Args) -> None:
+    settings = load_settings()
+    arena = None if args.no_play else args.arena or settings.env.get("VCMI_ARENA")
+    if not args.no_play and not arena:
+        raise SystemExit(
+            "pack plays each map: give the arena runner with --arena or skip it with --no-play"
+        )
+    install = _open_catalog(settings)
+    out = Path(args.out) if args.out else settings.out_dir / "map-pack"
+    opts = PackOptions(
+        sizes=tuple(args.sizes),
+        count=args.count,
+        jobs=args.jobs,
+        attempts=args.attempts,
+        fair_floor=args.fair,
+        arena=Path(arena) if arena else None,
+        days=args.days,
+        play_timeout=args.play_timeout,
+        out=out,
+        author=args.author,
+    )
+    raise SystemExit(pack(install, settings, opts))
 
 
 def cmd_render_vegetation(args: Args) -> None:
@@ -600,6 +638,35 @@ def main() -> None:
     )
     _ = pte.add_argument("--level", type=int, default=0, help="0=surface, 1=underground")
     _ = pin.set_defaults(func=cmd_inspect)
+
+    pk = sub.add_parser(
+        "pack",
+        help="fill a VCMI map mod with generated maps that pass the fairness reading, the mine "
+        + "check and an AI game",
+    )
+    _ = pk.add_argument("--sizes", type=int, nargs="+", default=[36, 72, 108, 144])
+    _ = pk.add_argument("--count", type=int, default=50, help="maps per size (default: 50)")
+    _ = pk.add_argument("--jobs", type=int, default=4, help="slots filled at once (default: 4)")
+    _ = pk.add_argument("--attempts", type=int, default=8, help="seeds tried per slot (default: 8)")
+    _ = pk.add_argument(
+        "--fair",
+        type=float,
+        default=0.5,
+        help="least share of the strongest seat's value the weakest claims in 40 days",
+    )
+    _ = pk.add_argument(
+        "--arena",
+        default=None,
+        help="the arena runner script that plays a map (default: the VCMI_ARENA variable)",
+    )
+    _ = pk.add_argument("--no-play", action="store_true", help="skip the AI game")
+    _ = pk.add_argument("--days", type=int, default=28, help="the day an AI game must reach")
+    _ = pk.add_argument(
+        "--play-timeout", type=int, default=1800, help="seconds before an AI game is stopped"
+    )
+    _ = pk.add_argument("--out", default=None, help="output folder (default: out/map-pack)")
+    _ = pk.add_argument("--author", default="vcmi-mapgen", help="the mod's author")
+    _ = pk.set_defaults(func=cmd_pack)
 
     prv = sub.add_parser(
         "render-vegetation",
