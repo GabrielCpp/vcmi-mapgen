@@ -205,3 +205,12 @@ Covers the sprite renderer (all four H3 DEF formats, decode coverage, renderer
 determinism), the point-process sampler (determinism, protected-web
 legality), gameplay placement rules, and `.vmap` export contracts. Tests that
 need the H3 data files skip when no VCMI install is present.
+
+## License
+
+The code is free software under the GNU General Public License, version 2 or
+any later version. `LICENSE` holds the text. VCMI uses the same license.
+
+The maps under `data/corpus/` are the work of their authors. They are kept here
+as source data and this license does not cover them. The files under
+`vcmi-h3m-format-reference/` come from VCMI and keep VCMI's license.
