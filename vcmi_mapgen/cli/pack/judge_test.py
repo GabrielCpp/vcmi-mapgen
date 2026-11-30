@@ -1,10 +1,14 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
-from vcmi_mapgen.cli.pack.judge import PlayJudge, reading_reason
+from vcmi_mapgen.cli.pack import judge as judge_module
+from vcmi_mapgen.cli.pack.judge import PlayJudge, ReadingJudge, Verdict, fair_floor, reading_reason
 from vcmi_mapgen.cli.pack.lineup import Recipe
+from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.vcmi.formats import json_value as jv
 
 RECIPE = Recipe(36, 3, "none", False)
@@ -34,6 +38,65 @@ def test_a_broken_mine_promise_fails(days: int | None) -> None:
 
 def test_the_mine_promise_holds_at_fourteen_days() -> None:
     assert reading_reason(3, 3, 0.9, 0.5, 14) == ""
+
+
+@pytest.mark.parametrize(("players", "floor"), [(2, 0.5), (3, 0.5), (4, 0.4), (5, 0.33), (8, 0.33)])
+def test_the_fair_floor_follows_the_seat_count(players: int, floor: float) -> None:
+    assert fair_floor(players) == floor
+
+
+def reading_verdict(
+    monkeypatch: pytest.MonkeyPatch, players: int, share: float, override: float | None
+) -> Verdict:
+    owners = {i: i for i in range(players)}
+
+    def fake_args(*_args: object) -> None:
+        return None
+
+    def fake_share(*_args: object) -> float:
+        return share
+
+    def fake_days(_promise: object) -> int:
+        return 9
+
+    def fake_load(_path: str) -> SimpleNamespace:
+        return SimpleNamespace(objs=[])
+
+    def fake_owners(_path: str) -> dict[int, int]:
+        return owners
+
+    monkeypatch.setattr(judge_module, "load_map", fake_load)
+    monkeypatch.setattr(judge_module, "map_owners", fake_owners)
+    monkeypatch.setattr(judge_module, "owner_maps", fake_args)
+    monkeypatch.setattr(judge_module, "claims_of", fake_args)
+    monkeypatch.setattr(judge_module, "worst_share", fake_share)
+    monkeypatch.setattr(judge_module, "promise_from", fake_args)
+    monkeypatch.setattr(judge_module, "worst_mine_days", fake_days)
+    recipe = Recipe(72, players, "none", False)
+    return ReadingJudge(cast(Catalog, cast(object, None)), (), override).judge(
+        Path("m.vmap"), recipe
+    )
+
+
+def test_the_table_passes_a_six_seat_map_at_035(monkeypatch: pytest.MonkeyPatch) -> None:
+    verdict = reading_verdict(monkeypatch, 6, 0.35, None)
+    assert verdict.passed
+    assert verdict.facts["fair_floor"] == 0.33
+
+
+def test_the_table_fails_a_two_seat_map_at_045(monkeypatch: pytest.MonkeyPatch) -> None:
+    verdict = reading_verdict(monkeypatch, 2, 0.45, None)
+    assert not verdict.passed
+    assert verdict.facts["fair_floor"] == 0.5
+
+
+@pytest.mark.parametrize("players", [2, 4, 6])
+def test_an_override_of_two_fails_every_seat_count(
+    monkeypatch: pytest.MonkeyPatch, players: int
+) -> None:
+    verdict = reading_verdict(monkeypatch, players, 0.9, 2.0)
+    assert not verdict.passed
+    assert verdict.facts["fair_floor"] == 2.0
 
 
 def runner(folder: Path, code: int) -> Path:

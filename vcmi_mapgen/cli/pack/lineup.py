@@ -36,7 +36,7 @@ class Mix:
         )
 
 
-_WATER_LARGE = ("topology", "islands", "topology", "topology", "islands", "topology", "topology")
+_WATER_LARGE = ("topology", "topology", "topology", "topology", "topology", "topology", "topology")
 _PLAYERS_HUGE = (6, 8, 5, 7, 4)
 _SIDES = (True, False)
 
@@ -48,12 +48,12 @@ MIXES: dict[int, Mix] = {
     ),
     72: Mix(
         (4, 2, 5, 3, 6),
-        ("topology", "none", "topology", "topology", "islands", "topology", "none"),
+        ("topology", "none", "topology", "topology", "topology", "topology", "none"),
         (True, True, False),
     ),
     108: Mix(
         (6, 4, 8, 3, 5),
-        ("topology", "topology", "islands", "topology", "none", "topology", "topology"),
+        ("topology", "topology", "topology", "topology", "none", "topology", "topology"),
         _SIDES,
     ),
     144: Mix((5, 7, 4, 6, 8), _WATER_LARGE, _SIDES),

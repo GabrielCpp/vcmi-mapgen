@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, final
+from typing import Final, Protocol, final
 
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
@@ -20,6 +20,13 @@ from vcmi_mapgen.vcmi.load import load_map, map_owners
 CLAIM_HORIZON = 40
 PLAY_AI = "Nullkiller2"
 RUNNER_GRACE = 600
+FAIR_FLOORS: Final[Mapping[int, float]] = {2: 0.5, 3: 0.5, 4: 0.4}
+MANY_SEATS_FLOOR: Final = 0.33
+
+
+def fair_floor(players: int) -> float:
+    """The least fair share a map of ``players`` seats must reach."""
+    return FAIR_FLOORS.get(players, MANY_SEATS_FLOOR)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,10 +75,10 @@ class ReadingJudge:
 
     name: str = "reading"
 
-    def __init__(self, catalog: Catalog, toll: Sequence[int], fair_floor: float) -> None:
+    def __init__(self, catalog: Catalog, toll: Sequence[int], floor: float | None) -> None:
         self.catalog = catalog
         self.toll = toll
-        self.fair_floor = fair_floor
+        self.floor = floor
 
     def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
         state = load_map(str(vmap))
@@ -81,11 +88,13 @@ class ReadingJudge:
         share = worst_share(claims, CLAIM_HORIZON)
         days = worst_mine_days(promise_from(self.catalog, state.objs, maps, OWN_MINE_RES))
         seats = len(set(owners.values()))
-        reason = reading_reason(seats, recipe.players, share, self.fair_floor, days)
+        floor = fair_floor(recipe.players) if self.floor is None else self.floor
+        reason = reading_reason(seats, recipe.players, share, floor, days)
         facts: dict[str, float | int | str] = {
             "seats": seats,
             "fair_share": -1.0 if share is None else round(share, 3),
             "worst_mine_days": -1 if days is None else days,
+            "fair_floor": floor,
         }
         if reason:
             facts["reason"] = reason

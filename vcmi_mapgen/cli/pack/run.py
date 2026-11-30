@@ -35,7 +35,7 @@ class PackOptions:
     count: int
     jobs: int
     attempts: int
-    fair_floor: float
+    fair_floor: float | None
     arena: Path | None
     days: int
     play_timeout: int

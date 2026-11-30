@@ -156,7 +156,7 @@ class Args(argparse.Namespace):
     count: int = 50
     jobs: int = 4
     attempts: int = 8
-    fair: float = 0.5
+    fair: float | None = None
     arena: str | None = None
     no_play: bool = False
     days: int = 28
@@ -651,8 +651,10 @@ def main() -> None:
     _ = pk.add_argument(
         "--fair",
         type=float,
-        default=0.5,
-        help="least share of the strongest seat's value the weakest claims in 40 days",
+        default=None,
+        help="one floor for every seat count, in place of the table by seats (2 and 3 seats "
+        + "0.5, 4 seats 0.4, more 0.33), the least share of the strongest seat's value the "
+        + "weakest claims in 40 days",
     )
     _ = pk.add_argument(
         "--arena",

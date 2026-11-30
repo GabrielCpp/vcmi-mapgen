@@ -58,3 +58,7 @@ def test_the_slots_of_a_size_start_on_distinct_seeds() -> None:
 def test_an_unknown_size_raises() -> None:
     with pytest.raises(ValueError, match="no map pack mix"):
         _ = lineup(100, 5)
+
+
+def test_no_slot_of_any_size_asks_for_islands() -> None:
+    assert all(w != "islands" for mix in MIXES.values() for w in mix.water)
