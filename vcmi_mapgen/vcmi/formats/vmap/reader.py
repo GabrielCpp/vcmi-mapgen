@@ -11,7 +11,6 @@ re-derive it from the ontology by object identity, not from this field.
 
 from __future__ import annotations
 
-import re
 import zipfile
 from functools import cache
 from pathlib import Path
@@ -47,9 +46,7 @@ class HeaderFields(TypedDict):
 
 
 def _relaxed(text: str) -> JsonValue:
-    text = re.sub(r"//[^\n]*", "", text)
-    text = re.sub(r",(\s*[}\]])", r"\1", text)
-    return jv.loads(text)
+    return jv.loads_relaxed(text)
 
 
 def _player_slot(color: str, pl: dict[str, JsonValue]) -> PlayerSlot:

@@ -87,3 +87,11 @@ def test_unmodeled_header_keys_survive_a_write_read_cycle(tmp_path: Path) -> Non
     # and it keeps surviving a second cycle
     path2 = writer.write(back, os.path.join(tmp_path, "extra2.vmap"))
     assert reader.read(path2).extra["rumors"] == rumors
+
+
+def test_a_url_in_a_header_string_survives_a_write_read_cycle(tmp_path: Path) -> None:
+    doc = _sample_doc()
+    text: list[JsonValue] = ["Made by x, https://example.org/a\nReplay: generate --seed 1"]
+    doc.extra["description"] = {"exactStrings": text}
+    path = writer.write(doc, os.path.join(tmp_path, "url.vmap"))
+    assert reader.read(path).extra["description"] == {"exactStrings": text}
