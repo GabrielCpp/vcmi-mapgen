@@ -5,7 +5,6 @@ from vcmi_mapgen.core.planning.guarding import (
     EVERY_LEVEL,
     GuardReading,
     prize_guard,
-    tier_guard,
     ward_tier,
 )
 from vcmi_mapgen.core.priors.places import PlaceContent, PlaceStats
@@ -67,10 +66,3 @@ def test_the_ward_tier_follows_the_guard_level() -> None:
     assert ward_tier(3) == "minor"
     assert ward_tier(6) == "relic"
     assert ward_tier(7) == "relic"
-
-
-def test_a_tier_takes_the_weakest_guard_that_stands_in_front_of_it() -> None:
-    assert tier_guard("treasure") == 1
-    assert tier_guard("minor") == 3
-    assert tier_guard("major") == 4
-    assert tier_guard("relic") == 6

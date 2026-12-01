@@ -25,11 +25,6 @@ def ward_tier(guard_level: int) -> ArtifactTier:
     return ART_TIER_BY_GUARD_LEVEL[min(len(ART_TIER_BY_GUARD_LEVEL), guard_level) - 1]
 
 
-def tier_guard(tier: ArtifactTier) -> int:
-    """The weakest guard level that stands in front of an artifact of ``tier``."""
-    return ART_TIER_BY_GUARD_LEVEL.index(tier) + 1
-
-
 @dataclass(frozen=True, slots=True)
 class GuardReading:
     """The corpus random-guard levels of one level, pooled by hop bin and over the whole

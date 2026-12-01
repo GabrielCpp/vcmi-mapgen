@@ -1,5 +1,9 @@
 # Fairness by compensation
 
+Status: removed on 2026-12-01. A step that reads the finished map and adds a prize is a
+repair, and the maps are now fair by how each guard and prize is priced when it is posted.
+This note stays as the record of the removed design.
+
 Disclosure: I read the gameplay placer, the claimed-value reading, the loot step and
 `global-placement.md` before this note's method loaded. Their design decisions sit in 1b
 as claims. I also measured the claimed-value gaps on today's maps before writing the

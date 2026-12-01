@@ -4,7 +4,6 @@ from vcmi_mapgen.core.pipeline import PipelineStep
 from vcmi_mapgen.core.planning.content import HopContent
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.steps import (
-    CompensationStep,
     DoorsStep,
     GameplayStep,
     GatedStep,
@@ -44,7 +43,6 @@ GENERATE_STOP_POINTS = (
     "sets",
     "scatter",
     "remote",
-    "compensation",
     "sea",
     "roads",
 )
@@ -119,7 +117,6 @@ def build_steps(priors: Priors, config: StepConfig) -> list[tuple[str, PipelineS
         ("sets", SetsStep(priors, seed, size)),
         ("scatter", ScatterStep(priors, seed, size)),
         ("remote", RemoteStep(priors, seed, size)),
-        ("compensation", CompensationStep(priors, seed)),
         ("sea", SeaStep(priors, seed)),
         ("roads", RoadsStep(priors, PassageRoads(), seed)),
     ]
