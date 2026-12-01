@@ -119,7 +119,7 @@ def build_steps(priors: Priors, config: StepConfig) -> list[tuple[str, PipelineS
         ("sets", SetsStep(priors, seed, size)),
         ("scatter", ScatterStep(priors, seed, size)),
         ("remote", RemoteStep(priors, seed, size)),
-        ("compensation", CompensationStep(priors)),
+        ("compensation", CompensationStep(priors, seed)),
         ("sea", SeaStep(priors, seed)),
         ("roads", RoadsStep(priors, PassageRoads(), seed)),
     ]

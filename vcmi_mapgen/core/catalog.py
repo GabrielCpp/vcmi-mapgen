@@ -171,8 +171,24 @@ class Catalog(Protocol):
         ...
 
     def guard(self, level: int) -> Identity:
-        """The guard of a strength level: the random monster of levels 1..7, a fixed neutral
-        dragon stack above, clamped to the levels the catalog has."""
+        """The random monster of a strength level 1..7, a fixed neutral dragon stack above,
+        clamped to the levels the catalog has. Its footprint is the one every fixed stack of
+        the level shares, so placement probes it."""
+        ...
+
+    def creature_strength(self, creature: str) -> int:
+        """The strength of one head of a creature by name, the game's AI value, or 0 when the
+        catalog does not know it."""
+        ...
+
+    def guard_creatures(self, level: int) -> list[str]:
+        """The creatures that may stand guard at a guard level, sorted: the town creatures of
+        tier 1..7 that have a fixed stack and a strength, or the one neutral dragon `guard`
+        names for a level above 7, clamped to the levels the catalog has."""
+        ...
+
+    def monster(self, creature: str) -> Identity:
+        """The fixed stack of one creature: object type `monster`, subtype the creature."""
         ...
 
     def random_artifact(self, tier: ArtifactTier) -> Identity:

@@ -8,6 +8,7 @@ from typing import final, override
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject, Tile, Zone
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.guarding import prize_guard
@@ -140,6 +141,7 @@ class PortalStep(PipelineStep):
             {lvl: prize_guard(self.priors.places, self._content, lvl) for lvl in grids},
             {lvl: lp.territories for lvl, lp in self._places.levels.items()},
             self._doors.spreads,
+            Stacks.of(self.priors, self.seed),
         )
         start = _find_start(self._player_zids, self._segmentation.zones, self._town_of_zone)
         rescued: list[RS.Rescued] = []

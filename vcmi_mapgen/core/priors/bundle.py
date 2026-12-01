@@ -4,6 +4,7 @@ step constructors."""
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from vcmi_mapgen.core.priors.army import ArmyCurve
 from vcmi_mapgen.core.priors.counts import (
     KEYMASTER_CURVE,
     MINE_CURVE,
@@ -44,7 +45,7 @@ class Priors:
     of surface water with the corpus water targets, the territory spread per level, and the
     resource mine, town, keymaster tent and two-way monolith pair count curves, the count
     curve and effort stretch of each gameplay family, the remote distance per map size, and the
-    spacing law of each kind of copy."""
+    spacing law of each kind of copy, and the army curve a guard stack is sized from."""
 
     terrain: Mapping[int, TerrainPriors]
     gameplay: Mapping[int, GameplayStats]
@@ -62,3 +63,4 @@ class Priors:
     families: FamilyCurves = field(default_factory=FamilyCurves)
     remote: RemotePriors = field(default_factory=RemotePriors)
     spacing: SpacingPriors = field(default_factory=SpacingPriors)
+    army: ArmyCurve = field(default_factory=ArmyCurve)

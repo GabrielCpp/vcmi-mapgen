@@ -9,6 +9,7 @@ from vcmi_mapgen.core.model import MapState, PlacedObject
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.keep_out import KeepOutRule
 from vcmi_mapgen.core.placement.site import LevelField, SiteZone
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.planning.zone_plan import ZonePlan
@@ -56,8 +57,9 @@ class RemoteStep(PipelineStep):
     def run(self, catalog: Catalog, map_state: MapState) -> None:
         new: list[PlacedObject] = []
         lifted: list[PlacedObject] = []
+        stacks = Stacks.of(self.priors, self.seed)
         for level in sorted(self._plan.levels):
-            fill = fill_level(catalog, self._level(map_state, level), self.seed)
+            fill = fill_level(catalog, self._level(map_state, level), stacks)
             new.extend(fill.objs)
             lifted.extend(fill.lifted)
             for line in fill.log:

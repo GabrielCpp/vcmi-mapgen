@@ -96,3 +96,9 @@ The foundation (segment, record, bit-exact replay, editor-quality rendering) is 
 verified. Open levers: warping to an arbitrary outline (not just a rectangular stretch — an
 oriented-bbox / depth-sweep shape coordinate); running across every zone of every corpus map;
 and bridging the recorded zones onto genuinely new generated terrain.
+
+## Guard stacks
+
+Every guard the generator posts is a fixed stack of one named creature. `core/placement/stack.py`
+chooses the creature and the starting count from the guard level, the toll in hero-days and
+the army curve in `core/priors/army.py`.

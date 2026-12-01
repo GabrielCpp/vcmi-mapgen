@@ -9,7 +9,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Guard:
-    """A hostile stack: it fights every hero and never joins one."""
+    """A stack that fights every hero and never joins or flees, with its starting `count`, 0
+    when the game rolls it."""
+
+    count: int = 0
 
 
 @dataclass(frozen=True, slots=True)

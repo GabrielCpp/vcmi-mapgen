@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import pytest
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import MapState, PlacedObject, Tile
+from vcmi_mapgen.core.model import Guard, MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.footprint import anchored_cells, interactive_cells
@@ -233,3 +233,12 @@ def test_gameplay_objects_sit_next_to_vegetation(pipeline_run: PipelineRun) -> N
     assert placed
     share = sum(_touches(o, blocking) for o in placed) / len(placed)
     assert share >= VEGETATION_TOUCH_FLOOR, f"only {share:.0%} of gameplay objects touch vegetation"
+
+
+def test_every_guard_is_a_named_stack_with_a_count(pipeline_run: PipelineRun) -> None:
+    guards = [o for o in pipeline_run.state.objs if o.purpose == Purpose.GUARD]
+    assert guards
+    for o in guards:
+        assert isinstance(o.payload, Guard), o
+        assert o.payload.count >= 1, o
+        assert pipeline_run.catalog.creature_level(o.kind) is not None, o

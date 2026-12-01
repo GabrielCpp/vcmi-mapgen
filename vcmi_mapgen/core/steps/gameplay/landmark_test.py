@@ -112,4 +112,4 @@ def test_the_dragon_patch_takes_a_dragon_behind_a_top_guard(catalog: Catalog) ->
     dwelling = next(o for o in site.objs if o.purpose == Purpose.DWELLING)
     assert (catalog.dwelling_level(dwelling.kind) or 0) > TOP_TIER
     guards = [o for o in site.objs if o.purpose == Purpose.GUARD]
-    assert [g.kind for g in guards] == [catalog.guard(TOP_TIER).kind]
+    assert [catalog.creature_level(g.kind) for g in guards] == [TOP_TIER]

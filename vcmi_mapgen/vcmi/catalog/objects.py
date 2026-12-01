@@ -357,6 +357,19 @@ def monsters_by_level(level: int) -> list[str]:
     return sorted(n for n, lvl in monster_levels().items() if lvl == level)
 
 
+def monster_animations() -> dict[str, str]:
+    """The fixed-stack animation of each creature, by creature name, the first by animation
+    when a creature has several. The creature is the subtype of the animation's identity."""
+    found: dict[str, str] = {}
+    for cluster, purpose, typ, _terrain, _name, animation in iter_leaves(taxonomy()):
+        if (cluster, purpose, typ) != ("VISIBLE", "GUARD", "MONSTER"):
+            continue
+        creature = identity_of(animation).subtype
+        if creature is not None and creature not in found:
+            found[creature] = animation
+    return found
+
+
 def purpose_of_type(type_name: str | None) -> Purpose | None:
     """The purpose of a VCMI object type, through its class id, or ``None`` when the type is
     unknown."""

@@ -52,6 +52,13 @@ class LeafMeta:
     mask: Mask
 
 
+class CreatureStats(TypedDict):
+    """One creature's AI value and the `[least, most]` heads it shows on the adventure map."""
+
+    ai_value: int
+    amount: list[int]
+
+
 @dataclass(frozen=True, slots=True)
 class ClassInfo:
     name: str
@@ -101,6 +108,13 @@ def class_names() -> dict[int, str]:
 @cache
 def monster_levels() -> dict[str, int]:
     return _load_json(DATA_DIR / "monster_levels.json", dict[str, int])
+
+
+@cache
+def creature_stats() -> dict[str, CreatureStats]:
+    """Each creature's AI value and adventure map amount range, from the H3 creature table in
+    ``data/catalog/creature_stats.json``."""
+    return _load_json(DATA_DIR / "creature_stats.json", dict[str, CreatureStats])
 
 
 @cache

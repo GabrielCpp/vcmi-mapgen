@@ -1,0 +1,1052 @@
+{
+ "pikeman": {
+  "ai_value": 80,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "halberdier": {
+  "ai_value": 115,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "archer": {
+  "ai_value": 126,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "marksman": {
+  "ai_value": 184,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "griffin": {
+  "ai_value": 351,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "royalGriffin": {
+  "ai_value": 448,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "swordsman": {
+  "ai_value": 445,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "crusader": {
+  "ai_value": 588,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "monk": {
+  "ai_value": 485,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "zealot": {
+  "ai_value": 750,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "cavalier": {
+  "ai_value": 1946,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "champion": {
+  "ai_value": 2100,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "angel": {
+  "ai_value": 5019,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "archangel": {
+  "ai_value": 8776,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "centaur": {
+  "ai_value": 100,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "centaurCaptain": {
+  "ai_value": 138,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "dwarf": {
+  "ai_value": 138,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "battleDwarf": {
+  "ai_value": 209,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "woodElf": {
+  "ai_value": 234,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "grandElf": {
+  "ai_value": 331,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "pegasus": {
+  "ai_value": 518,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "silverPegasus": {
+  "ai_value": 532,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "dendroidGuard": {
+  "ai_value": 517,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "dendroidSoldier": {
+  "ai_value": 803,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "unicorn": {
+  "ai_value": 1806,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "warUnicorn": {
+  "ai_value": 2030,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "greenDragon": {
+  "ai_value": 4872,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "goldDragon": {
+  "ai_value": 8613,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "gremlin": {
+  "ai_value": 44,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "masterGremlin": {
+  "ai_value": 66,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "stoneGargoyle": {
+  "ai_value": 165,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "obsidianGargoyle": {
+  "ai_value": 201,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "ironGolem": {
+  "ai_value": 250,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "stoneGolem": {
+  "ai_value": 412,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "mage": {
+  "ai_value": 570,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "archMage": {
+  "ai_value": 680,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "genie": {
+  "ai_value": 884,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "masterGenie": {
+  "ai_value": 942,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "naga": {
+  "ai_value": 2016,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "nagaQueen": {
+  "ai_value": 2840,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "giant": {
+  "ai_value": 3718,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "titan": {
+  "ai_value": 7500,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "imp": {
+  "ai_value": 50,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "familiar": {
+  "ai_value": 60,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "gog": {
+  "ai_value": 159,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "magog": {
+  "ai_value": 240,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "hellHound": {
+  "ai_value": 357,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "cerberus": {
+  "ai_value": 392,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "demon": {
+  "ai_value": 445,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "hornedDemon": {
+  "ai_value": 480,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "pitFiend": {
+  "ai_value": 765,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "pitLord": {
+  "ai_value": 1224,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "efreet": {
+  "ai_value": 1670,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "efreetSultan": {
+  "ai_value": 1848,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "devil": {
+  "ai_value": 5101,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "archDevil": {
+  "ai_value": 7115,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "skeleton": {
+  "ai_value": 60,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "skeletonWarrior": {
+  "ai_value": 85,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "walkingDead": {
+  "ai_value": 98,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "zombieLord": {
+  "ai_value": 128,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "wight": {
+  "ai_value": 252,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "wraith": {
+  "ai_value": 315,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "vampire": {
+  "ai_value": 555,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "vampireLord": {
+  "ai_value": 783,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "lich": {
+  "ai_value": 848,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "powerLich": {
+  "ai_value": 1079,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "blackKnight": {
+  "ai_value": 2087,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "dreadKnight": {
+  "ai_value": 2382,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "boneDragon": {
+  "ai_value": 3388,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "ghostDragon": {
+  "ai_value": 4696,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "troglodyte": {
+  "ai_value": 59,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "infernalTroglodyte": {
+  "ai_value": 84,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "harpy": {
+  "ai_value": 154,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "harpyHag": {
+  "ai_value": 238,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "beholder": {
+  "ai_value": 336,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "evilEye": {
+  "ai_value": 367,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "medusa": {
+  "ai_value": 517,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "medusaQueen": {
+  "ai_value": 577,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "minotaur": {
+  "ai_value": 835,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "minotaurKing": {
+  "ai_value": 1068,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "manticore": {
+  "ai_value": 1547,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "scorpicore": {
+  "ai_value": 1589,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "redDragon": {
+  "ai_value": 4702,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "blackDragon": {
+  "ai_value": 8721,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "goblin": {
+  "ai_value": 60,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "hobgoblin": {
+  "ai_value": 78,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "goblinWolfRider": {
+  "ai_value": 130,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "hobgoblinWolfRider": {
+  "ai_value": 203,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "orc": {
+  "ai_value": 192,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "orcChieftain": {
+  "ai_value": 240,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "ogre": {
+  "ai_value": 416,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "ogreMage": {
+  "ai_value": 672,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "roc": {
+  "ai_value": 1027,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "thunderbird": {
+  "ai_value": 1106,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "cyclop": {
+  "ai_value": 1266,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "cyclopKing": {
+  "ai_value": 1443,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "behemoth": {
+  "ai_value": 3162,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "ancientBehemoth": {
+  "ai_value": 6168,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "gnoll": {
+  "ai_value": 56,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "gnollMarauder": {
+  "ai_value": 90,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "lizardman": {
+  "ai_value": 126,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "lizardWarrior": {
+  "ai_value": 156,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "gorgon": {
+  "ai_value": 890,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "mightyGorgon": {
+  "ai_value": 1028,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "serpentFly": {
+  "ai_value": 268,
+  "amount": [
+   10,
+   20
+  ]
+ },
+ "fireDragonFly": {
+  "ai_value": 312,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "basilisk": {
+  "ai_value": 552,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "greaterBasilisk": {
+  "ai_value": 714,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "wyvern": {
+  "ai_value": 1350,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "wyvernMonarch": {
+  "ai_value": 1518,
+  "amount": [
+   5,
+   10
+  ]
+ },
+ "hydra": {
+  "ai_value": 4120,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "chaosHydra": {
+  "ai_value": 5931,
+  "amount": [
+   3,
+   8
+  ]
+ },
+ "airElemental": {
+  "ai_value": 356,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "earthElemental": {
+  "ai_value": 330,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "fireElemental": {
+  "ai_value": 345,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "waterElemental": {
+  "ai_value": 315,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "goldGolem": {
+  "ai_value": 600,
+  "amount": [
+   10,
+   16
+  ]
+ },
+ "diamondGolem": {
+  "ai_value": 775,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "pixie": {
+  "ai_value": 55,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "sprite": {
+  "ai_value": 95,
+  "amount": [
+   20,
+   30
+  ]
+ },
+ "psychicElemental": {
+  "ai_value": 1669,
+  "amount": [
+   8,
+   16
+  ]
+ },
+ "magicElemental": {
+  "ai_value": 2012,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "unused122": {
+  "ai_value": 0,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "iceElemental": {
+  "ai_value": 380,
+  "amount": [
+   12,
+   20
+  ]
+ },
+ "unused124": {
+  "ai_value": 0,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "magmaElemental": {
+  "ai_value": 490,
+  "amount": [
+   16,
+   25
+  ]
+ },
+ "unused126": {
+  "ai_value": 0,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "stormElemental": {
+  "ai_value": 486,
+  "amount": [
+   6,
+   12
+  ]
+ },
+ "unused128": {
+  "ai_value": 0,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "energyElemental": {
+  "ai_value": 470,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "firebird": {
+  "ai_value": 4547,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "phoenix": {
+  "ai_value": 6721,
+  "amount": [
+   4,
+   10
+  ]
+ },
+ "azureDragon": {
+  "ai_value": 78845,
+  "amount": [
+   1,
+   3
+  ]
+ },
+ "crystalDragon": {
+  "ai_value": 39338,
+  "amount": [
+   1,
+   3
+  ]
+ },
+ "fairieDragon": {
+  "ai_value": 19580,
+  "amount": [
+   1,
+   3
+  ]
+ },
+ "rustDragon": {
+  "ai_value": 26433,
+  "amount": [
+   1,
+   3
+  ]
+ },
+ "enchanter": {
+  "ai_value": 1210,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "sharpshooter": {
+  "ai_value": 585,
+  "amount": [
+   5,
+   12
+  ]
+ },
+ "halfling": {
+  "ai_value": 75,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "peasant": {
+  "ai_value": 15,
+  "amount": [
+   20,
+   50
+  ]
+ },
+ "boar": {
+  "ai_value": 145,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "mummy": {
+  "ai_value": 270,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "nomad": {
+  "ai_value": 345,
+  "amount": [
+   12,
+   25
+  ]
+ },
+ "rogue": {
+  "ai_value": 135,
+  "amount": [
+   16,
+   30
+  ]
+ },
+ "troll": {
+  "ai_value": 1024,
+  "amount": [
+   8,
+   12
+  ]
+ },
+ "catapult": {
+  "ai_value": 500,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "ballista": {
+  "ai_value": 600,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "firstAidTent": {
+  "ai_value": 300,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "ammoCart": {
+  "ai_value": 400,
+  "amount": [
+   0,
+   0
+  ]
+ },
+ "arrowTower": {
+  "ai_value": 400,
+  "amount": [
+   0,
+   0
+  ]
+ }
+}

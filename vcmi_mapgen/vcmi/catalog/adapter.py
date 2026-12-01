@@ -36,6 +36,7 @@ class VcmiCatalog:
         self.enabled = enabled
         self.mods = mods
         self._specs: dict[str, ObjectSpec | None] = {}
+        self._stacks: dict[str, str] | None = None
 
     def _kept[T: Identity | str](self, items: list[T]) -> list[T]:
         if not self.enabled.banned:
@@ -171,6 +172,30 @@ class VcmiCatalog:
             if self.enabled.allows(RO.DRAGON_CREATURES[animation]):
                 return OB.identity_of(animation)
         return OB.identity_of(RO.RANDOM_MONSTERS[max(1, min(7, int(level))) - 1])
+
+    def creature_strength(self, creature: str) -> int:
+        row = TB.creature_stats().get(creature)
+        return 0 if row is None else row["ai_value"]
+
+    def _stack_animations(self) -> dict[str, str]:
+        if self._stacks is None:
+            self._stacks = OB.monster_animations()
+        return self._stacks
+
+    def guard_creatures(self, level: int) -> list[str]:
+        fixed = self._stack_animations()
+        if level > 7:
+            for guard_level in range(min(int(level), max(RO.DRAGON_GUARDS)), 7, -1):
+                creature = RO.DRAGON_CREATURES[RO.DRAGON_GUARDS[guard_level]]
+                if self.enabled.allows(creature):
+                    return [creature]
+            level = 7
+        return [
+            c for c in self.monsters(max(1, level)) if c in fixed and self.creature_strength(c) > 0
+        ]
+
+    def monster(self, creature: str) -> Identity:
+        return OB.identity_of(self._stack_animations()[creature])
 
     def random_artifact(self, tier: ArtifactTier) -> Identity:
         return OB.identity_of(RO.RANDOM_ARTIFACT_BY_TIER[tier])

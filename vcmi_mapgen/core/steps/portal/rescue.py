@@ -14,6 +14,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.guards import GAP, Clearance, Fit, fits
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.door_levels import DoorSpread
 from vcmi_mapgen.core.planning.guarding import PrizeGuard
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord, bare_record
@@ -89,6 +90,7 @@ class PortalWorld:
     guards: Mapping[int, PrizeGuard] = field(default_factory=dict[int, PrizeGuard])
     territories: Mapping[int, TerritoryPlan] = field(default_factory=dict[int, TerritoryPlan])
     spreads: Mapping[int, DoorSpread] = field(default_factory=dict[int, DoorSpread])
+    stacks: Stacks | None = None
 
 
 def check_reach(world: PortalWorld) -> None:
@@ -172,7 +174,7 @@ def rescue_unreachable_zones(
     walking path from the start town reaches, and no earlier step priced, gets a two-way
     monolith pair: the far end inside the zone on the legal tile nearest its centroid, the
     near end in the closest reachable zone on the same level, pushed toward that zone's
-    outskirts, with a hostile guard beside it. A pair never joins two player territories,
+    outskirts, with a guard stack beside it. A pair never joins two player territories,
     and a zone with no other host stays unrescued. A pair inside one territory keeps the
     prize guard level, and a pair between two territories draws its guard from the level's
     door spread. A pair whose guard finds no seat is not placed. The portal approaches land
@@ -229,6 +231,7 @@ class _PortalRescue:
         self.world = world
         self.reached = reached
         self.seed = seed
+        self.stacks: Stacks = Stacks.default(seed) if world.stacks is None else world.stacks
         self.state: dict[int, _LevelState] = {}
         for lvl, objs in world.objs_by_level.items():
             self.state[lvl] = _level_state(objs, world.targets_by_level[lvl])
@@ -391,10 +394,11 @@ class _PortalRescue:
 
     def _guard_of(
         self, zone: _Enclave, hzid: int, prize_level: int, rng: random.Random
-    ) -> Identity:
+    ) -> tuple[Identity, int]:
         ends = (self._side(zone.lvl, zone.zid), self._side(zone.lvl, hzid))
         spread = self.world.spreads.get(zone.lvl, DoorSpread())
-        return self.catalog.guard(pair_guard_level(spread, ends, prize_level, rng))
+        level = pair_guard_level(spread, ends, prize_level, rng)
+        return self.catalog.guard(level), level
 
     def _near_end(
         self,
@@ -403,12 +407,12 @@ class _PortalRescue:
         hosts: Sequence[tuple[float, int, int]],
         prize_level: int,
         rng: random.Random,
-    ) -> tuple[Tile, Fit, Tile, Identity] | None:
+    ) -> tuple[Tile, Fit, Tile, Identity, int] | None:
         for _d, _ha, hzid in hosts[:3]:
-            gident = self._guard_of(zone, hzid, prize_level, rng)
+            gident, glevel = self._guard_of(zone, hzid, prize_level, rng)
             near = self._near_in_host(zone, hzid, ident, gident)
             if near:
-                return (*near, gident)
+                return (*near, gident, glevel)
         return None
 
     def _undo(self, lvl: int, mark: int, n_objs: int, n_targets: int) -> None:
@@ -451,9 +455,12 @@ class _PortalRescue:
         near = self._near_end(zone, ident, hosts, prize_level, guard_rng)
         if near is None:
             return None
-        near_node, near_fit, gtile, gident = near
+        near_node, near_fit, gtile, _gident, glevel = near
 
-        guard = _guard(lvl, gident, gtile)
+        stack = self.stacks.post(self.catalog, glevel, gtile)
+        guard = PlacedObject.at(
+            stack.ident, gtile, level=lvl, purpose=Purpose.GUARD, payload=stack.guard
+        )
         undo = (self.cover_by[lvl].mark(), len(self.world.objs_by_level[lvl]))
         n_targets = len(self.world.targets_by_level[lvl])
         far_appr = self._emit_end(lvl, ident, far_node, far_fit)

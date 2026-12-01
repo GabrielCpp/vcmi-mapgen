@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import PlacedObject
+from vcmi_mapgen.core.model import Guard, PlacedObject
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.model.purpose import VISIT_PURPOSES, Purpose
 from vcmi_mapgen.core.priors.effort import TOP_GUARD
@@ -68,7 +68,11 @@ def value_of(catalog: Catalog, table: ValueTable, obj: PlacedObject) -> int:
 
 
 def guard_level(catalog: Catalog, table: ValueTable, obj: PlacedObject) -> int | None:
-    """A random monster guard's level, None for a fixed stack or a non-guard."""
+    """A guard's level: a random monster's, or the creature's level of a posted stack that
+    carries a count. None for a corpus fixed stack or a non-guard."""
     if purpose_of(catalog, obj) != Purpose.GUARD:
         return None
-    return table.monsters.get(obj.kind.lower())
+    level = table.monsters.get(obj.kind.lower())
+    if level is None and isinstance(obj.payload, Guard) and obj.payload.count > 0:
+        return catalog.creature_level(obj.kind)
+    return level

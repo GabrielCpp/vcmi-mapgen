@@ -16,6 +16,7 @@ from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.guards import guard_spaced, guard_zoc
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import PrizePools, place_prizes
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import PrizeGuard
 from vcmi_mapgen.core.planning.pricing import (
     CutoffPlace,
@@ -117,7 +118,7 @@ class _Guarding:
 
 
 def guard_island(
-    target: PlaceTarget, island: Island, guard: PrizeGuard, guarding: _Guarding
+    target: PlaceTarget, island: Island, guard: PrizeGuard, guarding: _Guarding, stacks: Stacks
 ) -> GuardedIsland:
     """Guards on ``island`` until their free ring tiles cover the prizes it owes, the guard
     with the most free ring tiles first. Each guard keeps up to ``PRIZES_PER_GUARD`` ring
@@ -136,8 +137,10 @@ def guard_island(
         ring = _ring(t, island.reach, blocked)[:PRIZES_PER_GUARD]
         if not ring or t in blocked or not guard_spaced(t, guarding.tiles):
             continue
-        ident = target.catalog.guard(guard.level(rng, zid))
-        spec = PlaceSpec(Purpose.GUARD, None, ident=ident, interactive_only=True)
+        stack = stacks.post(target.catalog, guard.level(rng, zid), t)
+        spec = PlaceSpec(
+            Purpose.GUARD, None, ident=stack.ident, payload=stack.guard, interactive_only=True
+        )
         if not place_one(target, spec, *t):
             continue
         g = target.objs[-1]
@@ -158,6 +161,7 @@ class IslandFill:
     cover: CoverIndex
     seed: int
     bounds: tuple[int, int] | None
+    stacks: Stacks
     guarded: list[GuardedIsland] = field(default_factory=list[GuardedIsland])
 
     def guard(
@@ -171,7 +175,7 @@ class IslandFill:
             objs: list[PlacedObject] = []
             st = self.lvl.gameplay[zr.terrain]
             target = PlaceTarget(catalog, objs, self.cover, island.reach, rng, st, self.bounds)
-            g = guard_island(target, island, self.lvl.guard, guarding)
+            g = guard_island(target, island, self.lvl.guard, guarding, self.stacks)
             for o in objs:
                 o.level = self.lvl.level
             if g.rings:

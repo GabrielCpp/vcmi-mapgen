@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import collections
 import random
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from operator import itemgetter
 from typing import Self, final
 
@@ -19,6 +20,7 @@ from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
 from vcmi_mapgen.core.placement.ground import Ground, stands
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
+from vcmi_mapgen.core.placement.stack import Stack, Stacks
 from vcmi_mapgen.core.planning.guarding import PrizeGuard
 from vcmi_mapgen.core.planning.loot_zones import choose_loot_zones, passage
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
@@ -156,12 +158,20 @@ def _cheb(a: Tile, b: Tile) -> int:
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
-def _try_guard_ring(ext_zr: ZoneRecord, ext_t: Tile, target: PlaceTarget, spec: PlaceSpec) -> bool:
+def _try_guard_ring(
+    ext_zr: ZoneRecord,
+    ext_t: Tile,
+    target: PlaceTarget,
+    spec: PlaceSpec,
+    stack_at: Callable[[Tile], Stack],
+) -> bool:
     free = ext_zr.reach - target.cover.claims
     for t in sorted(free, key=lambda t: (_cheb(t, ext_t), t)):
         if _cheb(t, ext_t) > 1:
             break
-        if place_one(target, spec, t[0], t[1]):
+        stack = stack_at(t)
+        posted = replace(spec, ident=stack.ident, payload=stack.guard)
+        if place_one(target, posted, t[0], t[1]):
             return True
     return False
 
@@ -228,7 +238,8 @@ class GatedLevel:
     every tile. ``loot`` holds the zones chosen to seal, and None reads as the zones
     ``choose_loot_zones`` picks over the level as it stands. ``monoliths`` holds the zones a
     monolith pair seals and the others take a gate first, and None reads as a coin flip per
-    zone."""
+    zone. ``stacks`` names the creature and count of each guard, and None reads as the default
+    army."""
 
     zone_records: Sequence[ZoneRecord]
     objs: Sequence[PlacedObject]
@@ -239,6 +250,7 @@ class GatedLevel:
     reached: AbstractSet[Tile] | None = None
     loot: AbstractSet[int] | None = None
     monoliths: AbstractSet[int] | None = None
+    stacks: Stacks | None = None
 
 
 @final
@@ -259,6 +271,7 @@ class GatedPlacer:
         self.zone_records = list(zone_records)
         self.objs_existing = list(objs_existing)
         self.seed = seed
+        self.stacks = Stacks.default(seed) if level.stacks is None else level.stacks
         self.bounds = bounds
         self.town_tiles = {(o.x, o.y) for o in objs_existing if o.purpose == Purpose.TOWN}
         self.cover = CoverIndex(objs_existing, rules=level.rules)
@@ -637,7 +650,7 @@ class GatedPlacer:
         self, zid: int, pools: Iterable[Sequence[ZoneRecord]], ident: Identity, purpose: str
     ) -> bool:
         ext_rng = random.Random(self.seed ^ (zid * 131071) ^ 0xCEBF)
-        gident = self.catalog.guard(self.guard.level(ext_rng, zid))
+        level = self.guard.level(ext_rng, zid)
         spec = PlaceSpec(purpose, None, ident=ident)
         mark = self.cover.mark()
         n0 = len(self.objs)
@@ -651,7 +664,7 @@ class GatedPlacer:
                 self.gameplay[ext_zr.terrain],
                 bounds=self.bounds,
             )
-            if place_one(target, spec, *ext_t) and self._guard_partner(ext_zr, target, n0, gident):
+            if place_one(target, spec, *ext_t) and self._guard_partner(ext_zr, target, n0, level):
                 self.n_placed += 1
                 self.partner_zids.append(ext_zr.zid)
                 self.blocked |= FP.blocking_cells(self.objs[n0:])
@@ -660,14 +673,13 @@ class GatedPlacer:
             del self.objs[n0:]
         return False
 
-    def _guard_partner(
-        self, ext_zr: ZoneRecord, target: PlaceTarget, n0: int, gident: Identity
-    ) -> bool:
+    def _guard_partner(self, ext_zr: ZoneRecord, target: PlaceTarget, n0: int, level: int) -> bool:
         partner = self.objs[n0]
         visit = FP.interactive_cells(partner.footprint, partner.x, partner.y)
+        stack_at = partial(self.stacks.post, self.catalog, level)
         return any(
             _try_guard_ring(
-                ext_zr, t, target, PlaceSpec(Purpose.GUARD, None, ident=gident, clear_of=clear_of)
+                ext_zr, t, target, PlaceSpec(Purpose.GUARD, None, clear_of=clear_of), stack_at
             )
             for clear_of in (FP.decor_blocking_cells(self.objs), None)
             for t in visit

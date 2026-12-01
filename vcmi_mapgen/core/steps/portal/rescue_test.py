@@ -158,7 +158,7 @@ def _rescue(
 
 def test_portal_rescue_bridges_an_enclave(catalog: Catalog, priors: Priors) -> None:
     """A rock-enclosed zone gets a same-subtype two-way monolith pair: the far end inside,
-    the near end in the reachable host zone with a hostile guard beside it."""
+    the near end in the reachable host zone with a guard stack beside it."""
     size, grid, _zones, inner, ts1 = _enclave_fixture()
     rescued, world, _targets = _rescue(catalog, priors)
     objs = world.objs_by_level[0]
@@ -174,7 +174,7 @@ def test_portal_rescue_bridges_an_enclave(catalog: Catalog, priors: Priors) -> N
     guards = [
         o for o in objs if o.purpose == Purpose.GUARD and max(abs(o.x - nx), abs(o.y - ny)) == 1
     ]
-    assert guards and guards[0].payload == Guard()
+    assert guards and isinstance(guards[0].payload, Guard) and guards[0].payload.count >= 1
 
     again, world2, _ = _rescue(catalog, priors)
     assert again == rescued and world2.objs_by_level[0] == objs

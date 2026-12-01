@@ -53,7 +53,7 @@ def test_vmap_export_game_contracts(open_zone: OpenZonePlacer, tmp_path: Path) -
     """Round-2 playtest contracts (v5.2): mask orientation matches the art (the sawmill
     entrance is ONE tile left of the anchor, not mirrored), export masks are V-padded to
     the sprite tile extent (VCMI truncates sprites outside the mask), guards fight
-    (character=hostile) and towns start with a fort."""
+    (character=savage) and towns start with a fort."""
     # orientation: internal footprint un-mirrored, export mask == the mask VCMI's own RMG
     # writes for the same sawmill sprite (ground truth from Maps/RandomMaps). mask_of is
     # windowed identically to vmap_mask_of (same V-padding) so a guard's approach tile always
@@ -80,7 +80,7 @@ def test_vmap_export_game_contracts(open_zone: OpenZonePlacer, tmp_path: Path) -
     assert _opts(town)["buildings"] == START_BUILDINGS
     assert _opts(town)["possibleSpells"] == CORE_SPELLS
     guards = [o for o in objs if o.purpose == "GUARD"]
-    assert all(_opts(o)["character"] == "hostile" for o in guards)
+    assert all(_opts(o)["character"] == "savage" for o in guards)
     # random dwellings in a town zone are marked with the town's coordinates ...
     rdwell = [o for o in objs if (ON.identity_of(o.kind).type or "").startswith("randomDwelling")]
     towns = [[t.x, t.y, 0] for t in objs if t.purpose == "TOWN"]
@@ -107,7 +107,7 @@ def test_vmap_export_game_contracts(open_zone: OpenZonePlacer, tmp_path: Path) -
         for vo in vobjs
         if jv.as_str(vo.get("type")).startswith("randomMonster") or vo.get("type") == "monster"
     ]
-    assert vguards and all(_vopts(vo)["character"] == "hostile" for vo in vguards)
+    assert vguards and all(_vopts(vo)["character"] == "savage" for vo in vguards)
     for vo in vobjs:
         for row in _template_mask(vo):
             assert set(row) <= set(" 0VBHAT"), f"invalid VCMI mask row {row!r}"

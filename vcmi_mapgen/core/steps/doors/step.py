@@ -12,11 +12,11 @@ from typing import final, override
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Identity, MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.map_state import CoverIndex
-from vcmi_mapgen.core.model.payload import Guard
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.ground import stands
 from vcmi_mapgen.core.placement.guards import guard_spaced
+from vcmi_mapgen.core.placement.stack import Stack, Stacks
 from vcmi_mapgen.core.planning.door_levels import DoorSpread
 from vcmi_mapgen.core.planning.zone_plan import ZonePlan
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -43,8 +43,8 @@ DOOR_SALT = 0x0D00
 
 @final
 class DoorsStep(PipelineStep):
-    """Door guards: a random monster stands on one tile of every planned door, so its zone
-    of control closes the door. The doors a player crosses before its land holds
+    """Door guards: a stack of a named creature stands on one tile of every planned door, so
+    its zone of control closes the door. The doors a player crosses before its land holds
     its ``home_room``, the mean home on the level, stay open. Every other door out of
     a player's open land takes a guard whose toll leaves days to reach its mines. A door into
     a loot zone or a dead-end treasure place stays open. The rival cut then raises the
@@ -93,7 +93,10 @@ class DoorsStep(PipelineStep):
         pairs = enemy_pairs(len(self._plan.player_zids), self.teams)
         toll = self.priors.effort.toll
         cut = cut_rivals(route_map(catalog, map_state), toll, doors, self._homes(), pairs)
-        posted = [_raise(catalog, g, lv) for (g, _), lv in zip(drawn, cut.levels, strict=True)]
+        stacks = Stacks.of(self.priors, self.seed)
+        posted = [
+            _raise(catalog, stacks, g, lv) for (g, _), lv in zip(drawn, cut.levels, strict=True)
+        ]
         self.log += [_short_line(p) for p in cut.short]
         map_state.add_objs([d.obj for d in posted])
         for line in self.log:
@@ -124,6 +127,7 @@ class DoorsStep(PipelineStep):
         home = home_doors(plan, areas)
         land = home_land(plan, home)
         post = _Post(catalog, map_state, level)
+        stacks = Stacks.of(self.priors, self.seed)
         posted: list[tuple[DoorGuard, int]] = []
         for i, door in enumerate(plan.doors):
             if i in home or any(z in skip for z in door.zones):
@@ -135,19 +139,22 @@ class DoorsStep(PipelineStep):
             if tile is None:
                 self.log.append(f"door guard: L{level} door {door.tiles[0]} takes no guard")
                 continue
-            guard = DoorGuard(level, door.zones, tile, strength, post.add(ident, tile))
+            stack = stacks.post(catalog, strength, tile)
+            guard = DoorGuard(level, door.zones, tile, strength, post.add(stack, tile))
             posted.append((guard, cap))
         return posted
 
 
-def _guard_obj(ident: Identity, tile: Tile, level: int) -> PlacedObject:
-    return PlacedObject.at(ident, tile, level=level, purpose=Purpose.GUARD, payload=Guard())
+def _guard_obj(stack: Stack, tile: Tile, level: int) -> PlacedObject:
+    return PlacedObject.at(
+        stack.ident, tile, level=level, purpose=Purpose.GUARD, payload=stack.guard
+    )
 
 
-def _raise(catalog: Catalog, guard: DoorGuard, level: int) -> DoorGuard:
+def _raise(catalog: Catalog, stacks: Stacks, guard: DoorGuard, level: int) -> DoorGuard:
     if level == guard.guard_level:
         return guard
-    obj = _guard_obj(catalog.guard(level), guard.tile, guard.level)
+    obj = _guard_obj(stacks.post(catalog, level, guard.tile), guard.tile, guard.level)
     return replace(guard, guard_level=level, obj=obj, raised=level - guard.guard_level)
 
 
@@ -176,8 +183,8 @@ class _Post:
             and self.cover.accepts(probe)
         )
 
-    def add(self, ident: Identity, tile: Tile) -> PlacedObject:
-        obj = _guard_obj(ident, tile, self.level)
+    def add(self, stack: Stack, tile: Tile) -> PlacedObject:
+        obj = _guard_obj(stack, tile, self.level)
         self.cover.add(obj)
         self.guards.append(tile)
         return obj

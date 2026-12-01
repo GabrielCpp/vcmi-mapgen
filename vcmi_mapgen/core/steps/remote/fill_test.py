@@ -7,6 +7,7 @@ from vcmi_mapgen.core.model import Footprint, Identity, MapState, PlacedObject, 
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement.site import LevelField, SiteZone
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 from vcmi_mapgen.core.reading.remote import free_land, level_distance, remote_runs
 from vcmi_mapgen.core.steps.remote.fill import (
@@ -20,6 +21,7 @@ from vcmi_mapgen.core.steps.remote.fill import (
 _ONE = Identity("t", "s", "X", Footprint.one(Role.VISIT))
 _TREE = Identity("pine", "pine", "pine", Footprint.one(Role.BLOCKING))
 _ST = TerrainStats(0, {}, {}, {}, {}, {}, [], [], [], 0.0, {})
+STACKS = Stacks.default(3)
 GRASS, WATER, ROCK = int(Terrain.GRASS), int(Terrain.WATER), int(Terrain.ROCK)
 
 
@@ -82,17 +84,17 @@ def _level(walk: frozenset[Tile] | None = None) -> RemoteLevel:
 
 def test_fill_level_leaves_no_far_run(catalog: Catalog) -> None:
     lv = _level()
-    fill = fill_level(catalog, lv, seed=3)
+    fill = fill_level(catalog, lv, STACKS)
     assert fill.objs and not fill.log
     objs = [*lv.objs, *fill.objs]
     assert remote_runs(level_distance(objs, 20), free_land(lv.grid, objs), 5) == []
-    again = fill_level(catalog, _level(), seed=3)
+    again = fill_level(catalog, _level(), STACKS)
     assert again.objs == fill.objs
 
 
 def test_a_run_no_hero_reaches_is_logged_and_left(catalog: Catalog) -> None:
     lv = _level(frozenset((x, y) for x in range(20) for y in range(8, 13)))
-    fill = fill_level(catalog, lv, seed=3)
+    fill = fill_level(catalog, lv, STACKS)
     assert fill.log and all("zone 1" in line for line in fill.log)
     objs = [*lv.objs, *fill.objs]
     assert remote_runs(level_distance(objs, 20), free_land(lv.grid, objs), 5)
@@ -105,7 +107,7 @@ def test_a_landmark_that_takes_a_trees_place_lifts_it(catalog: Catalog) -> None:
     lf = LevelField.build(0, base.grid, objs)
     kept = approaches(objs, lf.unwalkable, 20)
     lv = RemoteLevel(0, base.grid, objs, base.zone_of, base.zones, lf, kept, frozenset(), 5)
-    fill = fill_level(catalog, lv, seed=3)
+    fill = fill_level(catalog, lv, STACKS)
     assert fill.lifted
     assert all(any(t is tree for tree in trees) for t in fill.lifted)
     state = MapState(size=20)
@@ -128,7 +130,7 @@ def test_an_island_with_a_sealed_shore_gets_no_landmark(catalog: Catalog) -> Non
     zone = base.zones[1]
     zones = {1: replace(zone, prot=zone.prot | {(15, 15)}, passable=zone.passable - lf.unwalkable)}
     lv = RemoteLevel(0, grid, objs, base.zone_of, zones, lf, kept, frozenset(), 5)
-    fill = fill_level(catalog, lv, seed=3)
+    fill = fill_level(catalog, lv, STACKS)
     pocket = {(x, y) for x in range(13, 18) for y in range(13, 18)}
     assert fill.objs
     assert not any(t in pocket for o in fill.objs for t, _r in o.footprint.at(o.x, o.y))

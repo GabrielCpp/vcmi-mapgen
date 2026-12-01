@@ -125,3 +125,12 @@ def test_a_pickup_or_a_monster_vanishes_and_a_sign_or_a_school_lasts() -> None:
 def test_a_lasting_walk_on_object_visits_through_an_entrance() -> None:
     sign = VcmiCatalog().identity_of("avxsndg0")
     assert {role for _dx, _dy, role in sign.footprint.cells} == {Role.ENTRANCE}
+
+
+def test_every_guard_creature_stands_like_the_guard_of_its_level() -> None:
+    catalog = VcmiCatalog()
+    for level in range(1, 11):
+        for creature in catalog.guard_creatures(level):
+            stack = catalog.monster(creature)
+            assert stack.footprint == catalog.guard(level).footprint, creature
+            assert catalog.creature_level(stack.kind) == level, creature

@@ -63,6 +63,7 @@ from vcmi_mapgen.core.placement.guards import (
     zoc_of,
 )
 from vcmi_mapgen.core.placement.place import web_dist
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import HEMMED_SHARE, TerrainStats
 
 # guard strength tracks the value guarded: mine guards by resource rarity. Every mine is
@@ -311,12 +312,14 @@ class ZoneSite:
     """One zone's placement state after vegetation. ``reserved`` (entrance bands and
     approaches) is off-limits to any footprint; ``reach`` is every tile the web reaches
     through ``passable`` and ``comp`` labels its connected pieces. ``lifted`` holds the trees
-    the zone's objects took the place of."""
+    the zone's objects took the place of. ``stacks`` names the creature and count of each guard
+    the zone posts and starts as the default army, which a step with priors replaces."""
 
     def __init__(
         self, catalog: Catalog, zid: int, zone: SiteZone, lf: LevelField, seed: int
     ) -> None:
         self.catalog = catalog
+        self.stacks: Stacks = Stacks.default(seed)
         self.guard_probe = catalog.guard(3)
         self.zid = zid
         self.zone = zone
@@ -655,13 +658,14 @@ class ZoneSite:
         self._guard_front(approach, level)
         return tail
 
-    def add_guard(self, ident: Identity, tile: Tile) -> PlacedObject:
+    def add_guard(self, level: int, tile: Tile) -> PlacedObject:
+        stack = self.stacks.post(self.catalog, level, tile)
         guard = PlacedObject.at(
-            ident,
+            stack.ident,
             tile,
             level=self.lf.level,
             purpose=Purpose.GUARD,
-            payload=Guard(),
+            payload=stack.guard,
         )
         self.lf.covers.add(guard)
         self.lf.occupied.add(tile)
@@ -678,7 +682,7 @@ class ZoneSite:
         return lvl
 
     def _guard_front(self, approach: Tile, level: int) -> None:
-        _ = self.add_guard(self.catalog.guard(level), approach)
+        _ = self.add_guard(level, approach)
         ex, ey = approach[0], approach[1] - 1
         seal_pool = self.catalog.decor(self.zone.terrain, blocking=True, max_cells=1)
         if not seal_pool:

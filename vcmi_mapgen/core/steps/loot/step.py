@@ -13,6 +13,7 @@ from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject, Placement
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.guarding import prize_guard
@@ -156,6 +157,7 @@ class LootStep(PipelineStep):
                 guard=prize_guard(self.priors.places, self._plan, level),
                 level=level,
                 approach=access,
+                stacks=Stacks.of(self.priors, self.seed),
             ),
         )
         cobjs = fill.objs

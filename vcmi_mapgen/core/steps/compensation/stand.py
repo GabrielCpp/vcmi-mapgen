@@ -11,11 +11,11 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.distance import object_distance
 from vcmi_mapgen.core.model import Identity, MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.map_state import CoverIndex
-from vcmi_mapgen.core.model.payload import Guard
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.ground import stands
 from vcmi_mapgen.core.placement.guards import guard_spaced, zoc_of
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.routes import RouteMap, Spot
 
@@ -29,8 +29,9 @@ class PrizeStand:
     """The objects of every level as the prizes land among them, and the unguarded open tiles
     the prizes leave a hero."""
 
-    def __init__(self, catalog: Catalog, state: MapState, route: RouteMap) -> None:
+    def __init__(self, catalog: Catalog, state: MapState, route: RouteMap, stacks: Stacks) -> None:
         self.catalog: Catalog = catalog
+        self.stacks: Stacks = stacks
         self.state: MapState = state
         self.route: RouteMap = route
         by_level = state.objs_by_level(route.levels())
@@ -64,21 +65,24 @@ class PrizeStand:
         self,
         spot: Spot,
         art: Identity,
-        guard: tuple[Identity, int],
+        strength: int,
         maps: Sequence[EffortMap],
     ) -> tuple[PlacedObject, PlacedObject] | None:
-        """The artifact on ``spot`` and its guard, an identity and its level, on the first tile
-        beside it that fits, None when no tile does. A guard fits only where it adds less than
-        ``DETOUR`` days to the way of each player of ``maps`` to any tile."""
+        """The artifact on ``spot`` and its guard, a stack of guard level ``strength``, on the
+        first tile beside it that fits, None when no tile does. A guard fits only where it adds
+        less than ``DETOUR`` days to the way of each player of ``maps`` to any tile."""
         level, tile = spot.level, (spot.x, spot.y)
         ground = self.state.terrain.get(level, ())
         cover = self.covers[level]
         prize = PlacedObject.at(art, tile, level=level, purpose=Purpose.REWARD_PICKUP)
         if not (stands(self.catalog, art, tile, ground) and cover.accepts(prize)):
             return None
-        ident, strength = guard
+        ident = self.catalog.guard(strength)
         for g in self._beside(tile):
-            keeper = PlacedObject.at(ident, g, level=level, purpose=Purpose.GUARD, payload=Guard())
+            stack = self.stacks.post(self.catalog, strength, g)
+            keeper = PlacedObject.at(
+                stack.ident, g, level=level, purpose=Purpose.GUARD, payload=stack.guard
+            )
             zone = zoc_of(g)
             held = {Spot(level, *t): strength for t in zone | {tile} if self.state.in_bounds(*t)}
             if not (

@@ -10,6 +10,7 @@ from vcmi_mapgen.core.grid.reach import land_reach
 from vcmi_mapgen.core.model import MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.guarding import prize_guard
@@ -97,6 +98,7 @@ class GatedStep(PipelineStep):
         by_level = map_state.objs_by_level(index.zone_records)
         result = GatedResult()
         reached = _reached(map_state, self._gate_xy)
+        stacks = Stacks.of(self.priors, self.seed)
         for level, zone_records in index.zone_records.items():
             new, _n, access, claims = place_gated_zones(
                 catalog,
@@ -110,6 +112,7 @@ class GatedStep(PipelineStep):
                     None if reached is None else reached[level],
                     None if self._loot is None else self._loot.on(level),
                     None if self._loot is None else self._loot.monoliths_on(level),
+                    stacks,
                 ),
                 seed=self.seed,
                 bounds=(self.size, self.size),

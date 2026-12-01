@@ -1,6 +1,5 @@
 """Reliability tests for the guarded pocket caches and the scatter pickups under them."""
 
-import re
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -165,9 +164,8 @@ def test_pocket_guard_level_matches_artifact_tier_exactly(catalog: Catalog, prio
     assert n_pockets == 1, "fixture assumption broke: expected exactly one pocket"
     guard = next(o for o in objs if o.purpose == Purpose.GUARD)
     [art] = fill.held
-    match = re.match(r"randomMonsterLevel(\d)", _type_of(catalog, guard))
-    assert match is not None
-    glvl = int(match.group(1))
+    glvl = catalog.creature_level(guard.kind)
+    assert glvl is not None
     want = catalog.random_artifact(ART_TIER_BY_GUARD_LEVEL[glvl - 1]).kind
     assert art.fallback.kind == want, (
         f"guard is level {glvl} but artifact animation {art.fallback.kind!r} doesn't "
@@ -406,7 +404,7 @@ def test_a_deep_pocket_records_its_guard_and_its_tiles(catalog: Catalog, priors:
     assert decision.outcome == PocketOutcome.GUARDED
     assert decision.planned and decision.kind == "deep" and decision.zone == 0
     assert decision.guard is not None and decision.guard[0] == (guard.x, guard.y)
-    assert decision.guard[1] == int(re.sub(r"\D", "", _type_of(catalog, guard)))
+    assert decision.guard[1] == catalog.creature_level(guard.kind)
     assert set(decision.tiles) == ROOM6
     assert decision.ward is not None and decision.ward_held
     assert ((guard.x, guard.y), Purpose.GUARD) in decision.placed

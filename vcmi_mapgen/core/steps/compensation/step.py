@@ -12,6 +12,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import tier_guard
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.claimed import claimed, claims_of, owner_maps
@@ -32,14 +33,16 @@ class CompensationStep(PipelineStep):
     lacking the most are served first.
 
     Config:
-        priors     The corpus priors; the step reads the guard toll in hero-days.
+        priors     The corpus priors; the step reads the guard toll in hero-days and the army.
+        seed       RNG seed; it keys each guard's creature.
 
     Produces: appends each prize and its guard to ``map_state.objs`` and provides a
     ``CompensationResult``.
     """
 
-    def __init__(self, priors: Priors) -> None:
+    def __init__(self, priors: Priors, seed: int = 3) -> None:
         self.priors: Priors = priors
+        self.seed: int = seed
         self._ctx: ProviderRegistry | None = None
 
     @override
@@ -60,7 +63,7 @@ class CompensationStep(PipelineStep):
         claims = claims_of(catalog, map_state, maps)
         before = {h: claimed(claims, h) for h in BAR}
         lacking = deficits(before, BAR)
-        stand = PrizeStand(catalog, map_state, route)
+        stand = PrizeStand(catalog, map_state, route, Stacks.of(self.priors, self.seed))
         ground = stand.ground()
         prizes: list[Prize] = []
         for player in sorted(range(len(maps)), key=lambda p: (-lacking[p], p)):
@@ -92,13 +95,13 @@ def _stand(
 ) -> Prize | None:
     guard = tier_guard(tier)
     totals = np.stack([em.visits(ground, guard)[guard] for em in maps])
-    art, keeper = stand.catalog.random_artifact(tier), stand.catalog.guard(guard)
+    art = stand.catalog.random_artifact(tier)
     index = {s: i for i, s in enumerate(ground)}
     for within in sorted(BAR):
         mine = prize_ground(totals, player, within)
         spots = [s for s, ok in zip(ground, cast(list[bool], mine.tolist()), strict=True) if ok]
         for spot in stand.order(spots):
-            if stand.place(spot, art, (keeper, guard), maps):
+            if stand.place(spot, art, guard, maps):
                 return Prize(player, tier, guard, spot, cast(int, totals.item(player, index[spot])))
     return None
 

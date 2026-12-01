@@ -3,7 +3,9 @@
 A pandoraBox and a seer hut pay through VCMI's `rewardable` block, captured verbatim from
 real VCMI-RMG .vmap files. A seer hut's artifact check lives only in `quest.limiter`, and
 its `rewardable` limiter stays the plain no-op base, as in both reference instances. A
-guard without `character` is compliant and every creature joins free. A spellScroll has
+guard without `character` is compliant and every creature joins free. A guard is `savage`,
+so it fights every hero, and never flees. It carries its `amount` when the generator fixed
+the count. A spellScroll has
 the one subtype "object" and carries its spell in `options.spell`.
 
 `CORE_SPELLS` is every base-game learnable spell (config/spells/{adventure,other,
@@ -202,8 +204,11 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
     match payload:
-        case Guard():
-            return {"character": "hostile"}
+        case Guard(count=count):
+            options: dict[str, JsonValue] = {"character": "savage", "neverFlees": True}
+            if count > 0:
+                options["amount"] = count
+            return options
         case Reward():
             return {"guardMessage": dict(RW_TEXT), "rewardable": _rewardable(_reward(payload))}
         case Quest():

@@ -31,6 +31,7 @@ from vcmi_mapgen.core.placement.site import (
     SiteZone,
     ZoneSite,
 )
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.start_room import StartRoomRule, Walk
 from vcmi_mapgen.core.placement.ways import WayRule, home_ways
 from vcmi_mapgen.core.planning import zone_plan as ZPL
@@ -486,6 +487,7 @@ class GameplayStep(PipelineStep):
             rules=(self._starts[level], self._ways[level], KeepOutRule(self._loot_tiles(level))),
         )
         idx = SiteIndex(lf)
+        stacks = Stacks.of(self.priors, self.seed)
         vegetated = self._veg.zones[level]
         for zid, zone in sorted(self._plan.levels[level].zones.items()):
             v = vegetated[zid]
@@ -494,6 +496,7 @@ class GameplayStep(PipelineStep):
                 zone.terrain, st, zone.ts, zone.ent_bands, zone.prot, v.open_set, v.passable
             )
             idx.sites[zid] = ZoneSite(catalog, zid, site, lf, self.seed)
+            idx.sites[zid].stacks = stacks
             idx.zone_of.update(dict.fromkeys(zone.ts, zid))
         return idx
 

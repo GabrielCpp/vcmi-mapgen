@@ -24,7 +24,7 @@ AUDIT_EXCLUDED = {
     Purpose.TRANSPORT: "relational: subterranean gates + two-way monoliths are placed by their own "
     + "matched-set passes (place_gate_pairs / PortalStep), not the "
     + "per-zone density draw — the audit must not demand every corpus variant",
-    Purpose.GUARD: "guards are leveled RANDOM monsters by design, never corpus identities",
+    Purpose.GUARD: "guards are fixed stacks of a named creature by design, never corpus identities",
 }
 # corpus sprite VARIANTS of catalog objects: same {type, subtype} gameplay object under a
 # different DEF filename (fort-less 'village' town sprites vs the editor's forted '..x0'

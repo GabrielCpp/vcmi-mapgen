@@ -21,6 +21,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.site import LevelField, SiteZone, ZoneFooting, ZoneSite
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.landmarks import (
     ABANDONED_MINE,
     DWELLING,
@@ -148,10 +149,11 @@ def stand_remote(
 
 
 def _site(
-    catalog: Catalog, lv: RemoteLevel, sites: dict[int, ZoneSite], zid: int, seed: int
+    catalog: Catalog, lv: RemoteLevel, sites: dict[int, ZoneSite], zid: int, stacks: Stacks
 ) -> ZoneSite:
     if zid not in sites:
-        site = ZoneSite(catalog, zid, lv.zones[zid], lv.lf, seed ^ REMOTE_SALT)
+        site = ZoneSite(catalog, zid, lv.zones[zid], lv.lf, stacks.seed ^ REMOTE_SALT)
+        site.stacks = stacks
         site.reserved |= lv.kept
         sites[zid] = site
     return sites[zid]
@@ -196,9 +198,11 @@ def sealed(lv: RemoteLevel) -> NDArray[np.bool_]:
     return mask
 
 
-def fill_level(catalog: Catalog, lv: RemoteLevel, seed: int) -> RemoteFill:
+def fill_level(catalog: Catalog, lv: RemoteLevel, stacks: Stacks) -> RemoteFill:
     """Fill the level's remote runs one spot at a time, reading the runs again after each
-    landmark. A zone's share of a run with no room is logged and left."""
+    landmark. A zone's share of a run with no room is logged and left. `stacks` names the
+    guards the landmarks post and carries the seed."""
+    seed = stacks.seed
     size = len(lv.grid)
     claimed = _claimed(size, lv.claims) | sealed(lv)
     sites: dict[int, ZoneSite] = {}
@@ -219,7 +223,7 @@ def fill_level(catalog: Catalog, lv: RemoteLevel, seed: int) -> RemoteFill:
         spot = frozenset(t for t in left if lv.zone_of.get(t) == zid)
         placed = None
         if zid is not None and zid in lv.zones:
-            site = _site(catalog, lv, sites, zid, seed)
+            site = _site(catalog, lv, sites, zid, stacks)
             terrain = catalog.terrain_name(lv.grid[heart[1]][heart[0]])
             hx, hy = heart
             rng = random.Random(seed ^ REMOTE_SALT ^ (lv.level * 7919) ^ (hx * 104729 + hy))

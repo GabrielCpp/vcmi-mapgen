@@ -20,6 +20,7 @@ from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.placement.identity import solo_visit_pool
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import HeldPrize, hold_prize
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import ART_TIER_BY_GUARD_LEVEL, PrizeGuard, ward_tier
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.gameplay import GameplayStats, TerrainStats
@@ -45,6 +46,7 @@ class PocketContext:
     guard: PrizeGuard = field(default_factory=PrizeGuard)
     level: int = 0
     approach: frozenset[Tile] = frozenset()
+    stacks: Stacks | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +170,7 @@ class _PocketCachePass:
     ) -> None:
         self.catalog = catalog
         self.seed = seed
+        self.stacks = Stacks.default(seed) if context.stacks is None else context.stacks
         self.bounds = bounds
         self.gameplay = context.gameplay
         self.zone_of: dict[Tile, int] = {}
@@ -640,10 +643,12 @@ class _PocketCachePass:
         self._pocket_fill(fill_spots, draw, reach=self.global_place)
 
     def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw) -> bool:
-        gident = self.catalog.guard(lvl)
+        stack = self.stacks.post(self.catalog, lvl, guard_tile)
         if not place_one(
             self._target(self.global_place, draw),
-            PlaceSpec(Purpose.GUARD, None, ident=gident, interactive_only=True),
+            PlaceSpec(
+                Purpose.GUARD, None, ident=stack.ident, payload=stack.guard, interactive_only=True
+            ),
             guard_tile[0],
             guard_tile[1],
         ):

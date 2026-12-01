@@ -90,7 +90,7 @@ def _guard_cells(
 def _payload(
     catalog: Catalog, ident: Identity, spec: PlaceSpec, rng: random.Random
 ) -> Payload | None:
-    """A guard is hostile, a reward box draws its reward, and a spell scroll carries the
+    """A guard is a bare stack, a reward box draws its reward, and a spell scroll carries the
     spell its identity names as subtype. A payload on `spec` wins over all three."""
     if spec.payload is not None:
         return spec.payload

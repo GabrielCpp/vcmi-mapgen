@@ -60,7 +60,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground
       rule that every solid cell stands on terrain its identity allows (`ground.py`),
-      guards, sites, `place_one` and scatter.
+      guards, sites, `place_one` and scatter. `stack.py` turns a guard level into the named
+      creature and starting count of each guard the generator posts.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
@@ -93,7 +94,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       territories: `ShapesFirst` (`shapes_first.py`) grows the shapes first, and `PlannedFront`
       (`planned.py`) cuts the land by a corpus territory plan first. `--front shapes|planned` picks it.
       `islands.py` raises the corpus islands out of the flooded sea, each a new place.
-    - `priors/`: the corpus priors as frozen values.
+    - `priors/`: the corpus priors as frozen values. `army.py` holds the army curve, the army a
+      seat fields on each day, that sizes a guard stack.
   - `vcmi/`: everything that knows VCMI. `catalog/` is `VcmiCatalog`, the production
     `Catalog`, with its tables in `data/catalog/`. `content/` resolves the enabled mods
     and the banned names the catalog filters by. It also reads each enabled mod's
