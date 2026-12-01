@@ -35,9 +35,12 @@ def generate(seed: int, args: Args, vcmi_dir: Path | None) -> tuple[int, int, in
         str(size),
         "--players",
         str(args.players),
-        "--no-water",
         "--subterrain",
     ]
+
+    if args.no_water:
+        cmd += ["--no-water"]
+
     if args.teams is not None:
         cmd += ["--teams", args.teams]
         name += f"-{args.teams.replace(',', '-')}"
@@ -63,6 +66,7 @@ class Args(argparse.Namespace):
     dest: str = "out"
     vcmi_dir: Path = VCMI_DIR
     players: int = PLAYERS
+    no_water: bool = False
     teams: str | None = None
     size: str | None = None
 
@@ -91,6 +95,12 @@ def parse_args() -> Args:
         "--teams",
         default=None,
         help="team matrix: '2v2'-style or explicit '0,0,1,1' (default: everyone against everyone)",
+    )
+    _ = parser.add_argument(
+        "--no-water",
+        type=bool,
+        default=False,
+        help="define if the map must not contains water",
     )
     _ = parser.add_argument(
         "--size",
