@@ -9,6 +9,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model.purpose import PICKUP_PURPOSES, VISIT_PURPOSES, Purpose
 from vcmi_mapgen.corpus.gameplay import load_gameplay
 from vcmi_mapgen.corpus.mine.gameplay import land_names
+from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_ARTIFACTS
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +56,8 @@ def audit_variety(catalog: Catalog, pp_dir: Path, level: int = 0) -> list[AuditG
     """Corpus-variety audit: every (purpose, animation) with a nonzero corpus count on land
     must (a) resolve through the catalog and (b) be reachable through a generator pool —
     i.e. its purpose is placed and the animation sits in `gameplay_pool` for at least one
-    land terrain (or it is an editor RANDOM class, placed by convention). Returns a list of
+    land terrain (or it is an editor RANDOM class, placed by convention). A forbidden artifact
+    is no gap: the deal or no one places it. Returns a list of
     `AuditGap`s (empty = the generated maps can reach the corpus's full visitable variety).
     `level` selects which level's corpus stats table to audit (0 = surface, 1 = underground:
     both must stay green since `--subterrain` places gameplay from the level-1 table too)."""
@@ -71,17 +73,25 @@ def audit_variety(catalog: Catalog, pp_dir: Path, level: int = 0) -> list[AuditG
     pool_anims: dict[str, set[str]] = {}  # purpose -> anims reachable on ANY terrain incl water
     for p in {p for p, _a in seen}:
         pool_anims[p] = {i.kind.lower() for t in (*land, "water") for i in catalog.candidates(p, t)}
-    gaps: list[AuditGap] = []
-    for (p, raw_anim), cnt in sorted(seen.items(), key=lambda kv: (-kv[1], kv[0])):
-        anim = TOWN_SPRITE_VARIANTS.get(raw_anim, raw_anim)
-        ident = catalog.identity_of(anim)
-        if catalog.spec(anim) is None:
-            gaps.append(AuditGap(p, anim, cnt, "animation missing from the catalog"))
-        elif p not in PLACED_PURPOSES:
-            gaps.append(AuditGap(p, anim, cnt, f"purpose {p} not placed by the generator"))
-        elif "random" not in (ident.type or "").lower() and anim not in pool_anims[p]:
-            gaps.append(AuditGap(p, anim, cnt, "not in pool for any land terrain"))
-    return gaps
+    ranked = sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))
+    found = (_gap(catalog, p, raw, cnt, pool_anims[p]) for (p, raw), cnt in ranked)
+    return [g for g in found if g is not None]
+
+
+def _gap(
+    catalog: Catalog, purpose: str, raw_anim: str, count: int, pool: set[str]
+) -> AuditGap | None:
+    anim = TOWN_SPRITE_VARIANTS.get(raw_anim, raw_anim)
+    ident = catalog.identity_of(anim)
+    if ident.type == "artifact" and ident.subtype in FORBIDDEN_ARTIFACTS:
+        return None
+    if catalog.spec(anim) is None:
+        return AuditGap(purpose, anim, count, "animation missing from the catalog")
+    if purpose not in PLACED_PURPOSES:
+        return AuditGap(purpose, anim, count, f"purpose {purpose} not placed by the generator")
+    if "random" not in (ident.type or "").lower() and anim not in pool:
+        return AuditGap(purpose, anim, count, "not in pool for any land terrain")
+    return None
 
 
 def audit(catalog: Catalog, pp_dir: Path, levels: Sequence[int]) -> bool:

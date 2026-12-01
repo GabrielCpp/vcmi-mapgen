@@ -7,7 +7,7 @@ import pytest
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward
 from vcmi_mapgen.core.model.purpose import Purpose
-from vcmi_mapgen.core.placement.keeper import Keepers, keeper_of, keeper_strength
+from vcmi_mapgen.core.placement.keeper import DECIDER_DAY, Keepers, keeper_of, keeper_strength
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, price
 from vcmi_mapgen.core.placement.prizes import Hold, hold_prize
@@ -131,3 +131,37 @@ def test_a_hold_with_no_keepers_has_front_zero(catalog: Catalog, front: int) -> 
     hold = hold_prize(target, spec, [(4, 4)])
     assert hold is not None
     assert hold.front == front
+
+
+def _decider(catalog: Catalog) -> PlacedObject:
+    deciders = catalog.deciders()
+    if not deciders:
+        pytest.skip("no VCMI install")
+    return PlacedObject.at(deciders[0], (3, 3), purpose=Purpose.REWARD_PICKUP)
+
+
+def test_a_decider_with_no_front_guard_keeps_the_dated_strength(catalog: Catalog) -> None:
+    stacks = Stacks.default(3)
+    keeper = Keepers(stacks).of(catalog, _decider(catalog))
+    assert keeper is not None
+    head = catalog.creature_strength(keeper.creature)
+    dated = stacks.dated(DECIDER_DAY)
+    assert dated <= keeper.count * head < dated + head
+    assert dated > price(ARTIFACT_POWER["relic"])
+
+
+def test_a_decider_keeps_its_share_whatever_stands_in_front(catalog: Catalog) -> None:
+    stacks = Stacks.default(3)
+    dated = stacks.dated(DECIDER_DAY)
+    keeper = Keepers(stacks, dated).of(catalog, _decider(catalog))
+    assert keeper is not None
+    assert keeper.count * catalog.creature_strength(keeper.creature) >= SPLIT * dated
+
+
+def test_a_relic_that_is_no_decider_keeps_its_own_price(catalog: Catalog) -> None:
+    stacks = Stacks.default(3)
+    keeper = Keepers(stacks).of(catalog, _artifact(catalog, "relic"))
+    assert keeper is not None
+    head = catalog.creature_strength(keeper.creature)
+    cost = price(ARTIFACT_POWER["relic"])
+    assert cost <= keeper.count * head < cost + head

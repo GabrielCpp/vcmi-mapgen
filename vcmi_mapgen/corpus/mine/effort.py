@@ -14,6 +14,7 @@ from vcmi_mapgen.core.priors.effort import EffortPriors, extend_edges
 from vcmi_mapgen.core.reading.effort import effort_map
 from vcmi_mapgen.core.reading.families import family_days, histogram
 from vcmi_mapgen.core.reading.routes import Spot, route_map
+from vcmi_mapgen.vcmi.catalog import objects as OB
 
 type TownKey = tuple[int, int, int]
 
@@ -29,7 +30,7 @@ class ArtifactTiers:
     def of(catalog: Catalog) -> "ArtifactTiers":
         return ArtifactTiers(
             kinds={catalog.random_artifact(t).kind.lower(): t for t in TIERS},
-            names={a: t for t in TIERS for a in catalog.artifacts(t)},
+            names={a: t for t in TIERS for a in OB.artifacts_by_tier(t)},
         )
 
     def tier(self, catalog: Catalog, obj: PlacedObject) -> ArtifactTier | None:

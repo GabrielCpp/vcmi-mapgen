@@ -15,6 +15,7 @@ from vcmi_mapgen.vcmi.export import NO_PROVENANCE, Provenance, build_document
 from vcmi_mapgen.vcmi.formats import json_value as jv
 from vcmi_mapgen.vcmi.formats import vmap as VM
 from vcmi_mapgen.vcmi.install import VcmiInstall
+from vcmi_mapgen.vcmi.options import TOWN_OPTIONS
 from vcmi_mapgen.vcmi.players import apply_playability
 
 INSTALL = find_install()
@@ -141,3 +142,33 @@ def test_the_description_without_provenance_is_the_first_line_only() -> None:
 def test_the_description_drops_the_empty_provenance_parts() -> None:
     assert _description_of(Provenance(generator="g"))[1:] == ["Made by g"]
     assert _description_of(Provenance(link="l"))[1:] == ["l"]
+
+
+def test_the_header_forbids_the_deciders_the_engine_would_roll() -> None:
+    terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
+    state = MapState(
+        size=8, terrain={0: terrain}, objs=[_town(ON.gameplay_pool("grass", "TOWN")[0], 4, 4)]
+    )
+    extra = build_document(state, "test", None, corpus_tiler()).extra
+    assert extra["allowedArtifacts"] == {
+        "allOf": [],
+        "anyOf": [],
+        "noneOf": [
+            "core:angelWings",
+            "core:armageddonsBlade",
+            "core:spellbindersHat",
+            "core:tomeOfAirMagic",
+        ],
+    }
+    assert extra["allowedSpells"] == {
+        "allOf": [],
+        "anyOf": [],
+        "noneOf": ["core:dimensionDoor", "core:fly"],
+    }
+
+
+def test_the_town_options_carry_neither_forbidden_spell() -> None:
+    spells = TOWN_OPTIONS["possibleSpells"]
+    assert isinstance(spells, list)
+    assert "core:fly" not in spells and "core:dimensionDoor" not in spells
+    assert "core:townPortal" in spells

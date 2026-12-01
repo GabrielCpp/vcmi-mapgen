@@ -17,6 +17,7 @@ from vcmi_mapgen.core.steps.loot.result import (
     PocketOutcome,
     QuestDecision,
 )
+from vcmi_mapgen.core.steps.sets.result import PlacedDecider, SeatDecider, SetsResult
 from vcmi_mapgen.core.steps.vegetation.result import LootZones
 
 
@@ -80,3 +81,21 @@ def test_a_run_stopped_early_still_writes_its_records(catalog: Catalog, tmp_path
     assert decisions_records(catalog, ProviderRegistry(), MapState(size=4)) == []
     path = write_decisions(tmp_path, catalog, ProviderRegistry(), MapState(size=4))
     assert path.name == "decisions.jsonl" and path.read_text() == ""
+
+
+def test_the_decider_record_names_the_kind_and_each_seat_tile(catalog: Catalog) -> None:
+    ctx, map_state, _dealt, _fallback = _registry(catalog)
+    prize = map_state.objs[0]
+    ctx.provide(SetsResult(decider=PlacedDecider("angelWings", (SeatDecider(0, prize, 31, 12e3),))))
+    [record] = [r for r in decisions_records(catalog, ctx, map_state) if r["section"] == "decider"]
+    assert record["kind"] == "angelWings" and record["why"] is None and record["level"] == 0
+    [seat] = cast(list[dict[str, object]], record["seats"])
+    assert seat["tile"] == [4, 5] and seat["days"] == 31 and seat["front"] == 12000
+
+
+def test_an_empty_decider_deal_says_why(catalog: Catalog) -> None:
+    ctx, map_state, _dealt, _fallback = _registry(catalog)
+    ctx.provide(SetsResult(decider=PlacedDecider(why="seat 2 has no far slot")))
+    [record] = [r for r in decisions_records(catalog, ctx, map_state) if r["section"] == "decider"]
+    assert record["kind"] is None and record["seats"] == []
+    assert record["why"] == "seat 2 has no far slot"

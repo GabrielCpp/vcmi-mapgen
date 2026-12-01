@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject
 from vcmi_mapgen.vcmi.catalog import objects as OB
+from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_ARTIFACTS, FORBIDDEN_SPELLS
 from vcmi_mapgen.vcmi.content.mods import NO_MODS, ModContent
 from vcmi_mapgen.vcmi.footprint import mask_rows
 from vcmi_mapgen.vcmi.formats import json_value as jv
@@ -117,6 +118,10 @@ def _objects(real: list[tuple[PlacedObject, Identity]], mods: ModContent) -> lis
     return objects
 
 
+def _forbidden(names: frozenset[str]) -> JsonValue:
+    return {"allOf": [], "anyOf": [], "noneOf": ["core:" + n for n in sorted(names)]}
+
+
 def build_document(  # noqa: PLR0913, PLR0917
     state: MapState,
     name: str,
@@ -185,6 +190,8 @@ def build_document(  # noqa: PLR0913, PLR0917
     required = mods.requirement(o.kind for o in real_objs)
     if required:
         doc.extra["mods"] = required
+    doc.extra["allowedArtifacts"] = _forbidden(FORBIDDEN_ARTIFACTS)
+    doc.extra["allowedSpells"] = _forbidden(FORBIDDEN_SPELLS)
 
     # Wire each player slot to its own starting town, surface towns first, then the
     # FIRST town encountered in state.objs put first (a stand-in "main town" when

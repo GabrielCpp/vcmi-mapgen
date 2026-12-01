@@ -51,11 +51,13 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.
-    - `catalog.py`: the `Catalog` port, the only way the core learns about objects.
+    - `catalog.py`: the `Catalog` port, the only way the core learns about objects. Its
+      `deciders()` names the artifacts dealt to every seat or to none.
     - `model/`: `MapState`, the map's tile grid and object list, its `CoverIndex` that
       owns claims, plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
-      for the values it publishes.
+      for the values it publishes. `sets/decider.py` deals one decider (flight, dimension
+      door, the Armageddon's Blade) to every seat behind the same guard, or to none.
     - `grid/`: pure grid algorithms: segmentation (`segment.py`), the quota flood (`quota.py`), components, geodesic
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground
@@ -105,7 +107,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `.vmap`, LOD and DEF files. `tiles.py` autotiles terrain, `export.py` and `players.py`
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
     with its roads and its guard, keeper and box payloads, and
-    `config.py` finds the local VCMI install.
+    `config.py` finds the local VCMI install. `export.py` writes the `allowedArtifacts` and
+    `allowedSpells` header lists that forbid the deciders, so the engine never rolls one.
   - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.
   - `renderers/`: `PngRenderer` with real H3 sprites (`png.py`, `sprites.py`), the
@@ -159,7 +162,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
 - **`Catalog` (`core/catalog.py`) is the only way the core learns about objects.**
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
-  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `terrain_name`.
+  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `deciders`, `terrain_name`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and

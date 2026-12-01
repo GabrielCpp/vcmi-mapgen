@@ -10,6 +10,7 @@ from vcmi_mapgen.core.placement.power import BIG, SPLIT, power, price
 from vcmi_mapgen.core.placement.stack import Stacks
 
 LEAST_SHARE = 0.5
+DECIDER_DAY = 42
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,8 +18,9 @@ class Keepers:
     """Gives a prize its own guard. `front` is the strength of the guard a walking hero meets
     before the prize, 0 when none stands. The guards meet as the root of the sum of their
     squares, so the own guard makes up what the front guard leaves short of the price. A
-    big prize keeps at least `SPLIT` of its price in its own guard. An own guard under half
-    the price is not written."""
+    big prize keeps at least `SPLIT` of its price in its own guard. A decider is always big and
+    costs at least the strength of the guard that holds it until day `DECIDER_DAY`. An own
+    guard under half the price is not written."""
 
     stacks: Stacks
     front: float = 0.0
@@ -26,11 +28,14 @@ class Keepers:
     def of(self, catalog: Catalog, obj: PlacedObject) -> Keeper | None:
         """The stack to set on `obj`, None when it needs none."""
         prize = power(catalog, obj.kind, obj.payload)
+        decider = obj.kind in {i.kind for i in catalog.deciders()}
         cost = price(prize)
+        if decider:
+            cost = max(cost, self.stacks.dated(DECIDER_DAY))
         if cost <= 0:
             return None
         need = math.sqrt(max(0.0, cost**2 - self.front**2))
-        if prize >= BIG:
+        if prize >= BIG or decider:
             need = max(need, SPLIT * cost)
         if need < LEAST_SHARE * cost:
             return None

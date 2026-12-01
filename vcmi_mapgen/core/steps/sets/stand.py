@@ -15,6 +15,7 @@ from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import GameplayStats
 from vcmi_mapgen.core.steps.sets.deal import Deal
+from vcmi_mapgen.core.steps.sets.decider import DeciderDeal
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +69,17 @@ def stand_deal(
             return None
         objs.append(o)
     return objs
+
+
+def stand_decider(
+    catalog: Catalog, board: Board, deal: DeciderDeal, rng: random.Random
+) -> list[PlacedObject] | None:
+    """The decider on the slot of every seat, or none of them when one seat fails. An empty
+    deal stands nothing."""
+    if deal.ident is None:
+        return None
+    name = str(deal.ident.subtype)
+    return stand_deal(catalog, board, Deal(name, tuple((s, name) for s in deal.slots())), rng)
 
 
 def stand_fallback(

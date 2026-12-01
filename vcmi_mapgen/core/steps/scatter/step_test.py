@@ -85,6 +85,10 @@ class FakeCatalog:
         self.asked.append(("artifacts", tier))
         return []
 
+    def deciders(self) -> list[Identity]:
+        self.asked.append(("deciders",))
+        return []
+
     def artifact_sets(self) -> list[ArtifactSet]:
         self.asked.append(("artifact_sets",))
         return []

@@ -149,6 +149,13 @@ def artifact_sets() -> dict[str, SetTable]:
     return _load_json(DATA_DIR / "artifact_sets.json", dict[str, SetTable])
 
 
+FORBIDDEN_ARTIFACTS: frozenset[str] = frozenset(
+    {"angelWings", "armageddonsBlade", "tomeOfAirMagic", "spellbindersHat"}
+)
+FORBIDDEN_SPELLS: frozenset[str] = frozenset({"fly", "dimensionDoor"})
+DEALABLE_DECIDERS: frozenset[str] = frozenset({"angelWings", "armageddonsBlade"})
+
+
 class PaceTable(TypedDict):
     land: int
     sea: int

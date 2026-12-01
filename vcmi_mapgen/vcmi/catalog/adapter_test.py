@@ -1,9 +1,13 @@
+import pytest
+
 from vcmi_mapgen.conftest import find_install
 from vcmi_mapgen.core.model import Role
+from vcmi_mapgen.core.model.artifact import TIERS
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.catalog import roles as RO
+from vcmi_mapgen.vcmi.catalog import tables as TB
 from vcmi_mapgen.vcmi.catalog.adapter import VcmiCatalog
 from vcmi_mapgen.vcmi.config import EMPTY_CONFIG, load_config
 from vcmi_mapgen.vcmi.content.enabled import EnabledSet
@@ -150,3 +154,24 @@ def test_a_creature_has_its_plural_name_or_its_id() -> None:
     catalog = VcmiCatalog()
     assert catalog.creature_name("pikeman") == "Pikemen"
     assert catalog.creature_name("nobody") == "nobody"
+
+
+def test_no_general_answer_offers_a_forbidden_artifact_or_spell() -> None:
+    catalog = VcmiCatalog()
+    for tier in TIERS:
+        assert not set(catalog.artifacts(tier)) & TB.FORBIDDEN_ARTIFACTS
+    for level in range(1, 6):
+        assert not set(catalog.spells(level)) & TB.FORBIDDEN_SPELLS
+    assert "townPortal" in catalog.spells(4)
+    for terrain in ("grass", "dirt", "sand", "lava"):
+        pool = catalog.candidates(Purpose.REWARD_PICKUP, terrain)
+        assert not {i.subtype for i in pool if i.type == "artifact"} & TB.FORBIDDEN_ARTIFACTS
+
+
+def test_the_deciders_resolve_both_dealable_names() -> None:
+    deciders = VcmiCatalog().deciders()
+    if not deciders:
+        pytest.skip("no VCMI install")
+    assert [i.subtype for i in deciders] == ["angelWings", "armageddonsBlade"]
+    banned = VcmiCatalog(EnabledSet(banned=frozenset({"angelWings"}))).deciders()
+    assert [i.subtype for i in banned] == ["armageddonsBlade"]

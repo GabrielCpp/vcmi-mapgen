@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Guard, Identity, Keeper, Tile
-from vcmi_mapgen.core.priors.army import WEEKLY_GROWTH, ArmyCurve, Ladder
+from vcmi_mapgen.core.priors.army import RATIO, WEEKLY_GROWTH, ArmyCurve, Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.effort import DEFAULT_TOLL
 
@@ -53,6 +53,11 @@ class Stacks:
     def strength(self, level: int) -> float:
         """The strength a stack of a level has on the day its toll says a seat beats it."""
         return self.ladder.strength(level)
+
+    def dated(self, day: int) -> float:
+        """Half the army a seat fields on a day, the strength a guard must have to hold a
+        prize that decides the game until then."""
+        return self.ladder.army.at(day) / RATIO
 
     def starting_strength(self, level: int) -> float:
         """The strength a stack of a level has when the match starts."""

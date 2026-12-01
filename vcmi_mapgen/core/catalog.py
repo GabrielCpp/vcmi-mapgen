@@ -8,7 +8,7 @@ depends on it. `vcmi.catalog.adapter.VcmiCatalog` is the production implementati
 `s24b` loads them as values keyed by `Terrain`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -140,6 +140,10 @@ class Catalog(Protocol):
 
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         """The artifacts of one rarity tier, sorted."""
+        ...
+
+    def deciders(self) -> Sequence[Identity]:
+        """The artifacts dealt to every seat or to none, sorted by name."""
         ...
 
     def artifact_sets(self) -> list[ArtifactSet]:

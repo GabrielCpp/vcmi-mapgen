@@ -16,6 +16,7 @@ from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, SlotRanking
 from vcmi_mapgen.core.steps.gated.result import GatedResult
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
 from vcmi_mapgen.core.steps.portal.result import PortalResult
+from vcmi_mapgen.core.steps.sets.result import PlacedDecider, SetsResult
 from vcmi_mapgen.core.steps.terrain_gen.result import Segmentation
 from vcmi_mapgen.core.steps.treasure.result import TreasureResult
 from vcmi_mapgen.core.steps.vegetation.result import LootZones
@@ -220,20 +221,42 @@ def _slot(standing: _Standing, r: SlotRanking) -> Record:
     }
 
 
+def _decider(standing: _Standing, d: PlacedDecider) -> Record:
+    levels = {s.prize.level for s in d.seats}
+    return {
+        "section": "decider",
+        "level": min(levels) if levels else None,
+        "kind": d.name or None,
+        "why": d.why or None,
+        "seats": [
+            {
+                **standing.tile(s.prize.level, (s.prize.x, s.prize.y)),
+                "level": s.prize.level,
+                "seat": s.seat,
+                "days": s.days,
+                "front": round(s.front),
+            }
+            for s in d.seats
+        ],
+    }
+
+
 def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapState) -> list[Record]:
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
     candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the
-    pocket outcomes and the gameplay slots, read from what the steps provided. A run stopped
-    early holds the records it reached."""
+    pocket outcomes, the decider deal and the gameplay slots, read from what the steps
+    provided. A run stopped early holds the records it reached."""
     standing = _Standing(catalog, map_state)
     loot = ctx.get(LootResult, LootResult())
     gameplay = ctx.get(GameplayResult)
     ranking = () if gameplay is None else gameplay.ranking
+    sets = ctx.get(SetsResult)
     return [
         *_loot_zones(ctx),
         *_treasure(ctx, standing),
         *(_quest(standing, q) for q in loot.quests),
         *(_pocket(standing, d) for d in loot.decisions),
+        *(() if sets is None else (_decider(standing, sets.decider),)),
         *(_slot(standing, r) for r in ranking),
     ]
 
