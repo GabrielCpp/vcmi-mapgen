@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import final
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
-from vcmi_mapgen.core.grid.pockets import dedupe_pockets, pocket_depths
+from vcmi_mapgen.core.grid.pockets import dedupe_pockets, pocket_depths, sealed_by
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
@@ -49,6 +49,7 @@ class PocketContext:
     level: int = 0
     approach: frozenset[Tile] = frozenset()
     stacks: Stacks | None = None
+    sea: frozenset[Tile] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +223,7 @@ class _PocketCachePass:
         self.plan = context.plan
         self.prize_guard = context.guard
         self.approach = context.approach
+        self.sea = context.sea
         self.filled = 0
         self.decisions: list[PocketDecision] = []
         self._reset()
@@ -445,8 +447,8 @@ class _PocketCachePass:
         spots = PP.deepest_spots(self._spots(cand, draw.terrain, with_guard), g, PP.FILL_CAP + 1)
         mark, n0, h0 = self.cover.mark(), len(self.objs), len(self.held)
         level = self.prize_guard.level(draw.rng, zid)
-        floor = self._floor(ward_tier(level))
-        target = self._target(self.global_place, draw, self.stacks.ahead(level, floor))
+        floor, front = self._front(g, spots, level)
+        target = self._target(self.global_place, draw, front)
         if spots and self._place_ward(target, draw, spots[-1], ward_tier(level)):
             self._ward = (spots[-1], ward_tier(level))
             for t in spots[:-1]:
@@ -462,9 +464,14 @@ class _PocketCachePass:
         del self.held[h0:]
         return False
 
-    @staticmethod
-    def _floor(tier: ArtifactTier) -> float:
-        return front_floor(ARTIFACT_POWER[tier])
+    def _front(self, guard: Tile, prizes: Sequence[Tile], level: int) -> tuple[float, float]:
+        """The floor the mouth guard is posted with and the strength it counts for in front of
+        the pocket's prizes. Both are nothing when a walk or a landing reaches a prize around
+        the guard, so each prize then carries its whole price on itself."""
+        if not all(sealed_by(self.global_true, self.sea, guard, t) for t in prizes):
+            return 0.0, 0.0
+        floor = front_floor(ARTIFACT_POWER[ward_tier(level)])
+        return floor, self.stacks.ahead(level, floor)
 
     def _place_ward(
         self, target: PlaceTarget, draw: _PocketDraw, t: Tile, tier: ArtifactTier
@@ -630,7 +637,9 @@ class _PocketCachePass:
         # (if any) filled with chests/resources/hero structures.
         lvl = self.prize_guard.level(draw.rng, pick.zid)
         tier = ward_tier(lvl)
-        floor = self._floor(tier)
+        floor, front = (
+            (0.0, 0.0) if guard_tile is None else self._front(guard_tile, cache_spots, lvl)
+        )
 
         if guard_tile is not None and not self._place_guard(guard_tile, lvl, draw, floor):
             self._why = PocketOutcome.GUARD_REFUSED
@@ -653,7 +662,6 @@ class _PocketCachePass:
         # `_pocket_fill`'s own per-tile fallback): the tile was already selected via
         # `cache_spots`/`global_place`, so it CAN take something -- it must not stay
         # empty under the tile it was recorded as pocket depth for.
-        front = 0.0 if guard_tile is None else self.stacks.ahead(lvl, floor)
         if art_spot:
             self._ward = (art_spot[0], tier)
             self._place_artifact(art_spot[0], self.catalog.random_artifact(tier), draw, front)

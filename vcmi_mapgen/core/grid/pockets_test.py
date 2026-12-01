@@ -33,6 +33,7 @@ def test_pocket_depths_takes_the_shortest_path_when_the_pocket_branches() -> Non
 
 
 NO_ACCESS: frozenset[Tile] = frozenset()
+NO_SEA: frozenset[Tile] = frozenset()
 
 
 MASKS = parse_masks(
@@ -133,3 +134,33 @@ def test_find_rooms_rejects_a_room_holding_a_barred_tile() -> None:
 def test_find_rooms_finds_nothing_in_open_ground() -> None:
     reach = {(x, y) for x in range(6) for y in range(6)}
     assert PK.find_rooms(frozenset(reach), NO_ACCESS) == {}
+
+
+COVE = [
+    "........",
+    "###.####",
+    "#.....~~",
+    "#.#...##",
+    "########",
+]
+
+
+def _sea(rows: list[str]) -> frozenset[Tile]:
+    return frozenset((x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c == "~")
+
+
+def test_a_room_behind_its_guard_is_sealed() -> None:
+    assert PK.sealed_by(frozenset(_reach(ROOM)), NO_SEA, (3, 3), (1, 5))
+
+
+def test_a_room_with_sea_beside_an_inner_tile_is_not_sealed() -> None:
+    assert not PK.sealed_by(frozenset(_reach(COVE)), _sea(COVE), (3, 1), (5, 3))
+
+
+def test_sea_beside_tiles_the_guard_cuts_off_from_the_prize_leaves_it_sealed() -> None:
+    assert PK.sealed_by(frozenset(_reach(ROOM)), frozenset({(4, 6)}), (3, 3), (1, 5))
+
+
+def test_a_room_with_a_second_way_in_by_land_is_not_sealed() -> None:
+    land = frozenset(_reach(ROOM) | {(1, 3), (1, 2)})
+    assert not PK.sealed_by(land, NO_SEA, (3, 3), (1, 5), cap=12)

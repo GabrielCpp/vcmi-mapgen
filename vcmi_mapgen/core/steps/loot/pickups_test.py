@@ -324,10 +324,15 @@ def test_pocket_chest_fill_uses_only_the_allowed_types(catalog: Catalog, priors:
 
 ROOM6 = {(5, 5), (6, 5), (5, 6), (6, 6), (5, 7), (6, 7)}
 NO_APPROACH: frozenset[Tile] = frozenset()
+NO_SEA: frozenset[Tile] = frozenset()
 
 
 def _planned(
-    catalog: Catalog, priors: Priors, room: set[Tile], approach: frozenset[Tile] = NO_APPROACH
+    catalog: Catalog,
+    priors: Priors,
+    room: set[Tile],
+    approach: frozenset[Tile] = NO_APPROACH,
+    sea: frozenset[Tile] = NO_SEA,
 ) -> CA.PocketFill:
     zr = _field_with_room(room, {(5, 4)})
     fill = CA.place_pocket_caches(
@@ -338,6 +343,7 @@ def _planned(
             find_rooms(zr.passable, ()),
             plan=PocketPlan(frozenset({0})),
             approach=approach,
+            sea=sea,
         ),
         3,
         (20, 20),
@@ -362,6 +368,41 @@ def test_a_deep_pocket_guards_an_artifact_or_a_box(catalog: Catalog, priors: Pri
     wards = held + [(o.x, o.y) for o in _boxes(catalog, fill.objs)]
     assert wards and all(w in ROOM6 for w in wards)
     assert set(fill.depth) <= ROOM6
+
+
+def test_a_deep_pocket_on_land_counts_its_guard_in_front_of_the_prize(
+    catalog: Catalog, priors: Priors
+) -> None:
+    fill = _planned(catalog, priors, ROOM6)
+    assert fill.held and all(h.front > 0 for h in fill.held)
+
+
+def test_a_deep_pocket_beside_the_sea_counts_no_guard_in_front_of_the_prize(
+    catalog: Catalog, priors: Priors
+) -> None:
+    shore = frozenset({(7, y) for y in range(5, 8)})
+    fill = _planned(catalog, priors, ROOM6, sea=shore)
+    assert [(g.x, g.y) for g in fill.objs if g.purpose == Purpose.GUARD] == [(5, 4)]
+    assert fill.held and all(h.front == 0 for h in fill.held)
+
+
+def test_a_free_pocket_beside_the_sea_counts_no_guard_in_front_of_the_prize(
+    catalog: Catalog, priors: Priors
+) -> None:
+    zr = _field_with_room(ROOM6, {(5, 4)})
+    shore = frozenset({(7, y) for y in range(5, 8)})
+    dry, wet = (
+        CA.place_pocket_caches(
+            catalog,
+            [zr],
+            CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), sea=sea),
+            3,
+            (20, 20),
+        )
+        for sea in (NO_SEA, shore)
+    )
+    assert dry.held and all(h.front > 0 for h in dry.held)
+    assert wet.held and all(h.front == 0 for h in wet.held)
 
 
 def test_a_deep_pocket_behind_an_approach_tile_is_filled_without_a_guard(

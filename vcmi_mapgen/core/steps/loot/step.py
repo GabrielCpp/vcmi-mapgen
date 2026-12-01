@@ -11,6 +11,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.pockets import Pockets, find_pockets, find_rooms
 from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject, PlacementRule, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.placement.stack import Stacks
@@ -42,6 +43,10 @@ def _precompute_pockets(
         if len(_pt_pkt) >= 3:
             _pocket_tiles_pkt |= set(_pt_pkt)
     return _raw_pkt, _pocket_tiles_pkt
+
+
+def _sea(grid: Sequence[Sequence[Terrain]]) -> frozenset[Tile]:
+    return frozenset((x, y) for y, row in enumerate(grid) for x, t in enumerate(row) if t.is_water)
 
 
 def _with_rooms(
@@ -88,6 +93,7 @@ class LootStep(PipelineStep):
         self._player_zids: list[tuple[int, int]] = []
         self._plan = ContentPlan()
         self._ways = PromisedWays()
+        self._sea: dict[int, frozenset[Tile]] = {}
 
     @override
     def inject(self, ctx: ProviderRegistry) -> None:
@@ -159,6 +165,7 @@ class LootStep(PipelineStep):
                 level=level,
                 approach=access,
                 stacks=Stacks.of(self.priors, self.seed),
+                sea=self._sea.get(level, frozenset()),
             ),
         )
         cobjs = fill.objs
@@ -178,6 +185,7 @@ class LootStep(PipelineStep):
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
         objs_by_level = map_state.objs_by_level(self._zone_records)
+        self._sea = {level: _sea(grid) for level, grid in map_state.terrain.items()}
 
         seerhut_artifacts = QU.set_artifacts(catalog)
         pockets_by_level: Pockets = {}

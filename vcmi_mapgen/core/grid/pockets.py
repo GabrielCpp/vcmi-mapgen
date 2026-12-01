@@ -14,6 +14,7 @@ POCKET_NOOK_BLOCKED = 4  # mouth_key's "in a neck" tiebreak: a mouth tile counts
 # IN the neck when >=4 of its 8 neighbours are blocking
 
 ROOM_CAP = 16
+SEAL_CAP = 2 * ROOM_CAP
 
 type Pockets = dict[int, dict[Tile, float]]
 
@@ -83,6 +84,33 @@ def find_rooms(
             if g not in found or len(room) > len(found[g][0]):
                 found[g] = (room, frozenset({g}))
     return found
+
+
+def sealed_by(
+    land: AbstractSet[Tile],
+    sea: Container[Tile],
+    guard: Tile,
+    prize: Tile,
+    cap: int = SEAL_CAP,
+) -> bool:
+    """Whether the guard's ring is the only way to ``prize``. A hero walks over ``land`` and
+    lands from ``sea`` on a tile beside it, so the prize is sealed when the ground reached
+    from it without a step on the ring stays under ``cap`` tiles and touches no sea."""
+    ring = {(guard[0] + dx, guard[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    seen = {prize}
+    todo = [prize]
+    while todo:
+        x, y = todo.pop()
+        for dx, dy in NB8:
+            n = (x + dx, y + dy)
+            if n in sea:
+                return False
+            if n in land and n not in ring and n not in seen:
+                if len(seen) == cap:
+                    return False
+                seen.add(n)
+                todo.append(n)
+    return True
 
 
 def _ring_parts(ring: Sequence[Tile]) -> list[Tile]:
