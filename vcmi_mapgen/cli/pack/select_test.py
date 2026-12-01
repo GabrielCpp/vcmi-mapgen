@@ -139,3 +139,28 @@ def test_a_missing_or_unreadable_record_reads_as_none(tmp_path: Path) -> None:
     assert read_record(tmp_path) is None
     _ = (tmp_path / "slot.json").write_text("{not json")
     assert read_record(tmp_path) is None
+
+
+def test_fill_continues_after_the_attempts_already_tried(tmp_path: Path) -> None:
+    prior = tuple(Attempt(seed_of(SLOT, n), (Verdict("fail", False, {}),)) for n in range(2))
+    seen: list[int] = []
+
+    def watching(slot: Slot, seed: int, work: Path) -> Path:
+        seen.append(seed)
+        return maker(slot, seed, work)
+
+    record = fill(SLOT, watching, [Failing()], 4, tmp_path, prior)
+    assert seen == [seed_of(SLOT, 2), seed_of(SLOT, 3)]
+    assert [a.seed for a in record.attempts] == [seed_of(SLOT, n) for n in range(4)]
+    assert record.attempts[:2] == prior
+
+
+def test_fill_with_every_attempt_tried_makes_none(tmp_path: Path) -> None:
+    prior = tuple(Attempt(seed_of(SLOT, n), (), "boom") for n in range(3))
+
+    def never(slot: Slot, seed: int, work: Path) -> Path:
+        _ = work
+        raise AssertionError(f"made seed {seed} of {slot.stem}")
+
+    record = fill(SLOT, never, [Passing()], 3, tmp_path, prior)
+    assert record == SlotRecord(SLOT, prior, None, "")

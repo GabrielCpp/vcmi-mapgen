@@ -56,18 +56,21 @@ def _judged(vmap: Path, recipe: Recipe, judges: Sequence[Judge]) -> tuple[Verdic
     return tuple(verdicts)
 
 
-def fill(
+def fill(  # noqa: PLR0913, PLR0917
     slot: Slot,
     mapmaker: Mapmaker,
     judges: Sequence[Judge],
     max_attempts: int,
     work: Path,
+    tried: Sequence[Attempt] = (),
 ) -> SlotRecord:
-    """Try seeds 0 to ``max_attempts`` of ``slot`` in order and keep the first candidate every
-    judge passes. A mapmaker that raises ends only its own attempt. The files of a failed
-    candidate go."""
-    attempts: list[Attempt] = []
-    for attempt in range(max_attempts):
+    """Try seeds ``len(tried)`` to ``max_attempts`` of ``slot`` in order and keep the first
+    candidate every judge passes. ``tried`` holds the attempts an earlier run made, so the
+    record lists them first and no seed repeats. With ``max_attempts`` or more tried, nothing
+    runs and the record is empty. A mapmaker that raises ends only its own attempt. The files
+    of a failed candidate go."""
+    attempts: list[Attempt] = list(tried)
+    for attempt in range(len(attempts), max_attempts):
         seed = seed_of(slot, attempt)
         try:
             vmap = mapmaker(slot, seed, work)

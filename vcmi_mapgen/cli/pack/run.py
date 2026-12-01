@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 import statistics
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +14,7 @@ from vcmi_mapgen.cli.generate import GenerateOptions, generate, map_folder, open
 from vcmi_mapgen.cli.pack.judge import Judge, PlayJudge, ReadingJudge
 from vcmi_mapgen.cli.pack.lineup import Slot, lineup
 from vcmi_mapgen.cli.pack.mod import write_mod
-from vcmi_mapgen.cli.pack.select import SlotRecord, fill, read_record, write_record
+from vcmi_mapgen.cli.pack.select import Attempt, SlotRecord, fill, read_record, write_record
 from vcmi_mapgen.cli.provenance import generator_version
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import DEFAULT_VEGETATION
@@ -99,14 +99,14 @@ def make_candidate(
     return vmap.rename(target / f"{slot.stem}.vmap")
 
 
-def _fill_slot(slot: Slot) -> SlotRecord:
+def _fill_slot(slot: Slot, tried: tuple[Attempt, ...]) -> SlotRecord:
     w = _held[WORKER_KEY]
     folder = w.opts.out / "work" / slot.stem
 
     def mapmaker(s: Slot, seed: int, work: Path) -> Path:
         return make_candidate(w.install, w.settings, s, seed, work)
 
-    record = fill(slot, mapmaker, w.judges, w.opts.attempts, folder)
+    record = fill(slot, mapmaker, w.judges, w.opts.attempts, folder, tried)
     _ = write_record(folder, record)
     return record
 
@@ -192,24 +192,50 @@ def summary_lines(records: Sequence[SlotRecord]) -> list[str]:
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class Resume:
+    """The slots of a rerun by what their saved record says."""
+
+    kept: dict[str, SlotRecord]
+    tried_out: dict[str, SlotRecord]
+    to_fill: list[tuple[Slot, tuple[Attempt, ...]]]
+
+
+def split_resume(
+    slots: Sequence[Slot], saved: Mapping[str, SlotRecord | None], attempts: int
+) -> Resume:
+    """Sort ``slots`` by their saved record. A kept slot stays kept. An empty slot that made
+    ``attempts`` or more attempts is tried out and costs nothing. Any other slot is to fill,
+    with the attempts its record holds."""
+    resume = Resume({}, {}, [])
+    for slot in slots:
+        record = saved.get(slot.stem)
+        if record is not None and record.kept_seed is not None:
+            resume.kept[slot.stem] = record
+        elif record is not None and len(record.attempts) >= attempts:
+            resume.tried_out[slot.stem] = record
+        else:
+            resume.to_fill.append((slot, () if record is None else record.attempts))
+    return resume
+
+
 def pack(install: VcmiInstall, settings: Settings, opts: PackOptions) -> int:
-    """Fill every slot not yet kept, write the mod from every kept slot and print the summary.
-    Returns 0 when every slot holds a map, 1 otherwise."""
+    """Fill every slot not yet kept or tried out, write the mod from every kept slot and print
+    the summary. Returns 0 when every slot holds a map, 1 otherwise."""
     work = opts.out / "work"
     slots = [slot for size in opts.sizes for slot in lineup(size, opts.count)]
-    records: dict[str, SlotRecord] = {}
-    todo: list[Slot] = []
-    for slot in slots:
-        saved = read_record(work / slot.stem)
-        if saved is not None and saved.kept_seed is not None:
-            records[slot.stem] = saved
-        else:
-            todo.append(slot)
-    print(f"{len(slots)} slots, {len(slots) - len(todo)} kept already, {len(todo)} to fill")
+    resume = split_resume(
+        slots, {slot.stem: read_record(work / slot.stem) for slot in slots}, opts.attempts
+    )
+    records = {**resume.kept, **resume.tried_out}
+    print(
+        f"{len(slots)} slots, {len(resume.kept)} kept already, "
+        + f"{len(resume.tried_out)} tried out, {len(resume.to_fill)} to fill"
+    )
     with ProcessPoolExecutor(
         max_workers=opts.jobs, initializer=_init_worker, initargs=(install, settings, opts)
     ) as pool:
-        futures = [pool.submit(_fill_slot, slot) for slot in todo]
+        futures = [pool.submit(_fill_slot, slot, tried) for slot, tried in resume.to_fill]
         for future in as_completed(futures):
             record = future.result()
             records[record.slot.stem] = record

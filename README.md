@@ -193,7 +193,8 @@ strongest seat's value over 40 hero-days, and that every seat reaches wood and o
 for more. `--fair` sets one floor for every seat count instead. The line-up asks for no
 `islands` maps. The play judge runs one AI-only game to day `--days` through the arena runner.
 A slot with no passing map stays empty and the summary names it. A rerun skips the slots it
-already kept. Each map's description holds the project link, the generator version and the
+kept and the slots that used all their seeds. A higher `--attempts` continues an empty slot
+with new seeds. Each map's description holds the project link, the generator version and the
 `generate` flags that rebuild it.
 
 ```bash
