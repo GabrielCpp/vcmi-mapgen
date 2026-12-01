@@ -1,5 +1,6 @@
 {
  "pikeman": {
+  "name": "Pikemen",
   "ai_value": 80,
   "amount": [
    20,
@@ -7,6 +8,7 @@
   ]
  },
  "halberdier": {
+  "name": "Halberdiers",
   "ai_value": 115,
   "amount": [
    20,
@@ -14,6 +16,7 @@
   ]
  },
  "archer": {
+  "name": "Archers",
   "ai_value": 126,
   "amount": [
    16,
@@ -21,6 +24,7 @@
   ]
  },
  "marksman": {
+  "name": "Marksmen",
   "ai_value": 184,
   "amount": [
    16,
@@ -28,6 +32,7 @@
   ]
  },
  "griffin": {
+  "name": "Griffins",
   "ai_value": 351,
   "amount": [
    12,
@@ -35,6 +40,7 @@
   ]
  },
  "royalGriffin": {
+  "name": "Royal Griffins",
   "ai_value": 448,
   "amount": [
    12,
@@ -42,6 +48,7 @@
   ]
  },
  "swordsman": {
+  "name": "Swordsmen",
   "ai_value": 445,
   "amount": [
    10,
@@ -49,6 +56,7 @@
   ]
  },
  "crusader": {
+  "name": "Crusaders",
   "ai_value": 588,
   "amount": [
    10,
@@ -56,6 +64,7 @@
   ]
  },
  "monk": {
+  "name": "Monks",
   "ai_value": 485,
   "amount": [
    8,
@@ -63,6 +72,7 @@
   ]
  },
  "zealot": {
+  "name": "Zealots",
   "ai_value": 750,
   "amount": [
    8,
@@ -70,6 +80,7 @@
   ]
  },
  "cavalier": {
+  "name": "Cavaliers",
   "ai_value": 1946,
   "amount": [
    5,
@@ -77,6 +88,7 @@
   ]
  },
  "champion": {
+  "name": "Champions",
   "ai_value": 2100,
   "amount": [
    5,
@@ -84,6 +96,7 @@
   ]
  },
  "angel": {
+  "name": "Angels",
   "ai_value": 5019,
   "amount": [
    4,
@@ -91,6 +104,7 @@
   ]
  },
  "archangel": {
+  "name": "Archangels",
   "ai_value": 8776,
   "amount": [
    3,
@@ -98,6 +112,7 @@
   ]
  },
  "centaur": {
+  "name": "Centaurs",
   "ai_value": 100,
   "amount": [
    20,
@@ -105,6 +120,7 @@
   ]
  },
  "centaurCaptain": {
+  "name": "Centaur Captains",
   "ai_value": 138,
   "amount": [
    20,
@@ -112,6 +128,7 @@
   ]
  },
  "dwarf": {
+  "name": "Dwarves",
   "ai_value": 138,
   "amount": [
    16,
@@ -119,6 +136,7 @@
   ]
  },
  "battleDwarf": {
+  "name": "Battle Dwarves",
   "ai_value": 209,
   "amount": [
    16,
@@ -126,6 +144,7 @@
   ]
  },
  "woodElf": {
+  "name": "Wood Elves",
   "ai_value": 234,
   "amount": [
    12,
@@ -133,6 +152,7 @@
   ]
  },
  "grandElf": {
+  "name": "Grand Elves",
   "ai_value": 331,
   "amount": [
    12,
@@ -140,6 +160,7 @@
   ]
  },
  "pegasus": {
+  "name": "Pegasi",
   "ai_value": 518,
   "amount": [
    10,
@@ -147,6 +168,7 @@
   ]
  },
  "silverPegasus": {
+  "name": "Silver Pegasi",
   "ai_value": 532,
   "amount": [
    10,
@@ -154,6 +176,7 @@
   ]
  },
  "dendroidGuard": {
+  "name": "Dendroid Guards",
   "ai_value": 517,
   "amount": [
    8,
@@ -161,6 +184,7 @@
   ]
  },
  "dendroidSoldier": {
+  "name": "Dendroid Soldiers",
   "ai_value": 803,
   "amount": [
    8,
@@ -168,6 +192,7 @@
   ]
  },
  "unicorn": {
+  "name": "Unicorns",
   "ai_value": 1806,
   "amount": [
    5,
@@ -175,6 +200,7 @@
   ]
  },
  "warUnicorn": {
+  "name": "War Unicorns",
   "ai_value": 2030,
   "amount": [
    5,
@@ -182,6 +208,7 @@
   ]
  },
  "greenDragon": {
+  "name": "Green Dragons",
   "ai_value": 4872,
   "amount": [
    4,
@@ -189,6 +216,7 @@
   ]
  },
  "goldDragon": {
+  "name": "Gold Dragons",
   "ai_value": 8613,
   "amount": [
    3,
@@ -196,6 +224,7 @@
   ]
  },
  "gremlin": {
+  "name": "Gremlins",
   "ai_value": 44,
   "amount": [
    20,
@@ -203,6 +232,7 @@
   ]
  },
  "masterGremlin": {
+  "name": "Master Gremlins",
   "ai_value": 66,
   "amount": [
    20,
@@ -210,6 +240,7 @@
   ]
  },
  "stoneGargoyle": {
+  "name": "Stone Gargoyles",
   "ai_value": 165,
   "amount": [
    16,
@@ -217,6 +248,7 @@
   ]
  },
  "obsidianGargoyle": {
+  "name": "Obsidian Gargoyles",
   "ai_value": 201,
   "amount": [
    16,
@@ -224,6 +256,7 @@
   ]
  },
  "ironGolem": {
+  "name": "Stone Golems",
   "ai_value": 250,
   "amount": [
    12,
@@ -231,6 +264,7 @@
   ]
  },
  "stoneGolem": {
+  "name": "Iron Golems",
   "ai_value": 412,
   "amount": [
    12,
@@ -238,6 +272,7 @@
   ]
  },
  "mage": {
+  "name": "Magi",
   "ai_value": 570,
   "amount": [
    10,
@@ -245,6 +280,7 @@
   ]
  },
  "archMage": {
+  "name": "Arch Magi",
   "ai_value": 680,
   "amount": [
    10,
@@ -252,6 +288,7 @@
   ]
  },
  "genie": {
+  "name": "Genies",
   "ai_value": 884,
   "amount": [
    8,
@@ -259,6 +296,7 @@
   ]
  },
  "masterGenie": {
+  "name": "Master Genies",
   "ai_value": 942,
   "amount": [
    8,
@@ -266,6 +304,7 @@
   ]
  },
  "naga": {
+  "name": "Nagas",
   "ai_value": 2016,
   "amount": [
    5,
@@ -273,6 +312,7 @@
   ]
  },
  "nagaQueen": {
+  "name": "Naga Queens",
   "ai_value": 2840,
   "amount": [
    5,
@@ -280,6 +320,7 @@
   ]
  },
  "giant": {
+  "name": "Giants",
   "ai_value": 3718,
   "amount": [
    4,
@@ -287,6 +328,7 @@
   ]
  },
  "titan": {
+  "name": "Titans",
   "ai_value": 7500,
   "amount": [
    3,
@@ -294,6 +336,7 @@
   ]
  },
  "imp": {
+  "name": "Imps",
   "ai_value": 50,
   "amount": [
    20,
@@ -301,6 +344,7 @@
   ]
  },
  "familiar": {
+  "name": "Familiars",
   "ai_value": 60,
   "amount": [
    20,
@@ -308,6 +352,7 @@
   ]
  },
  "gog": {
+  "name": "Gogs",
   "ai_value": 159,
   "amount": [
    16,
@@ -315,6 +360,7 @@
   ]
  },
  "magog": {
+  "name": "Magogs",
   "ai_value": 240,
   "amount": [
    16,
@@ -322,6 +368,7 @@
   ]
  },
  "hellHound": {
+  "name": "Hell Hounds",
   "ai_value": 357,
   "amount": [
    12,
@@ -329,6 +376,7 @@
   ]
  },
  "cerberus": {
+  "name": "Cerberi",
   "ai_value": 392,
   "amount": [
    12,
@@ -336,6 +384,7 @@
   ]
  },
  "demon": {
+  "name": "Demons",
   "ai_value": 445,
   "amount": [
    10,
@@ -343,6 +392,7 @@
   ]
  },
  "hornedDemon": {
+  "name": "Horned Demons",
   "ai_value": 480,
   "amount": [
    10,
@@ -350,6 +400,7 @@
   ]
  },
  "pitFiend": {
+  "name": "Pit Fiends",
   "ai_value": 765,
   "amount": [
    8,
@@ -357,6 +408,7 @@
   ]
  },
  "pitLord": {
+  "name": "Pit Lords",
   "ai_value": 1224,
   "amount": [
    8,
@@ -364,6 +416,7 @@
   ]
  },
  "efreet": {
+  "name": "Efreet",
   "ai_value": 1670,
   "amount": [
    5,
@@ -371,6 +424,7 @@
   ]
  },
  "efreetSultan": {
+  "name": "Efreet Sultans",
   "ai_value": 1848,
   "amount": [
    5,
@@ -378,6 +432,7 @@
   ]
  },
  "devil": {
+  "name": "Devils",
   "ai_value": 5101,
   "amount": [
    4,
@@ -385,6 +440,7 @@
   ]
  },
  "archDevil": {
+  "name": "Arch Devils",
   "ai_value": 7115,
   "amount": [
    3,
@@ -392,6 +448,7 @@
   ]
  },
  "skeleton": {
+  "name": "Skeletons",
   "ai_value": 60,
   "amount": [
    20,
@@ -399,6 +456,7 @@
   ]
  },
  "skeletonWarrior": {
+  "name": "Skeleton Warriors",
   "ai_value": 85,
   "amount": [
    20,
@@ -406,6 +464,7 @@
   ]
  },
  "walkingDead": {
+  "name": "Walking Dead",
   "ai_value": 98,
   "amount": [
    16,
@@ -413,6 +472,7 @@
   ]
  },
  "zombieLord": {
+  "name": "Zombies",
   "ai_value": 128,
   "amount": [
    16,
@@ -420,6 +480,7 @@
   ]
  },
  "wight": {
+  "name": "Wights",
   "ai_value": 252,
   "amount": [
    12,
@@ -427,6 +488,7 @@
   ]
  },
  "wraith": {
+  "name": "Wraiths",
   "ai_value": 315,
   "amount": [
    12,
@@ -434,6 +496,7 @@
   ]
  },
  "vampire": {
+  "name": "Vampires",
   "ai_value": 555,
   "amount": [
    10,
@@ -441,6 +504,7 @@
   ]
  },
  "vampireLord": {
+  "name": "Vampire Lords",
   "ai_value": 783,
   "amount": [
    10,
@@ -448,6 +512,7 @@
   ]
  },
  "lich": {
+  "name": "Liches",
   "ai_value": 848,
   "amount": [
    8,
@@ -455,6 +520,7 @@
   ]
  },
  "powerLich": {
+  "name": "Power Liches",
   "ai_value": 1079,
   "amount": [
    8,
@@ -462,6 +528,7 @@
   ]
  },
  "blackKnight": {
+  "name": "Black Knights",
   "ai_value": 2087,
   "amount": [
    5,
@@ -469,6 +536,7 @@
   ]
  },
  "dreadKnight": {
+  "name": "Dread Knights",
   "ai_value": 2382,
   "amount": [
    5,
@@ -476,6 +544,7 @@
   ]
  },
  "boneDragon": {
+  "name": "Bone Dragons",
   "ai_value": 3388,
   "amount": [
    4,
@@ -483,6 +552,7 @@
   ]
  },
  "ghostDragon": {
+  "name": "Ghost Dragons",
   "ai_value": 4696,
   "amount": [
    3,
@@ -490,6 +560,7 @@
   ]
  },
  "troglodyte": {
+  "name": "Troglodytes",
   "ai_value": 59,
   "amount": [
    20,
@@ -497,6 +568,7 @@
   ]
  },
  "infernalTroglodyte": {
+  "name": "Infernal Troglodytes",
   "ai_value": 84,
   "amount": [
    20,
@@ -504,6 +576,7 @@
   ]
  },
  "harpy": {
+  "name": "Harpies",
   "ai_value": 154,
   "amount": [
    16,
@@ -511,6 +584,7 @@
   ]
  },
  "harpyHag": {
+  "name": "Harpy Hags",
   "ai_value": 238,
   "amount": [
    16,
@@ -518,6 +592,7 @@
   ]
  },
  "beholder": {
+  "name": "Beholders",
   "ai_value": 336,
   "amount": [
    12,
@@ -525,6 +600,7 @@
   ]
  },
  "evilEye": {
+  "name": "Evil Eyes",
   "ai_value": 367,
   "amount": [
    12,
@@ -532,6 +608,7 @@
   ]
  },
  "medusa": {
+  "name": "Medusas",
   "ai_value": 517,
   "amount": [
    10,
@@ -539,6 +616,7 @@
   ]
  },
  "medusaQueen": {
+  "name": "Medusa Queens",
   "ai_value": 577,
   "amount": [
    10,
@@ -546,6 +624,7 @@
   ]
  },
  "minotaur": {
+  "name": "Minotaurs",
   "ai_value": 835,
   "amount": [
    8,
@@ -553,6 +632,7 @@
   ]
  },
  "minotaurKing": {
+  "name": "Minotaur Kings",
   "ai_value": 1068,
   "amount": [
    8,
@@ -560,6 +640,7 @@
   ]
  },
  "manticore": {
+  "name": "Manticores",
   "ai_value": 1547,
   "amount": [
    5,
@@ -567,6 +648,7 @@
   ]
  },
  "scorpicore": {
+  "name": "Scorpicores",
   "ai_value": 1589,
   "amount": [
    5,
@@ -574,6 +656,7 @@
   ]
  },
  "redDragon": {
+  "name": "Red Dragons",
   "ai_value": 4702,
   "amount": [
    4,
@@ -581,6 +664,7 @@
   ]
  },
  "blackDragon": {
+  "name": "Black Dragons",
   "ai_value": 8721,
   "amount": [
    3,
@@ -588,6 +672,7 @@
   ]
  },
  "goblin": {
+  "name": "Goblins",
   "ai_value": 60,
   "amount": [
    20,
@@ -595,6 +680,7 @@
   ]
  },
  "hobgoblin": {
+  "name": "Hobgoblins",
   "ai_value": 78,
   "amount": [
    20,
@@ -602,6 +688,7 @@
   ]
  },
  "goblinWolfRider": {
+  "name": "Wolf Riders",
   "ai_value": 130,
   "amount": [
    16,
@@ -609,6 +696,7 @@
   ]
  },
  "hobgoblinWolfRider": {
+  "name": "Wolf Raiders",
   "ai_value": 203,
   "amount": [
    16,
@@ -616,6 +704,7 @@
   ]
  },
  "orc": {
+  "name": "Orcs",
   "ai_value": 192,
   "amount": [
    12,
@@ -623,6 +712,7 @@
   ]
  },
  "orcChieftain": {
+  "name": "Orc Chieftains",
   "ai_value": 240,
   "amount": [
    12,
@@ -630,6 +720,7 @@
   ]
  },
  "ogre": {
+  "name": "Ogres",
   "ai_value": 416,
   "amount": [
    10,
@@ -637,6 +728,7 @@
   ]
  },
  "ogreMage": {
+  "name": "Ogre Magi",
   "ai_value": 672,
   "amount": [
    10,
@@ -644,6 +736,7 @@
   ]
  },
  "roc": {
+  "name": "Rocs",
   "ai_value": 1027,
   "amount": [
    8,
@@ -651,6 +744,7 @@
   ]
  },
  "thunderbird": {
+  "name": "Thunderbirds",
   "ai_value": 1106,
   "amount": [
    8,
@@ -658,6 +752,7 @@
   ]
  },
  "cyclop": {
+  "name": "Cyclopes",
   "ai_value": 1266,
   "amount": [
    5,
@@ -665,6 +760,7 @@
   ]
  },
  "cyclopKing": {
+  "name": "Cyclops Kings",
   "ai_value": 1443,
   "amount": [
    5,
@@ -672,6 +768,7 @@
   ]
  },
  "behemoth": {
+  "name": "Behemoths",
   "ai_value": 3162,
   "amount": [
    4,
@@ -679,6 +776,7 @@
   ]
  },
  "ancientBehemoth": {
+  "name": "Ancient Behemoths",
   "ai_value": 6168,
   "amount": [
    3,
@@ -686,6 +784,7 @@
   ]
  },
  "gnoll": {
+  "name": "Gnolls",
   "ai_value": 56,
   "amount": [
    20,
@@ -693,6 +792,7 @@
   ]
  },
  "gnollMarauder": {
+  "name": "Gnoll Marauders",
   "ai_value": 90,
   "amount": [
    20,
@@ -700,6 +800,7 @@
   ]
  },
  "lizardman": {
+  "name": "Lizardmen",
   "ai_value": 126,
   "amount": [
    16,
@@ -707,6 +808,7 @@
   ]
  },
  "lizardWarrior": {
+  "name": "Lizard Warriors",
   "ai_value": 156,
   "amount": [
    16,
@@ -714,6 +816,7 @@
   ]
  },
  "gorgon": {
+  "name": "Gorgons",
   "ai_value": 890,
   "amount": [
    12,
@@ -721,6 +824,7 @@
   ]
  },
  "mightyGorgon": {
+  "name": "Mighty Gorgons",
   "ai_value": 1028,
   "amount": [
    12,
@@ -728,6 +832,7 @@
   ]
  },
  "serpentFly": {
+  "name": "Serpent Flies",
   "ai_value": 268,
   "amount": [
    10,
@@ -735,6 +840,7 @@
   ]
  },
  "fireDragonFly": {
+  "name": "Dragon Flies",
   "ai_value": 312,
   "amount": [
    10,
@@ -742,6 +848,7 @@
   ]
  },
  "basilisk": {
+  "name": "Basilisks",
   "ai_value": 552,
   "amount": [
    8,
@@ -749,6 +856,7 @@
   ]
  },
  "greaterBasilisk": {
+  "name": "Greater Basilisks",
   "ai_value": 714,
   "amount": [
    8,
@@ -756,6 +864,7 @@
   ]
  },
  "wyvern": {
+  "name": "Wyverns",
   "ai_value": 1350,
   "amount": [
    5,
@@ -763,6 +872,7 @@
   ]
  },
  "wyvernMonarch": {
+  "name": "Wyvern Monarchs",
   "ai_value": 1518,
   "amount": [
    5,
@@ -770,6 +880,7 @@
   ]
  },
  "hydra": {
+  "name": "Hydras",
   "ai_value": 4120,
   "amount": [
    4,
@@ -777,6 +888,7 @@
   ]
  },
  "chaosHydra": {
+  "name": "Chaos Hydras",
   "ai_value": 5931,
   "amount": [
    3,
@@ -784,6 +896,7 @@
   ]
  },
  "airElemental": {
+  "name": "Air Elementals",
   "ai_value": 356,
   "amount": [
    8,
@@ -791,6 +904,7 @@
   ]
  },
  "earthElemental": {
+  "name": "Earth Elementals",
   "ai_value": 330,
   "amount": [
    16,
@@ -798,6 +912,7 @@
   ]
  },
  "fireElemental": {
+  "name": "Fire Elementals",
   "ai_value": 345,
   "amount": [
    16,
@@ -805,6 +920,7 @@
   ]
  },
  "waterElemental": {
+  "name": "Water Elementals",
   "ai_value": 315,
   "amount": [
    12,
@@ -812,6 +928,7 @@
   ]
  },
  "goldGolem": {
+  "name": "Gold Golems",
   "ai_value": 600,
   "amount": [
    10,
@@ -819,6 +936,7 @@
   ]
  },
  "diamondGolem": {
+  "name": "Diamond Golems",
   "ai_value": 775,
   "amount": [
    8,
@@ -826,6 +944,7 @@
   ]
  },
  "pixie": {
+  "name": "Pixies",
   "ai_value": 55,
   "amount": [
    20,
@@ -833,6 +952,7 @@
   ]
  },
  "sprite": {
+  "name": "Sprites",
   "ai_value": 95,
   "amount": [
    20,
@@ -840,6 +960,7 @@
   ]
  },
  "psychicElemental": {
+  "name": "Psychic Elementals",
   "ai_value": 1669,
   "amount": [
    8,
@@ -847,6 +968,7 @@
   ]
  },
  "magicElemental": {
+  "name": "Magic Elementals",
   "ai_value": 2012,
   "amount": [
    8,
@@ -854,6 +976,7 @@
   ]
  },
  "unused122": {
+  "name": "NOT USED (1)",
   "ai_value": 0,
   "amount": [
    0,
@@ -861,6 +984,7 @@
   ]
  },
  "iceElemental": {
+  "name": "Ice Elementals",
   "ai_value": 380,
   "amount": [
    12,
@@ -868,6 +992,7 @@
   ]
  },
  "unused124": {
+  "name": "NOT USED (2)",
   "ai_value": 0,
   "amount": [
    0,
@@ -875,6 +1000,7 @@
   ]
  },
  "magmaElemental": {
+  "name": "Magma Elementals",
   "ai_value": 490,
   "amount": [
    16,
@@ -882,6 +1008,7 @@
   ]
  },
  "unused126": {
+  "name": "NOT USED (3)",
   "ai_value": 0,
   "amount": [
    0,
@@ -889,6 +1016,7 @@
   ]
  },
  "stormElemental": {
+  "name": "Storm Elementals",
   "ai_value": 486,
   "amount": [
    6,
@@ -896,6 +1024,7 @@
   ]
  },
  "unused128": {
+  "name": "NOT USED (4)",
   "ai_value": 0,
   "amount": [
    0,
@@ -903,6 +1032,7 @@
   ]
  },
  "energyElemental": {
+  "name": "Energy Elementals",
   "ai_value": 470,
   "amount": [
    12,
@@ -910,6 +1040,7 @@
   ]
  },
  "firebird": {
+  "name": "Firebirds",
   "ai_value": 4547,
   "amount": [
    4,
@@ -917,6 +1048,7 @@
   ]
  },
  "phoenix": {
+  "name": "Phoenixes",
   "ai_value": 6721,
   "amount": [
    4,
@@ -924,6 +1056,7 @@
   ]
  },
  "azureDragon": {
+  "name": "Azure Dragons",
   "ai_value": 78845,
   "amount": [
    1,
@@ -931,6 +1064,7 @@
   ]
  },
  "crystalDragon": {
+  "name": "Crystal Dragons",
   "ai_value": 39338,
   "amount": [
    1,
@@ -938,6 +1072,7 @@
   ]
  },
  "fairieDragon": {
+  "name": "Faerie Dragons",
   "ai_value": 19580,
   "amount": [
    1,
@@ -945,6 +1080,7 @@
   ]
  },
  "rustDragon": {
+  "name": "Rust Dragons",
   "ai_value": 26433,
   "amount": [
    1,
@@ -952,6 +1088,7 @@
   ]
  },
  "enchanter": {
+  "name": "Enchanters",
   "ai_value": 1210,
   "amount": [
    5,
@@ -959,6 +1096,7 @@
   ]
  },
  "sharpshooter": {
+  "name": "Sharpshooters",
   "ai_value": 585,
   "amount": [
    5,
@@ -966,6 +1104,7 @@
   ]
  },
  "halfling": {
+  "name": "Halflings",
   "ai_value": 75,
   "amount": [
    20,
@@ -973,6 +1112,7 @@
   ]
  },
  "peasant": {
+  "name": "Peasants",
   "ai_value": 15,
   "amount": [
    20,
@@ -980,6 +1120,7 @@
   ]
  },
  "boar": {
+  "name": "Boars",
   "ai_value": 145,
   "amount": [
    16,
@@ -987,6 +1128,7 @@
   ]
  },
  "mummy": {
+  "name": "Mummies",
   "ai_value": 270,
   "amount": [
    12,
@@ -994,6 +1136,7 @@
   ]
  },
  "nomad": {
+  "name": "Nomads",
   "ai_value": 345,
   "amount": [
    12,
@@ -1001,6 +1144,7 @@
   ]
  },
  "rogue": {
+  "name": "Rogues",
   "ai_value": 135,
   "amount": [
    16,
@@ -1008,6 +1152,7 @@
   ]
  },
  "troll": {
+  "name": "Trolls",
   "ai_value": 1024,
   "amount": [
    8,
@@ -1015,6 +1160,7 @@
   ]
  },
  "catapult": {
+  "name": "Catapults",
   "ai_value": 500,
   "amount": [
    0,
@@ -1022,6 +1168,7 @@
   ]
  },
  "ballista": {
+  "name": "Ballistas",
   "ai_value": 600,
   "amount": [
    0,
@@ -1029,6 +1176,7 @@
   ]
  },
  "firstAidTent": {
+  "name": "First Aid Tents",
   "ai_value": 300,
   "amount": [
    0,
@@ -1036,6 +1184,7 @@
   ]
  },
  "ammoCart": {
+  "name": "Ammo Carts",
   "ai_value": 400,
   "amount": [
    0,
@@ -1043,6 +1192,7 @@
   ]
  },
  "arrowTower": {
+  "name": "Arrow Towers",
   "ai_value": 400,
   "amount": [
    0,

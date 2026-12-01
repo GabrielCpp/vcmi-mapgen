@@ -9,7 +9,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
-from vcmi_mapgen.core.reading.value import ARTIFACT_VALUE
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
 
 BAR: Mapping[int, float] = {20: 0.46, 40: 0.38}
 
@@ -35,7 +35,7 @@ def prize_tier(deficit: int) -> ArtifactTier | None:
     if deficit <= 0:
         return None
     for tier in TIERS:
-        if ARTIFACT_VALUE[tier] >= deficit:
+        if ARTIFACT_POWER[tier] >= deficit:
             return tier
     return TIERS[-1]
 

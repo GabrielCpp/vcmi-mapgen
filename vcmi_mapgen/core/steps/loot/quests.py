@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.rewards import creatures_of, seerhut_quest
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.gameplay import GameplayStats
 from vcmi_mapgen.core.steps.loot.result import QuestDecision
@@ -30,6 +32,7 @@ class SeerHutContext:
     used_artifacts: set[str] | None = None
     cover: CoverIndex | None = None
     level: int = 0
+    stacks: Stacks | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +45,7 @@ class _QuestEnv:
     bounds: tuple[int, int] | None
     cover: CoverIndex
     gameplay: GameplayStats
+    stacks: Stacks
     level: int = 0
 
 
@@ -93,6 +97,7 @@ def place_seer_hut_quests(
         bounds,
         cover,
         context.gameplay,
+        Stacks.default(seed) if context.stacks is None else context.stacks,
         context.level,
     )
 
@@ -181,7 +186,14 @@ def _place_art(
     art_cands = sorted(art_eligible)
     rng.shuffle(art_cands)
     target = PlaceTarget(
-        env.catalog, env.objs, env.cover, art_zr.reach, rng, st_art, bounds=env.bounds
+        env.catalog,
+        env.objs,
+        env.cover,
+        art_zr.reach,
+        rng,
+        st_art,
+        bounds=env.bounds,
+        keepers=Keepers(env.stacks),
     )
     spec = PlaceSpec(Purpose.REWARD_PICKUP, None, ident=art_ident)
     for t in art_cands:

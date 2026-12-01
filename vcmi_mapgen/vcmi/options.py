@@ -5,7 +5,8 @@ real VCMI-RMG .vmap files. A seer hut's artifact check lives only in `quest.limi
 its `rewardable` limiter stays the plain no-op base, as in both reference instances. A
 guard without `character` is compliant and every creature joins free. A guard is `savage`,
 so it fights every hero, and never flees. It carries its `amount` when the generator fixed
-the count. A spellScroll has
+the count. An artifact or a box guarded by a `Keeper` carries `guards`, one stack in the
+first slot, and a `guardMessage` that offers the fight. A spellScroll has
 the one subtype "object" and carries its spell in `options.spell`.
 
 `CORE_SPELLS` is every base-game learnable spell (config/spells/{adventure,other,
@@ -19,6 +20,7 @@ from vcmi_mapgen.core.model import (
     Dwelling,
     Guard,
     JsonValue,
+    Keeper,
     Payload,
     Quest,
     Reward,
@@ -200,6 +202,20 @@ def _quest(quest: Quest) -> dict[str, JsonValue]:
     }
 
 
+def _keeper(keeper: Keeper) -> dict[str, JsonValue]:
+    """The stack a hero fights to take a pickup and the message that offers the fight. A
+    MetaString holds one raw string as `message` [0] and its `exactStrings`."""
+    text: dict[str, JsonValue] = {
+        **RW_TEXT,
+        "message": [0],
+        "exactStrings": [
+            f"Guarded by {keeper.count} {keeper.name or keeper.creature}. Fight for it?"
+        ],
+    }
+    stack: dict[str, JsonValue] = {"type": f"core:{keeper.creature}", "amount": keeper.count}
+    return {"guardMessage": text, "guards": [stack]}
+
+
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
@@ -209,8 +225,11 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             if count > 0:
                 options["amount"] = count
             return options
-        case Reward():
-            return {"guardMessage": dict(RW_TEXT), "rewardable": _rewardable(_reward(payload))}
+        case Keeper():
+            return _keeper(payload)
+        case Reward(keeper=keeper):
+            guarded = _keeper(keeper) if keeper is not None else {"guardMessage": dict(RW_TEXT)}
+            return {**guarded, "rewardable": _rewardable(_reward(payload))}
         case Quest():
             return _quest(payload)
         case Scroll(spell=spell):
@@ -221,3 +240,60 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             return {"sameAsTown": [x, y, level]}
         case None:
             return None
+
+
+def _stack(raw: JsonValue) -> tuple[str, int] | None:
+    if not isinstance(raw, dict):
+        return None
+    kind, amount = raw.get("type"), raw.get("amount")
+    if not isinstance(kind, str) or not isinstance(amount, int):
+        return None
+    return kind.removeprefix("core:"), amount
+
+
+def _keeper_of(options: dict[str, JsonValue]) -> Keeper | None:
+    guards = options.get("guards")
+    stack = _stack(guards[0]) if isinstance(guards, list) and guards else None
+    return None if stack is None else Keeper(*stack)
+
+
+def _reward_of(options: dict[str, JsonValue], keeper: Keeper | None) -> Reward | None:
+    block = options.get("rewardable")
+    info = block.get("info") if isinstance(block, dict) else None
+    entry = info[0] if isinstance(info, list) and info else None
+    reward = entry.get("reward") if isinstance(entry, dict) else None
+    if not isinstance(reward, dict):
+        return None
+    resources, experience, creatures = (
+        reward.get("resources"),
+        reward.get("heroExperience"),
+        reward.get("creatures"),
+    )
+    gold = resources.get(Resource.GOLD) if isinstance(resources, dict) else None
+    stacks = (
+        [s for c in creatures if (s := _stack(c)) is not None]
+        if isinstance(creatures, list)
+        else []
+    )
+    return Reward(
+        gold if isinstance(gold, int) else 0,
+        experience if isinstance(experience, int) else 0,
+        tuple(stacks),
+        keeper,
+    )
+
+
+def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
+    """The payload a pickup, a box or a monster carries in its `options`, the inverse of
+    `options_of` for those three. Any other object reads as None."""
+    if not options or "quest" in options:
+        return None
+    keeper = _keeper_of(options)
+    if "rewardable" in options:
+        return _reward_of(options, keeper)
+    if keeper is not None:
+        return keeper
+    amount = options.get("amount")
+    if isinstance(amount, int) and amount > 0:
+        return Guard(amount)
+    return None

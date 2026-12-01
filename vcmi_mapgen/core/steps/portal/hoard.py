@@ -10,8 +10,10 @@ from dataclasses import dataclass
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.reach import entry_reach
 from vcmi_mapgen.core.model import PlacedObject
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceTarget
 from vcmi_mapgen.core.placement.prizes import PrizePools, place_prizes
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.pricing import (
     CutoffPlace,
     Opener,
@@ -51,8 +53,16 @@ def fill_hoard(
     held = rewards_in(catalog, objs, zr.ts)
     count = pricing.counts.get(lvl, PrizeCount()).count(len(zr.ts), held)
     placed: list[PlacedObject] = []
+    stacks = Stacks.default(seed) if world.stacks is None else world.stacks
     target = PlaceTarget(
-        catalog, placed, cover, reach, rng, world.gameplay[zr.terrain], (world.size, world.size)
+        catalog,
+        placed,
+        cover,
+        reach,
+        rng,
+        world.gameplay[zr.terrain],
+        (world.size, world.size),
+        keepers=Keepers(stacks, stacks.ahead(price.effort.guard)),
     )
     tiles = sorted(reach - cover.claims)
     rng.shuffle(tiles)

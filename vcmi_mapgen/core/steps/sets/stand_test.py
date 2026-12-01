@@ -5,6 +5,7 @@ import pytest
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import CoverIndex
 from vcmi_mapgen.core.placement.prizes import HeldPrize
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.steps.sets.deal import Deal
 from vcmi_mapgen.core.steps.sets.slots import Slot
@@ -31,7 +32,7 @@ def _deal(catalog: Catalog, parts: tuple[str, ...]) -> tuple[Deal, list[HeldPriz
 def test_a_set_stands_whole(catalog: Catalog, priors: Priors) -> None:
     parts = _ready(catalog)
     deal, held = _deal(catalog, parts)
-    board = Board({0: CoverIndex()}, priors.gameplay[0], (16, 8))
+    board = Board({0: CoverIndex()}, priors.gameplay[0], (16, 8), Stacks.default(3))
     stood = stand_all(catalog, board, [deal], held, random.Random(1))
     [(dealt, objs)] = stood.sets
     assert dealt.name == "ringOfTheMagi"
@@ -45,7 +46,7 @@ def test_a_set_with_one_blocked_slot_stands_nowhere(catalog: Catalog, priors: Pr
     parts = _ready(catalog)
     deal, held = _deal(catalog, parts)
     cover = CoverIndex(claims={held[-1].tile})
-    board = Board({0: cover}, priors.gameplay[0], (16, 8))
+    board = Board({0: cover}, priors.gameplay[0], (16, 8), Stacks.default(3))
     assert stand_deal(catalog, board, deal, random.Random(1)) is None
     assert cover.claims == {held[-1].tile}
     stood = stand_all(catalog, board, [deal], held, random.Random(1))

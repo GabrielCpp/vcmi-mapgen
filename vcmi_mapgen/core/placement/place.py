@@ -3,7 +3,7 @@
 import random
 from collections.abc import Collection, Container, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.grid.reach import HERO_STEPS, distances
@@ -13,6 +13,7 @@ from vcmi_mapgen.core.model import (
     Identity,
     Payload,
     PlacedObject,
+    Reward,
     Scroll,
     Tile,
 )
@@ -20,6 +21,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
 from vcmi_mapgen.core.placement.identity import pick_fixed_identity, pick_random_identity
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.rewards import creatures_of, pandora_reward
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 
@@ -43,6 +45,7 @@ class PlaceTarget:
     rng: random.Random
     st: TerrainStats
     bounds: tuple[int, int] | None = None
+    keepers: Keepers | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +106,17 @@ def _payload(
     return None
 
 
+def _keep(keepers: Keepers | None, catalog: Catalog, o: PlacedObject) -> Payload | None:
+    """The payload of `o` with its own guard set on, when the site gives prizes one and the
+    prize needs it. A box keeps its reward and takes the guard beside it."""
+    keeper = keepers.of(catalog, o) if keepers is not None else None
+    if keeper is None:
+        return o.payload
+    if isinstance(o.payload, Reward):
+        return replace(o.payload, keeper=keeper)
+    return keeper if o.payload is None else o.payload
+
+
 def place_one(target: PlaceTarget, spec: PlaceSpec, x: int, y: int) -> bool:
     """Shared placement primitive for both scatter and pocket caches: resolve an identity,
     check its footprint against `reach` and the cover's claims, and if legal append the obj
@@ -134,6 +148,7 @@ def place_one(target: PlaceTarget, spec: PlaceSpec, x: int, y: int) -> bool:
     if not target.cover.try_claim(o, cells):
         return False
     o.payload = _payload(target.catalog, ident, spec, rng)
+    o.payload = _keep(target.keepers, target.catalog, o)
     if spec.cache:  # a guarded-pocket pickup, not open scatter — informational marker only,
         o.cache = True  # ignored by the vmap exporter, used by tests
     target.objs.append(o)

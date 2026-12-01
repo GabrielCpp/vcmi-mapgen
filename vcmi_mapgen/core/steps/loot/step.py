@@ -136,6 +136,7 @@ class LootStep(PipelineStep):
                 used_artifacts=seerhut_artifacts,
                 cover=cover,
                 level=level,
+                stacks=Stacks.of(self.priors, self.seed),
             ),
         )
         targets.extend((o.x, o.y) for o in qobjs)

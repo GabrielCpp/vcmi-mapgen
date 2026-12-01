@@ -5,3 +5,9 @@ Where an object stands and which tiles it takes. A module here reads `Footprint`
 
 `stack.py` is where a guard gets its creature and count. Every guard site asks `Stacks.post` for
 its stack, and probes the tile with `catalog.guard(level)`, which shares the stack's footprint.
+
+`power.py` prices a prize in army strength: an artifact by its class, a box by its gold, experience
+and creatures. `keeper.py` reads that price against the front guard and gives the prize a `Keeper`
+when the front falls short. A big prize keeps at least `SPLIT` of its power in its own guard.
+The front is a strength, the one `Stacks.ahead` gives for the guard a walking hero meets first,
+and 0 when no guard stands there.

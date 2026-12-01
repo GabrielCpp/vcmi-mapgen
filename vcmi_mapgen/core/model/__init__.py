@@ -22,6 +22,7 @@ from vcmi_mapgen.core.model.objects import (
 from vcmi_mapgen.core.model.payload import (
     Dwelling,
     Guard,
+    Keeper,
     Payload,
     Quest,
     Reward,
@@ -39,6 +40,7 @@ __all__ = [
     "Guard",
     "Identity",
     "JsonValue",
+    "Keeper",
     "MapState",
     "ObjectKind",
     "Payload",

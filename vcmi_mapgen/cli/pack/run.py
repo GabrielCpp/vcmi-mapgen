@@ -18,6 +18,7 @@ from vcmi_mapgen.cli.pack.select import Attempt, SlotRecord, fill, read_record, 
 from vcmi_mapgen.cli.provenance import generator_version
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import DEFAULT_VEGETATION
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.corpus.priors import load_priors
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.config import load_config
@@ -59,8 +60,9 @@ _held: dict[str, Worker] = {}
 def _init_worker(install: VcmiInstall, settings: Settings, opts: PackOptions) -> None:
     ON.use_config(load_config(install))
     catalog = open_catalog(install, BASE_CONTENT)
-    toll = load_priors(settings.pp_dir, settings.pockets_file).effort.toll
-    judges: list[Judge] = [ReadingJudge(catalog, toll, opts.fair_floor)]
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    ladder = Ladder(priors.effort.toll, priors.army)
+    judges: list[Judge] = [ReadingJudge(catalog, ladder, opts.fair_floor)]
     if opts.arena is not None:
         judges.append(PlayJudge(opts.arena, opts.days, opts.play_timeout))
     _held[WORKER_KEY] = Worker(install, settings, opts, tuple(judges))

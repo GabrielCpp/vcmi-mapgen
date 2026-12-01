@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol, final
 
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
 from vcmi_mapgen.core.reading.promise import OWN_MINE_RES, PROMISE_DAYS, Promise, promise_from
 from vcmi_mapgen.vcmi.formats import json_value as jv
@@ -75,16 +76,16 @@ class ReadingJudge:
 
     name: str = "reading"
 
-    def __init__(self, catalog: Catalog, toll: Sequence[int], floor: float | None) -> None:
+    def __init__(self, catalog: Catalog, ladder: Ladder, floor: float | None) -> None:
         self.catalog = catalog
-        self.toll = toll
+        self.ladder = ladder
         self.floor = floor
 
     def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
         state = load_map(str(vmap))
         owners = map_owners(str(vmap))
-        maps = owner_maps(self.catalog, state, owners, self.toll)
-        claims = claims_of(self.catalog, state, maps)
+        maps = owner_maps(self.catalog, state, owners, self.ladder.toll)
+        claims = claims_of(self.catalog, state, maps, self.ladder)
         share = worst_share(claims, CLAIM_HORIZON)
         days = worst_mine_days(promise_from(self.catalog, state.objs, maps, OWN_MINE_RES))
         seats = len(set(owners.values()))

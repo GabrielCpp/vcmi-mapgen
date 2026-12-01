@@ -12,6 +12,7 @@ from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
 from vcmi_mapgen.core.pipeline import ProviderRegistry
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.claimed import Claim, claimed, claims_of, owner_maps
 from vcmi_mapgen.core.reading.places import owners_of
@@ -30,7 +31,7 @@ class Run:
 
 def _claims(catalog: Catalog, priors: Priors, state: MapState) -> list[Claim]:
     maps = owner_maps(catalog, state, owners_of(state), priors.effort.toll)
-    return claims_of(catalog, state, maps)
+    return claims_of(catalog, state, maps, Ladder(priors.effort.toll, priors.army))
 
 
 @pytest.fixture(scope="module")

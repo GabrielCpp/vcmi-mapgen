@@ -16,12 +16,23 @@ class Guard:
 
 
 @dataclass(frozen=True, slots=True)
+class Keeper:
+    """A stack set on a pickup itself, which a hero fights to take it."""
+
+    creature: str
+    count: int
+    name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Reward:
-    """A one-off payout: gold, experience, or `creatures` as (creature, count) stacks."""
+    """A one-off payout: gold, experience, or `creatures` as (creature, count) stacks, with
+    the `keeper` that guards the box."""
 
     gold: int = 0
     experience: int = 0
     creatures: tuple[tuple[str, int], ...] = ()
+    keeper: Keeper | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,4 +63,4 @@ class Dwelling:
     town: tuple[int, int, int]
 
 
-type Payload = Guard | Reward | Quest | Scroll | Town | Dwelling
+type Payload = Guard | Keeper | Reward | Quest | Scroll | Town | Dwelling

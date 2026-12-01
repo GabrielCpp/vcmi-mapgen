@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from vcmi_mapgen.core.model import Footprint, Role
+from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Reward, Role
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -10,6 +10,7 @@ from vcmi_mapgen.vcmi.footprint import footprint_of
 from vcmi_mapgen.vcmi.formats.vmap.document import PlayerSlot, VmapDocument, VmapObject
 from vcmi_mapgen.vcmi.formats.vmap.writer import write
 from vcmi_mapgen.vcmi.load import load_map, map_owners
+from vcmi_mapgen.vcmi.options import options_of, payload_of
 from vcmi_mapgen.vcmi.tiles import TilerTables, tile_strings
 
 
@@ -119,3 +120,16 @@ def test_map_owners_ranks_each_owner_among_the_sorted_colours(tmp_path: Path) ->
     )
     path = write(doc, os.path.join(tmp_path, "fixture.vmap"))
     assert map_owners(path) == {(8, 3, 0): 0, (4, 3, 0): 1}
+
+
+def test_payload_of_reads_what_options_of_wrote() -> None:
+    reward = Reward(500, 30, (("pikeman", 4),), Keeper("griffin", 9))
+    for payload in (Guard(7), Keeper("angel", 3), reward, Reward(gold=900)):
+        loaded = payload_of(options_of(payload))
+        assert loaded == payload
+
+
+def test_payload_of_leaves_a_guard_with_no_count_and_a_quest_alone() -> None:
+    assert payload_of(options_of(Guard())) is None
+    assert payload_of({"quest": {}, "rewardable": {}}) is None
+    assert payload_of(None) is None

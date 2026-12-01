@@ -158,6 +158,8 @@ class TreasureStep(PipelineStep):
             claims,
             kept_rules(map_state, level, self._ways.on(level)),
             level,
+            Stacks.of(self.priors, self.seed),
+            {zid: p.effort.guard for zid, p in prices.items()},
         )
         fill = fill_loot_zones(catalog, loot, self.seed, (self.size, self.size))
         self._zones.claims[level] = fill.claims

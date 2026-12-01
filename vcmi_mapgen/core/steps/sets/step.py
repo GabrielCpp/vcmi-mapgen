@@ -9,6 +9,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import CoverIndex, MapState
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.pricing import CutoffPlace
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
@@ -108,4 +109,5 @@ class SetsStep(PipelineStep):
             covers[level] = CoverIndex(
                 objs, claims, kept_rules(map_state, level, self._ways.on(level))
             )
-        return Board(covers, self.priors.gameplay[0], (self.size, self.size))
+        stacks = Stacks.of(self.priors, self.seed)
+        return Board(covers, self.priors.gameplay[0], (self.size, self.size), stacks)

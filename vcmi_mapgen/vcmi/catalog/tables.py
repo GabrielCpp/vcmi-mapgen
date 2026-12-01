@@ -40,6 +40,7 @@ from functools import cache
 from pathlib import Path
 from typing import TypedDict, cast
 
+from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.vcmi.footprint import Mask
 
 type Taxonomy = dict[str, dict[str, dict[str, dict[str, list[str] | dict[str, str]]]]]
@@ -53,8 +54,10 @@ class LeafMeta:
 
 
 class CreatureStats(TypedDict):
-    """One creature's AI value and the `[least, most]` heads it shows on the adventure map."""
+    """One creature's plural name, AI value and the `[least, most]` heads it shows on the
+    adventure map."""
 
+    name: str
     ai_value: int
     amount: list[int]
 
@@ -130,8 +133,8 @@ def spell_levels() -> dict[str, int]:
 
 
 @cache
-def artifact_tiers() -> dict[str, str]:
-    return _load_json(DATA_DIR / "artifact_tiers.json", dict[str, str])
+def artifact_tiers() -> dict[str, ArtifactTier]:
+    return _load_json(DATA_DIR / "artifact_tiers.json", dict[str, ArtifactTier])
 
 
 class SetTable(TypedDict):

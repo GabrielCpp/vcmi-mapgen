@@ -9,6 +9,7 @@ from vcmi_mapgen.cli.pack import judge as judge_module
 from vcmi_mapgen.cli.pack.judge import PlayJudge, ReadingJudge, Verdict, fair_floor, reading_reason
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
 from vcmi_mapgen.vcmi.formats import json_value as jv
 
 RECIPE = Recipe(36, 3, "none", False)
@@ -73,7 +74,7 @@ def reading_verdict(
     monkeypatch.setattr(judge_module, "promise_from", fake_args)
     monkeypatch.setattr(judge_module, "worst_mine_days", fake_days)
     recipe = Recipe(72, players, "none", False)
-    return ReadingJudge(cast(Catalog, cast(object, None)), (), override).judge(
+    return ReadingJudge(cast(Catalog, cast(object, None)), Ladder((), ArmyCurve()), override).judge(
         Path("m.vmap"), recipe
     )
 

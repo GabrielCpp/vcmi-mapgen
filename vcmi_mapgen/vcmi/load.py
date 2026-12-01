@@ -10,13 +10,15 @@ from vcmi_mapgen.core.reading.ground import TownKey
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.footprint import footprint_of
 from vcmi_mapgen.vcmi.formats import vmap as VM
+from vcmi_mapgen.vcmi.options import payload_of
 from vcmi_mapgen.vcmi.tiles import decode_tile_string
 
 
 def load_map(path: str) -> MapState:
     """Load a `.vmap` into a MapState with `terrain`, `roads`, `objs` and `size`. Each tile
-    keeps its terrain and its road type and drops its art. Fields a `.vmap` does not store
-    (zones, gate_blk, player_towns) keep their defaults.
+    keeps its terrain and its road type and drops its art. Each guard, guarded artifact and
+    box keeps its payload: the creature, its count and the keeper on the prize. Fields a
+    `.vmap` does not store (zones, gate_blk, player_towns) keep their defaults.
 
     Each object's footprint is re-derived from the ontology by animation
     (`vcmi.catalog.objects.mask_of`), NOT read from the file's `template.mask`, which cannot
@@ -43,6 +45,7 @@ def load_map(path: str) -> MapState:
             footprint=footprint_of(
                 ON.mask_of(o.animation) if ON.has_animation(o.animation) else o.mask
             ),
+            payload=payload_of(o.options),
         )
         for o in doc.objects
     ]

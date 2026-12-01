@@ -18,7 +18,9 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.placement.identity import solo_visit_pool
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, front_floor
 from vcmi_mapgen.core.placement.prizes import HeldPrize, hold_prize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import ART_TIER_BY_GUARD_LEVEL, PrizeGuard, ward_tier
@@ -263,9 +265,18 @@ class _PocketCachePass:
         if ident and ident.type is not None and ident.type in self.catalog.types_with(Trait.SPACED):
             self._spaced.setdefault(ident.type, []).append((tx, ty))
 
-    def _target(self, reach: AbstractSet[Tile], draw: _PocketDraw) -> PlaceTarget:
+    def _target(
+        self, reach: AbstractSet[Tile], draw: _PocketDraw, front: float = 0.0
+    ) -> PlaceTarget:
         return PlaceTarget(
-            self.catalog, self.objs, self.cover, reach, draw.rng, draw.st, bounds=self.bounds
+            self.catalog,
+            self.objs,
+            self.cover,
+            reach,
+            draw.rng,
+            draw.st,
+            bounds=self.bounds,
+            keepers=Keepers(self.stacks, front),
         )
 
     def _pick_spaced(
@@ -296,6 +307,7 @@ class _PocketCachePass:
         fill_spots: Sequence[Tile],
         draw: _PocketDraw,
         reach: AbstractSet[Tile] | None = None,
+        front: float = 0.0,
     ) -> None:
         """50 % resource | 25 % chest (non-artifact) | 25 % hero structure for each fill tile.
 
@@ -304,7 +316,7 @@ class _PocketCachePass:
         adjacent objects (excluded from open_set but physically passable) can still
         receive pickups inside the pocket."""
         _r = reach if reach is not None else self.global_place
-        target = self._target(_r, draw)
+        target = self._target(_r, draw, front)
         for t in fill_spots:
             roll = draw.rng.random()
             if roll < 0.50:
@@ -432,13 +444,14 @@ class _PocketCachePass:
         with_guard = CoverIndex([PlacedObject.at(self.guard_ident, g, purpose=Purpose.GUARD)])
         spots = PP.deepest_spots(self._spots(cand, draw.terrain, with_guard), g, PP.FILL_CAP + 1)
         mark, n0, h0 = self.cover.mark(), len(self.objs), len(self.held)
-        target = self._target(self.global_place, draw)
         level = self.prize_guard.level(draw.rng, zid)
+        floor = self._floor(ward_tier(level))
+        target = self._target(self.global_place, draw, self.stacks.ahead(level, floor))
         if spots and self._place_ward(target, draw, spots[-1], ward_tier(level)):
             self._ward = (spots[-1], ward_tier(level))
             for t in spots[:-1]:
                 self._loose_fill(target, draw, t)
-            if self._place_guard(g, level, draw):
+            if self._place_guard(g, level, draw, floor):
                 self._record_filled(cand, n0)
                 self._used = cand
                 self._guard = (g, level)
@@ -448,6 +461,10 @@ class _PocketCachePass:
         del self.objs[n0:]
         del self.held[h0:]
         return False
+
+    @staticmethod
+    def _floor(tier: ArtifactTier) -> float:
+        return front_floor(ARTIFACT_POWER[tier])
 
     def _place_ward(
         self, target: PlaceTarget, draw: _PocketDraw, t: Tile, tier: ArtifactTier
@@ -613,8 +630,9 @@ class _PocketCachePass:
         # (if any) filled with chests/resources/hero structures.
         lvl = self.prize_guard.level(draw.rng, pick.zid)
         tier = ward_tier(lvl)
+        floor = self._floor(tier)
 
-        if guard_tile is not None and not self._place_guard(guard_tile, lvl, draw):
+        if guard_tile is not None and not self._place_guard(guard_tile, lvl, draw, floor):
             self._why = PocketOutcome.GUARD_REFUSED
             return
         self._guard = None if guard_tile is None else (guard_tile, lvl)
@@ -635,15 +653,16 @@ class _PocketCachePass:
         # `_pocket_fill`'s own per-tile fallback): the tile was already selected via
         # `cache_spots`/`global_place`, so it CAN take something -- it must not stay
         # empty under the tile it was recorded as pocket depth for.
+        front = 0.0 if guard_tile is None else self.stacks.ahead(lvl, floor)
         if art_spot:
             self._ward = (art_spot[0], tier)
-            self._place_artifact(art_spot[0], self.catalog.random_artifact(tier), draw)
+            self._place_artifact(art_spot[0], self.catalog.random_artifact(tier), draw, front)
 
         # Use global_place so fill and artifact never stack on top of gameplay objects.
-        self._pocket_fill(fill_spots, draw, reach=self.global_place)
+        self._pocket_fill(fill_spots, draw, self.global_place, front)
 
-    def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw) -> bool:
-        stack = self.stacks.post(self.catalog, lvl, guard_tile)
+    def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw, floor: float) -> bool:
+        stack = self.stacks.post(self.catalog, lvl, guard_tile, floor)
         if not place_one(
             self._target(self.global_place, draw),
             PlaceSpec(
@@ -659,8 +678,8 @@ class _PocketCachePass:
             self.protect_blocked |= guard_stand(self.guard_mask, guard_tile[0], guard_tile[1])
         return True
 
-    def _place_artifact(self, t: Tile, ident: Identity, draw: _PocketDraw) -> None:
-        target = self._target(self.global_place, draw)
+    def _place_artifact(self, t: Tile, ident: Identity, draw: _PocketDraw, front: float) -> None:
+        target = self._target(self.global_place, draw, front)
         art = _cache_spec(Purpose.REWARD_PICKUP, draw.pool_art, ident)
         if not self._hold(target, art, t, draw.terrain):
             _ = place_one(target, _cache_spec(Purpose.RESOURCE_PILE, draw.pool_res), t[0], t[1])

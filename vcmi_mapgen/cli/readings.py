@@ -11,6 +11,7 @@ from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
 from vcmi_mapgen.core.pipeline import Pipeline
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.spacing import SpacingFit, SpacingPriors
 from vcmi_mapgen.core.reading.claimed import CLAIM_DAYS, claims_of, owner_maps, worst_share
@@ -135,7 +136,7 @@ def value_reading(
     maps = owner_maps(catalog, state, owners, priors.effort.toll)
     if len(maps) < 2:
         return {}
-    claims = claims_of(catalog, state, maps)
+    claims = claims_of(catalog, state, maps, Ladder(priors.effort.toll, priors.army))
     shares = {claimed_name(d): worst_share(claims, d) for d in CLAIM_DAYS}
     return {name: share for name, share in shares.items() if share is not None}
 

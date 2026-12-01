@@ -6,16 +6,19 @@ players reaching an object on the same day both claim it."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
+from vcmi_mapgen.core.placement.keeper import keeper_strength
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.effort import EffortMap, effort_map
 from vcmi_mapgen.core.reading.ground import TownKey
 from vcmi_mapgen.core.reading.homes import town_spots
 from vcmi_mapgen.core.reading.promise import doors
-from vcmi_mapgen.core.reading.routes import RouteMap, route_map
+from vcmi_mapgen.core.reading.routes import RouteMap, Spot, route_map
 from vcmi_mapgen.core.reading.value import ValueTable, value_of
 
 CLAIM_DAYS = (5, 10, 20, 40)
@@ -74,18 +77,36 @@ def owner_maps(
     return [effort_map(route, spots, toll) for spots in homes.values() if spots]
 
 
-def claims_of(catalog: Catalog, state: MapState, maps: Sequence[EffortMap]) -> list[Claim]:
+def keeper_days(em: EffortMap, door: Spot, ladder: Ladder, own: float) -> int | None:
+    """The days to visit the object at ``door`` with an own guard of strength ``own``: the
+    travel days of the way in plus the toll of the heavier of the guard on that way and the
+    level the two guards make together."""
+    e = em.visit(door)
+    if e is None:
+        return None
+    if own <= 0:
+        return e.total
+    together = math.hypot(ladder.strength(e.guard), own)
+    return e.days + ladder.toll[max(e.guard, ladder.level_of(together))]
+
+
+def claims_of(
+    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder
+) -> list[Claim]:
     """Each reward on ``state`` some player reaches, with its value and its days per player of
-    ``maps``, its own guard counted."""
+    ``maps``, its own guard and its keeper counted."""
     table = ValueTable.of(catalog)
     out: list[Claim] = []
     for o in state.objs:
         value = value_of(catalog, table, o)
         if value <= 0:
             continue
+        own = keeper_strength(catalog, o)
         days: list[int | None] = []
         for em in maps:
-            found = [e.total for d in doors(o) if (e := em.visit(d)) is not None]
+            found = [
+                d for door in doors(o) if (d := keeper_days(em, door, ladder, own)) is not None
+            ]
             days.append(min(found) if found else None)
         if any(d is not None for d in days):
             out.append(Claim(value, tuple(days)))

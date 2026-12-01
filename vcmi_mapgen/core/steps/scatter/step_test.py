@@ -116,6 +116,14 @@ class FakeCatalog:
     def guard(self, level: int) -> Identity:
         return self._role("guard", str(level))
 
+    def creature_name(self, creature: str) -> str:
+        self.asked.append(("creature_name", creature))
+        return creature
+
+    def artifact_tier(self, kind: str) -> ArtifactTier | None:
+        self.asked.append(("artifact_tier", kind))
+        return None
+
     def creature_strength(self, creature: str) -> int:
         self.asked.append(("creature_strength", creature))
         return 0

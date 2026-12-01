@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from vcmi_mapgen.core.model import Identity
-from vcmi_mapgen.core.model.artifact import ArtifactSet
+from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.vcmi import terrain as vterrain
 from vcmi_mapgen.vcmi.catalog import roles as RO
@@ -325,7 +325,7 @@ def spells_by_level(level: int) -> list[str]:
     return sorted(n for n, lvl in spell_levels().items() if lvl == level)
 
 
-def artifact_tier(name: str) -> str | None:
+def artifact_tier(name: str) -> ArtifactTier | None:
     """An artifact's rarity tier ('treasure'/'minor'/'major'/'relic'), or ``None`` if
     `name` isn't a randomly-obtainable artifact (a war machine, the Spell Book/Scroll,
     the Grail, or not a recognized VCMI artifact identifier)."""
@@ -375,6 +375,24 @@ def purpose_of_type(type_name: str | None) -> Purpose | None:
     unknown."""
     cid = vcmi_type_classes().get(type_name) if type_name is not None else None
     return None if cid is None else Purpose(resolve(cid, 0).purpose)
+
+
+def artifact_kinds() -> dict[str, ArtifactTier]:
+    """The rarity tier of each artifact object by its lowercased animation: the four random
+    artifacts and the pickup of every named artifact that carries a tier."""
+    kinds: dict[str, ArtifactTier] = {
+        anim.lower(): tier for tier, anim in RO.RANDOM_ARTIFACT_BY_TIER.items()
+    }
+    for (_terrain, purpose), anims in indexes().gameplay_by_tp.items():
+        if purpose != "REWARD_PICKUP":
+            continue
+        for anim in anims:
+            ident = identity_of(anim)
+            named = ident.subtype if ident.type == "artifact" else None
+            tier = artifact_tier(named) if named else None
+            if tier is not None:
+                _ = kinds.setdefault(anim.lower(), tier)
+    return kinds
 
 
 def artifact_set_table() -> list[ArtifactSet]:

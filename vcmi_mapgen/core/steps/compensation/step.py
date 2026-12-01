@@ -12,6 +12,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import tier_guard
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -19,7 +20,6 @@ from vcmi_mapgen.core.reading.claimed import claimed, claims_of, owner_maps
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.places import owners_of
 from vcmi_mapgen.core.reading.routes import Spot, route_map
-from vcmi_mapgen.core.reading.value import ARTIFACT_VALUE
 from vcmi_mapgen.core.steps.compensation.prize import BAR, deficits, prize_ground, prize_tier
 from vcmi_mapgen.core.steps.compensation.result import CompensationResult, Prize
 from vcmi_mapgen.core.steps.compensation.stand import PrizeStand
@@ -60,7 +60,7 @@ class CompensationStep(PipelineStep):
         maps = owner_maps(catalog, map_state, owners_of(map_state), self.priors.effort.toll, route)
         if len(maps) < 2:
             return CompensationResult({}, (), {})
-        claims = claims_of(catalog, map_state, maps)
+        claims = claims_of(catalog, map_state, maps, Stacks.of(self.priors, self.seed).ladder)
         before = {h: claimed(claims, h) for h in BAR}
         lacking = deficits(before, BAR)
         stand = PrizeStand(catalog, map_state, route, Stacks.of(self.priors, self.seed))
@@ -113,5 +113,5 @@ def _after(
     for p in prizes:
         for h, values in out.items():
             if p.days <= h:
-                values[p.player] += ARTIFACT_VALUE[p.tier]
+                values[p.player] += ARTIFACT_POWER[p.tier]
     return {h: tuple(v) for h, v in out.items()}

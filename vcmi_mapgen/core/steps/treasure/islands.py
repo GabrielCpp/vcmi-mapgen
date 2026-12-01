@@ -14,6 +14,7 @@ from vcmi_mapgen.core.model import CoverIndex, PlacedObject, PlacementRule, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.guards import guard_spaced, guard_zoc
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import PrizePools, place_prizes
 from vcmi_mapgen.core.placement.stack import Stacks
@@ -200,7 +201,16 @@ class IslandFill:
             rng = random.Random(self.seed ^ (self.lvl.level * 7919) ^ (zr.zid * 104729) ^ 0x15A4E)
             objs: list[PlacedObject] = []
             st = self.lvl.gameplay[zr.terrain]
-            target = PlaceTarget(catalog, objs, self.cover, frozenset(slots), rng, st, self.bounds)
+            target = PlaceTarget(
+                catalog,
+                objs,
+                self.cover,
+                frozenset(slots),
+                rng,
+                st,
+                self.bounds,
+                keepers=Keepers(self.stacks, self.stacks.ahead(price.effort.guard)),
+            )
             pools = PrizePools.of(catalog, zr.terrain)
             prizes = place_prizes(target, pools, effort.offer(price.band), slots, len(slots))
             took = prizes.took()

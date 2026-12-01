@@ -1,8 +1,9 @@
 """The gold-equivalent value of a placed object and the level of a guard (map-math 5.1).
 
-The table is a fixed modelling guess, never learned. Identities come from the catalog: a
-random artifact's tier, a random dwelling's level and a random monster's level are read
-by matching the object's kind against what the catalog names for them. A fixed dwelling
+The table is a fixed modelling guess, never learned. An artifact or a reward box has the
+power `core.placement.power` gives it. Identities come from the catalog: a random
+dwelling's level and a random monster's level are read by matching the object's kind
+against what the catalog names for them. A fixed dwelling
 takes the level of the highest creature it recruits."""
 
 from collections.abc import Mapping
@@ -12,15 +13,10 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Guard, PlacedObject
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.model.purpose import VISIT_PURPOSES, Purpose
+from vcmi_mapgen.core.placement.power import power
 from vcmi_mapgen.core.priors.effort import TOP_GUARD
 from vcmi_mapgen.core.reading.ground import REWARD_PURPOSES, purpose_of
 
-ARTIFACT_VALUE: Mapping[ArtifactTier, int] = {
-    "treasure": 2000,
-    "minor": 5000,
-    "major": 10000,
-    "relic": 20000,
-}
 PURPOSE_VALUE: Mapping[str, int] = {
     Purpose.MINE: 3500,
     Purpose.DWELLING: 2000,
@@ -57,9 +53,9 @@ def value_of(catalog: Catalog, table: ValueTable, obj: PlacedObject) -> int:
     purpose = purpose_of(catalog, obj)
     if purpose not in REWARD_PURPOSES:
         return 0
+    if (prize := power(catalog, obj.kind, obj.payload)) > 0:
+        return prize
     kind = obj.kind.lower()
-    if kind in table.artifacts:
-        return ARTIFACT_VALUE[table.artifacts[kind]]
     if kind in table.dwellings:
         return DWELLING_STEP * table.dwellings[kind]
     if purpose == Purpose.DWELLING and (level := catalog.dwelling_level(obj.kind)) is not None:

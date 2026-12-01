@@ -134,3 +134,19 @@ def test_every_guard_creature_stands_like_the_guard_of_its_level() -> None:
             stack = catalog.monster(creature)
             assert stack.footprint == catalog.guard(level).footprint, creature
             assert catalog.creature_level(stack.kind) == level, creature
+
+
+def test_an_artifact_kind_has_its_class_random_or_named() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.artifact_tier(catalog.random_artifact("major").kind.upper()) == "major"
+    assert catalog.artifact_tier(catalog.random_artifact("relic").kind) == "relic"
+    named = catalog.artifact("speculum")
+    assert named is not None
+    assert catalog.artifact_tier(named.kind) == "treasure"
+    assert catalog.artifact_tier(catalog.guard(3).kind) is None
+
+
+def test_a_creature_has_its_plural_name_or_its_id() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.creature_name("pikeman") == "Pikemen"
+    assert catalog.creature_name("nobody") == "nobody"

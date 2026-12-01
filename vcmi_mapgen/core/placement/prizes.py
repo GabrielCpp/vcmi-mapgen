@@ -145,23 +145,27 @@ def fallback_specs(rng: random.Random, pools: PrizePools, offer: Offer) -> list[
 @dataclass(frozen=True, slots=True)
 class HeldPrize:
     """A prize slot a place holds back for the set dealer: its level and tile, the terrain
-    whose pools fill it, and the artifact the place would have put there."""
+    whose pools fill it, the artifact the place would have put there and the strength of the
+    guard in front of it."""
 
     level: int
     tile: Tile
     terrain: str
     fallback: Identity
+    front: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
 class Hold:
-    """A slot one placement pass held back, and the artifact it falls back to."""
+    """A slot one placement pass held back, the artifact it falls back to and the strength of
+    the guard in front of it."""
 
     tile: Tile
     fallback: Identity
+    front: float = 0.0
 
     def at(self, level: int, terrain: str) -> HeldPrize:
-        return HeldPrize(level, self.tile, terrain, self.fallback)
+        return HeldPrize(level, self.tile, terrain, self.fallback, self.front)
 
 
 def hold_prize(target: PlaceTarget, spec: PlaceSpec, tiles: Iterable[Tile]) -> Hold | None:
@@ -172,7 +176,8 @@ def hold_prize(target: PlaceTarget, spec: PlaceSpec, tiles: Iterable[Tile]) -> H
     for t in tiles:
         if place_one(target, spec, *t):
             _ = target.objs.pop()
-            return Hold(t, spec.ident)
+            front = target.keepers.front if target.keepers is not None else 0.0
+            return Hold(t, spec.ident, front)
     return None
 
 

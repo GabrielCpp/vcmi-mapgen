@@ -37,6 +37,7 @@ class VcmiCatalog:
         self.mods = mods
         self._specs: dict[str, ObjectSpec | None] = {}
         self._stacks: dict[str, str] | None = None
+        self._artifact_kinds: dict[str, ArtifactTier] | None = None
 
     def _kept[T: Identity | str](self, items: list[T]) -> list[T]:
         if not self.enabled.banned:
@@ -172,6 +173,15 @@ class VcmiCatalog:
             if self.enabled.allows(RO.DRAGON_CREATURES[animation]):
                 return OB.identity_of(animation)
         return OB.identity_of(RO.RANDOM_MONSTERS[max(1, min(7, int(level))) - 1])
+
+    def creature_name(self, creature: str) -> str:
+        row = TB.creature_stats().get(creature)
+        return creature if row is None else row["name"]
+
+    def artifact_tier(self, kind: str) -> ArtifactTier | None:
+        if self._artifact_kinds is None:
+            self._artifact_kinds = OB.artifact_kinds()
+        return self._artifact_kinds.get(kind.lower())
 
     def creature_strength(self, creature: str) -> int:
         row = TB.creature_stats().get(creature)

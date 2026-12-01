@@ -1,8 +1,8 @@
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Guard, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
 from vcmi_mapgen.core.reading.content import UNREACHED, hops, place_content
-from vcmi_mapgen.core.reading.value import ARTIFACT_VALUE
 
 
 def test_hops_count_from_the_nearest_source() -> None:
@@ -23,5 +23,5 @@ def test_place_content_tallies_rewards_and_guards_per_place(catalog: Catalog) ->
     )
     home, treasure, passage = rows
     assert (home.role, home.hop, home.area, home.guards, home.value) == ("home", 0, 50, (4,), 0)
-    assert (treasure.rewards, treasure.value, treasure.guards) == (1, ARTIFACT_VALUE["major"], ())
+    assert (treasure.rewards, treasure.value, treasure.guards) == (1, ARTIFACT_POWER["major"], ())
     assert (passage.area, passage.hop) == (0, UNREACHED)

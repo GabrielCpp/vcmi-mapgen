@@ -176,6 +176,15 @@ class Catalog(Protocol):
         the level shares, so placement probes it."""
         ...
 
+    def creature_name(self, creature: str) -> str:
+        """The plural name of a creature, or its id when the catalog knows no name."""
+        ...
+
+    def artifact_tier(self, kind: str) -> ArtifactTier | None:
+        """The rarity class of the artifact whose object kind is `kind`, a random artifact or a
+        named one, case-insensitive. None for a kind that is no classed artifact."""
+        ...
+
     def creature_strength(self, creature: str) -> int:
         """The strength of one head of a creature by name, the game's AI value, or 0 when the
         catalog does not know it."""

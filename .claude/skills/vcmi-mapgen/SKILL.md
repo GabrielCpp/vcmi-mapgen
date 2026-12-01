@@ -61,7 +61,9 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground
       rule that every solid cell stands on terrain its identity allows (`ground.py`),
       guards, sites, `place_one` and scatter. `stack.py` turns a guard level into the named
-      creature and starting count of each guard the generator posts.
+      creature and starting count of each guard the generator posts. `power.py` prices a prize in
+      army strength, and `keeper.py` gives a prize its own `Keeper` guard when the front guard
+      leaves the price short.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
@@ -86,7 +88,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       nearest enemy, and each gold mine's days from home and its contest (`contest.py`).
       It measures how far each visitable stands from the nearest copy of its kind
       (`repeats.py`), and reads each copy's nearest-copy distance as the normalised u that the spacing prior fits. It reads the value each player claims first within 5, 10, 20 and 40
-      hero-days, against the best player's (`claimed.py`). It reads the free land far from
+      hero-days, against the best player's (`claimed.py`, where `keeper_days` adds a prize's own guard to a door's toll). It reads the free land far from
       every object worth the walk (`remote.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
     - `steps/terrain_gen/`: the places terrain model. It grows the place shapes on
       the land, chooses the homes and the roles on them, and paints each place. `palette.py` groups the places of the places model into
@@ -95,14 +97,14 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`planned.py`) cuts the land by a corpus territory plan first. `--front shapes|planned` picks it.
       `islands.py` raises the corpus islands out of the flooded sea, each a new place.
     - `priors/`: the corpus priors as frozen values. `army.py` holds the army curve, the army a
-      seat fields on each day, that sizes a guard stack.
+      seat fields on each day, and the `Ladder` that maps a guard level to its strength.
   - `vcmi/`: everything that knows VCMI. `catalog/` is `VcmiCatalog`, the production
     `Catalog`, with its tables in `data/catalog/`. `content/` resolves the enabled mods
     and the banned names the catalog filters by. It also reads each enabled mod's
     objects and sprites, and the header's list of the mods a map needs. `formats/` reads and writes `.h3m`,
     `.vmap`, LOD and DEF files. `tiles.py` autotiles terrain, `export.py` and `players.py`
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
-    with its roads, and
+    with its roads and its guard, keeper and box payloads, and
     `config.py` finds the local VCMI install.
   - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.

@@ -5,13 +5,14 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.grid.geometry import NB8
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, PlacementRule, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import (
     HeldPrize,
@@ -23,6 +24,7 @@ from vcmi_mapgen.core.placement.prizes import (
     place_boxes,
 )
 from vcmi_mapgen.core.placement.room import RoomRule
+from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.effort import Offer
 from vcmi_mapgen.core.priors.gameplay import GameplayStats, TerrainStats
@@ -50,6 +52,7 @@ class FillZone:
     all_ts: AbstractSet[Tile]
     footprint: AbstractSet[Tile]
     offer: Offer
+    keepers: Keepers
 
     def interior(self) -> frozenset[Tile]:
         """The reach tiles with no 8-neighbour outside the reach and inside the level's zones."""
@@ -181,7 +184,9 @@ def fill_loot_zone(
     of rolled loot, a resource or a blocking decoration that lands there."""
     pools = PrizePools.of(catalog, zone.terrain)
     objs: list[PlacedObject] = []
-    target = PlaceTarget(catalog, objs, cover, zone.reach, rng, zone.st, bounds=bounds)
+    target = PlaceTarget(
+        catalog, objs, cover, zone.reach, rng, zone.st, bounds=bounds, keepers=zone.keepers
+    )
     heroes = _hero_choices(rng, _hero_pool(catalog, zone.terrain))
     walk = _Walk(zone, pools, zone.interior(), heroes, target)
     placed: dict[str, list[Tile]] = {k: [] for k in walk.heroes}
@@ -215,6 +220,8 @@ class LootLevel:
     claims: frozenset[Tile] = frozenset()
     rules: Sequence[PlacementRule] = ()
     level: int = 0
+    stacks: Stacks | None = None
+    guards: Mapping[int, int] = field(default_factory=dict[int, int])
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +255,7 @@ def fill_loot_zones(
     all_ts: set[Tile] = set()
     for zr in zone_records:
         all_ts |= zr.ts
+    stacks = Stacks.default(seed) if level.stacks is None else level.stacks
     new: list[PlacedObject] = []
     held: dict[int, HeldPrize] = {}
     for zr in zone_records:
@@ -262,6 +270,7 @@ def fill_loot_zones(
             all_ts=all_ts,
             footprint=footprint,
             offer=level.offers[zr.zid],
+            keepers=Keepers(stacks, stacks.ahead(level.guards.get(zr.zid, 0))),
         )
         rng = random.Random(seed ^ (zr.zid * 92821) ^ 0xA117)
         objs, hold = fill_loot_zone(catalog, zone, rng, cover, bounds)
