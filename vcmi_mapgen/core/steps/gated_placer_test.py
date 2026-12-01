@@ -36,10 +36,9 @@ def _place(
     """GatedStep then TreasureStep on one level: the access objects, then the fill, with each
     held slot taking its fallback artifact as SetsStep would."""
     objs, n_placed, access, claims = place_gated_zones(catalog, gated, seed=seed, bounds=bounds)
-    footprints = {zid: acc.footprint for zid, acc in access.items()}
     objs_all = [*gated.objs, *objs]
     offers = {zid: EffortPriors().offer(4) for zid in access}
-    level = LootLevel(gated.zone_records, footprints, offers, objs_all, gated.gameplay, claims)
+    level = LootLevel(gated.zone_records, access, offers, objs_all, gated.gameplay, claims)
     fill = fill_loot_zones(catalog, level, seed, bounds)
     held = [
         PlacedObject.at(h.fallback, h.tile, purpose=Purpose.REWARD_PICKUP)
@@ -59,6 +58,19 @@ def _find_leaks(
     a Border Gate's overlay row sits on the outside of the gate. `objs` should be the FULL
     accumulated object list (this zone's own placements plus everything already in
     neighbouring zones)."""
+    footprint = {(cx, cy) for cx, cy, _b in FP.anchored_cells(access.footprint, access.x, access.y)}
+    return sorted(_outside(ts0, all_ts, objs, access) - footprint)
+
+
+def _outside(
+    ts0: frozenset[Tile],
+    all_ts: set[Tile],
+    objs: list[PlacedObject],
+    access: PlacedObject,
+) -> set[Tile]:
+    """Every loot-zone tile a hero reaches from outside the zone without stepping on the
+    access object's interactive cell(s), 8-connected, the access object's own overlay cells
+    included."""
     blocked: set[Tile] = set()
     for o in objs:
         if not o.footprint:
@@ -67,7 +79,6 @@ def _find_leaks(
             if blk:
                 blocked.add((cx, cy))
     interactive = set(FP.interactive_cells(access.footprint, access.x, access.y))
-    footprint = {(cx, cy) for cx, cy, _b in FP.anchored_cells(access.footprint, access.x, access.y)}
     walkable = all_ts - blocked - interactive
     seen = {t for t in all_ts - ts0 if t in walkable}
     q = collections.deque(sorted(seen))
@@ -78,7 +89,7 @@ def _find_leaks(
             if nb in walkable and nb not in seen:
                 seen.add(nb)
                 q.append(nb)
-    return sorted((seen & ts0) - footprint)
+    return seen & ts0
 
 
 def _record(zid: int, ts: set[Tile]) -> ZoneRecord:
@@ -179,6 +190,47 @@ def test_loot_zone_is_never_leaky_across_many_seeds_and_shapes(
                 f"seed {seed}: loot zone leaks {leaks}"
             )
     assert ran_at_least_once, "fixture assumption broke: no seed produced a loot zone"
+
+
+def test_the_fill_stands_nothing_on_a_zone_tile_outside_the_access_object(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Seed 4 at size 72 (2026-12): a Border Guard's overlay cell lies on the outside of the
+    guard and still belongs to the loot zone. The fill stood a major artifact on it, so one
+    player walked to it without the key."""
+    fixtures = [
+        (_zone_records, (64, 64)),
+        (_narrow_zone_records, (32, 14)),
+        (lambda: _rect_zone_records(5, 4), (64, 64)),
+    ]
+    filled = 0
+    for make_fixture, bounds in fixtures:
+        for seed in range(1, 20):
+            zone_records, existing = make_fixture()
+            gated = GatedLevel(zone_records, existing, priors.gameplay[0])
+            objs, n_placed, access, claims = place_gated_zones(
+                catalog, gated, seed=seed, bounds=bounds
+            )
+            if n_placed != 1:
+                continue
+            ts0 = zone_records[0].ts
+            opener = next(
+                o
+                for o in objs
+                if o.purpose in (Purpose.QUEST_GATE, Purpose.TRANSPORT) and (o.x, o.y) in ts0
+            )
+            offers = {zid: EffortPriors().offer(4) for zid in access}
+            level = LootLevel(
+                zone_records, access, offers, [*existing, *objs], gated.gameplay, claims
+            )
+            fill = fill_loot_zones(catalog, level, seed, bounds)
+            all_ts = {t for zr in zone_records for t in zr.ts}
+            outside = _outside(ts0, all_ts, [*existing, *objs], opener)
+            used = {(o.x, o.y) for o in fill.objs} | {h.tile for h in fill.held.values()}
+            stray = sorted(used & outside)
+            filled += len(fill.objs)
+            assert not stray, f"seed {seed}: the fill used the outside tiles {stray}"
+    assert filled, "fixture assumption broke: no seed filled a loot zone"
 
 
 def test_seal_all_passages_never_stacks_blocking_decor_onto_the_access_objects_footprint(

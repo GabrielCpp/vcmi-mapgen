@@ -146,12 +146,11 @@ class TreasureStep(PipelineStep):
         map_state: MapState,
         prices: dict[int, Price],
     ) -> LootFill:
-        footprints = {zid: acc.footprint for zid, acc in self._gated.access[level].items()}
         offers = {zid: self.priors.effort.offer(p.band) for zid, p in prices.items()}
         claims = self._zones.claims.get(level, frozenset())
         loot = LootLevel(
             self._zones.zone_records[level],
-            footprints,
+            self._gated.access[level],
             offers,
             level_objs,
             self.priors.gameplay[0],

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.grid.geometry import NB8
+from vcmi_mapgen.core.grid.reach import entry_reach
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, PlacementRule, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
@@ -28,6 +29,7 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.effort import Offer
 from vcmi_mapgen.core.priors.gameplay import GameplayStats, TerrainStats
+from vcmi_mapgen.core.steps.gated.result import LootAccess
 
 _LOOT_HERO_STRUCTURE_COUNT = 2
 LOOT_HERO_STRUCTURE_MIN_SEP = 2
@@ -208,12 +210,12 @@ def fill_loot_zone(
 
 @dataclass(frozen=True, slots=True)
 class LootLevel:
-    """One level to fill: every zone record, the access footprint and the band offer of each
-    loot zone by zone id, the objects already on the level, the gameplay statistics per terrain
-    and the tiles the level has claimed, and the rules every new object must pass."""
+    """One level to fill: every zone record, the access and the band offer of each loot zone
+    by zone id, the objects already on the level, the gameplay statistics per terrain and the
+    tiles the level has claimed, and the rules every new object must pass."""
 
     zone_records: Sequence[ZoneRecord]
-    footprints: Mapping[int, frozenset[Tile]]
+    access: Mapping[int, LootAccess]
     offers: Mapping[int, Offer]
     objs: Sequence[PlacedObject]
     gameplay: GameplayStats
@@ -222,6 +224,13 @@ class LootLevel:
     level: int = 0
     stacks: Stacks | None = None
     guards: Mapping[int, int] = field(default_factory=dict[int, int])
+
+
+def _behind(free: AbstractSet[Tile], access: LootAccess) -> frozenset[Tile]:
+    """The ``free`` tiles of a loot zone a hero reaches from its entry without a step on a
+    visit tile of the access object. A free cell of the access object's footprint on the outer
+    side stays out."""
+    return frozenset(entry_reach(free - access.interactive, access.entry))
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +247,7 @@ def fill_loot_zones(
     catalog: Catalog, level: LootLevel, seed: int, bounds: tuple[int, int] | None
 ) -> LootFill:
     """Fill every loot zone of one level."""
-    zone_records, footprints, level_objs = level.zone_records, level.footprints, level.objs
+    zone_records, access, level_objs = level.zone_records, level.access, level.objs
     blocked: set[Tile] = {
         (cx, cy)
         for o in level_objs
@@ -247,9 +256,9 @@ def fill_loot_zones(
     }
     interactive = {c for o in level_objs for c in FP.interactive_cells(o.footprint, o.x, o.y)}
     reaches = {
-        zr.zid: frozenset(zr.ts - blocked - interactive)
+        zr.zid: _behind(zr.ts - blocked, access[zr.zid]) - interactive
         for zr in zone_records
-        if zr.zid in footprints
+        if zr.zid in access
     }
     cover = CoverIndex(level_objs, level.claims, (*level.rules, RoomRule(reaches.values())))
     all_ts: set[Tile] = set()
@@ -259,8 +268,8 @@ def fill_loot_zones(
     new: list[PlacedObject] = []
     held: dict[int, HeldPrize] = {}
     for zr in zone_records:
-        footprint = footprints.get(zr.zid)
-        if footprint is None:
+        acc = access.get(zr.zid)
+        if acc is None:
             continue
         cover.claim((zr.ts & blocked) | (zr.ts & interactive))
         zone = FillZone(
@@ -268,7 +277,7 @@ def fill_loot_zones(
             st=level.gameplay[zr.terrain],
             reach=reaches[zr.zid],
             all_ts=all_ts,
-            footprint=footprint,
+            footprint=acc.footprint,
             offer=level.offers[zr.zid],
             keepers=Keepers(stacks, stacks.ahead(level.guards.get(zr.zid, 0))),
         )
