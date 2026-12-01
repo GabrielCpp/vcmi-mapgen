@@ -2,7 +2,7 @@ from vcmi_mapgen.core.model import Footprint, Identity, Role
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.steps.sets.slots import Slot
 
-ART = Identity("artifact", "x", "ava0001", Footprint.one(Role.VISIT))
+ART = Identity("fakePrize", "x", "fake_prize", Footprint.one(Role.VISIT))
 
 
 def slot_at(x: int, band: int, effort: int, home: int) -> Slot:
