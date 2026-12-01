@@ -237,6 +237,10 @@ class Catalog(Protocol):
         """The gate that joins the surface to the underground."""
         ...
 
+    def grail(self) -> Identity:
+        """The marker that names the tile the grail lies under."""
+        ...
+
     def quest_givers(self, terrain: str | int) -> list[Identity]:
         """The kinds that can hold a quest on a terrain, in animation order."""
         ...

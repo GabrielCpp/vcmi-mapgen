@@ -172,3 +172,13 @@ def test_the_path_pays_a_cheap_guard_over_a_long_detour() -> None:
     route = grid_route(rows, guard={(0, 1): 1})
     path = effort_map(route, [_at(0, 0)], TOLL).path(_at(0, 2))
     assert path == [_at(0, 0), _at(0, 1), _at(0, 2)]
+
+
+def test_the_totals_are_the_total_of_every_tile() -> None:
+    rows = ["." * 30, "." + "#" * 28 + ".", "." * 30]
+    effort = effort_map(grid_route(rows, guard={(0, 1): 7}), [_at(1, 0)], TOLL)
+    totals = effort.totals()
+    for spot in (_at(0, 2), _at(29, 2), _at(1, 0), _at(0, 1)):
+        at = effort.at(spot)
+        assert at is not None and totals[effort.flat.index(spot)] == at.total
+    assert totals[effort.flat.index(_at(5, 1))] == float("inf")

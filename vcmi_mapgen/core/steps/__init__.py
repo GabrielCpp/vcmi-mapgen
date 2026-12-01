@@ -3,6 +3,7 @@
 from vcmi_mapgen.core.steps.doors.step import DoorsStep
 from vcmi_mapgen.core.steps.gameplay.step import GameplayStep
 from vcmi_mapgen.core.steps.gated.step import GatedStep
+from vcmi_mapgen.core.steps.grail.step import GrailStep
 from vcmi_mapgen.core.steps.loot.step import LootStep
 from vcmi_mapgen.core.steps.portal.step import PortalStep
 from vcmi_mapgen.core.steps.remote.step import RemoteStep
@@ -18,6 +19,7 @@ __all__ = [
     "DoorsStep",
     "GameplayStep",
     "GatedStep",
+    "GrailStep",
     "LootStep",
     "PortalStep",
     "RemoteStep",

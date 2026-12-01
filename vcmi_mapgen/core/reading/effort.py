@@ -131,6 +131,15 @@ class EffortMap:
         best = self._cheapest([self.flat.index(spot)], least)
         return None if best is None else best[0]
 
+    def totals(self) -> NDArray[np.float64]:
+        """Per tile, in the order of `at`'s tiles level by level, the total days `at` gives.
+        Infinite where no home reaches the tile."""
+        tiles = len(self.flat.levels) * self.flat.size * self.flat.size
+        best = np.full(tiles, np.inf)
+        for ceiling, days in self.days.items():
+            best = np.minimum(best, self.toll[ceiling] + np.ceil(days - SLACK))
+        return best
+
     def beside(self, spot: Spot, least: int, shut: AbstractSet[Spot]) -> Effort | None:
         """The effort to reach ``spot`` once an object blocks ``shut``, beating a guard of at
         least ``least`` on the way. The tiles within ``AROUND`` steps of ``spot`` are walked

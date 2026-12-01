@@ -7,6 +7,7 @@ from vcmi_mapgen.core.steps import (
     DoorsStep,
     GameplayStep,
     GatedStep,
+    GrailStep,
     LootStep,
     PortalStep,
     RemoteStep,
@@ -45,6 +46,7 @@ GENERATE_STOP_POINTS = (
     "remote",
     "sea",
     "roads",
+    "grail",
 )
 
 SAMPLERS: dict[str, Sampler] = {
@@ -119,4 +121,5 @@ def build_steps(priors: Priors, config: StepConfig) -> list[tuple[str, PipelineS
         ("remote", RemoteStep(priors, seed, size)),
         ("sea", SeaStep(priors, seed)),
         ("roads", RoadsStep(priors, PassageRoads(), seed)),
+        ("grail", GrailStep(priors)),
     ]

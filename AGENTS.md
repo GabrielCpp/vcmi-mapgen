@@ -26,8 +26,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
   - `cli/`: the CLI. `__main__.py` holds the subcommands, `generate.py` runs one map and
     `steps.py` `build_steps` builds the pipeline. `decisions.py` writes each map's
     `decisions.jsonl` beside its `run.json`, one decision per line led by its section and
-    level: the loot zones, the cut-off treasure, the quests, each pocket's outcome and each
-    gameplay slot's ranking, with tiles written `[x,y]`. The corpus and report tools sit beside
+    level: the loot zones, the cut-off treasure, the quests, each pocket's outcome, each
+    gameplay slot's ranking and the grail tile with each seat's days to it, with tiles written `[x,y]`. The corpus and report tools sit beside
     them: `extract_vmap.py`, `corpus_match.py`, `mine_stats.py`, `audit.py` and
     `readings.py`, which prints the map-math 8 readings beside the corpus spread, with each player's value claimed first, `effort_report.py`, which prints each gated place's hero-days,
     band and top prize, and `patch_report.py`, which prints how the corpus and
@@ -50,6 +50,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
       for the values it publishes. `sets/decider.py` deals one decider (flight, dimension
       door, the Armageddon's Blade) to every seat behind the same guard, or to none.
+      `grail/site.py` names the tile the grail lies under: the free land tile every seat
+      reaches on days as alike as the map allows.
     - `grid/`: pure grid algorithms: segmentation (`segment.py`), the quota flood (`quota.py`), components, geodesic
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground

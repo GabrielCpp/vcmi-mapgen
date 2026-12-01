@@ -78,6 +78,16 @@ def test_vmap_export_roundtrip(tmp_path: Path) -> None:
     assert wired, "a player slot must be wired to the town"
 
 
+@needs_vcmi
+def test_the_grail_is_written_as_its_tile_with_no_radius(tmp_path: Path) -> None:
+    terrain = [[Terrain(2)] * 16 for _ in range(16)]
+    grail = PlacedObject.at(ON.identity_of("avzgrail"), (5, 9), purpose="SPECIAL")
+    state = MapState(size=16, terrain={0: terrain}, objs=[grail])
+    (written,) = _objects(_write(state, tmp_path / "grail.vmap"))
+    assert (written["type"], written["x"], written["y"]) == ("grail", 5, 9)
+    assert "options" not in written
+
+
 def test_a_placed_mod_object_makes_the_map_require_its_mod() -> None:
     mods = fair_content()
     terrain = [[Terrain.SAND] * 8 for _ in range(8)]

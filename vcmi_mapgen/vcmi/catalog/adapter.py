@@ -248,6 +248,9 @@ class VcmiCatalog:
     def subterranean_gate(self) -> Identity:
         return OB.identity_of(RO.SUBTERRANEAN_GATE)
 
+    def grail(self) -> Identity:
+        return OB.identity_of(RO.GRAIL)
+
     def quest_givers(self, terrain: str | int) -> list[Identity]:
         return sorted(
             (

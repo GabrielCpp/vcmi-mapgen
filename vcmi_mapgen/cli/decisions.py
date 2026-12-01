@@ -14,6 +14,7 @@ from vcmi_mapgen.core.planning.pricing import CutoffPlace
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, SlotRanking
 from vcmi_mapgen.core.steps.gated.result import GatedResult
+from vcmi_mapgen.core.steps.grail.result import GrailResult, GrailSite
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
 from vcmi_mapgen.core.steps.portal.result import PortalResult
 from vcmi_mapgen.core.steps.sets.result import PlacedDecider, SetsResult
@@ -241,16 +242,26 @@ def _decider(standing: _Standing, d: PlacedDecider) -> Record:
     }
 
 
+def _grail(site: GrailSite) -> Record:
+    return {
+        "section": "grail",
+        "level": site.obj.level,
+        "tile": [site.obj.x, site.obj.y],
+        "days": list(site.days),
+    }
+
+
 def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapState) -> list[Record]:
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
     candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the
-    pocket outcomes, the decider deal and the gameplay slots, read from what the steps
-    provided. A run stopped early holds the records it reached."""
+    pocket outcomes, the decider deal, the gameplay slots and the grail tile, read from what the
+    steps provided. A run stopped early holds the records it reached."""
     standing = _Standing(catalog, map_state)
     loot = ctx.get(LootResult, LootResult())
     gameplay = ctx.get(GameplayResult)
     ranking = () if gameplay is None else gameplay.ranking
     sets = ctx.get(SetsResult)
+    grail = ctx.get(GrailResult, GrailResult()).site
     return [
         *_loot_zones(ctx),
         *_treasure(ctx, standing),
@@ -258,6 +269,7 @@ def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapSta
         *(_pocket(standing, d) for d in loot.decisions),
         *(() if sets is None else (_decider(standing, sets.decider),)),
         *(_slot(standing, r) for r in ranking),
+        *(() if grail is None else (_grail(grail),)),
     ]
 
 

@@ -163,6 +163,9 @@ class FakeCatalog:
     def subterranean_gate(self) -> Identity:
         return self._role("subterranean_gate")
 
+    def grail(self) -> Identity:
+        return self._role("grail")
+
     def quest_givers(self, terrain: str | int) -> list[Identity]:
         self.asked.append(("quest_givers", str(terrain)))
         return []
