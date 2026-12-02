@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Crossing, HeroPace
 from vcmi_mapgen.core.model import MapState, PlacedObject
+from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 
 _JUMPS = frozenset({Crossing.TELEPORT, Crossing.ONE_WAY_IN, Crossing.UNDERGROUND})
@@ -185,7 +186,7 @@ def route_map(catalog: Catalog, map_state: MapState) -> RouteMap:
         if crossing is not None:
             ends.append(_End(crossing[0], crossing[1], obj, _interactive(obj)))
         level = catalog.creature_level(obj.kind)
-        if level is not None:
+        if level is not None and obj.purpose is not Purpose.REWARD_PICKUP:
             monsters.extend((spot, level) for spot in _interactive(obj))
         _close(catalog, open_[obj.level], obj, crossing)
     passed = {s for e in ends if e.crossing in _PASSED for s in e.tiles}

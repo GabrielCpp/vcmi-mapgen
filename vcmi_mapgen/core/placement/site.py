@@ -63,6 +63,7 @@ from vcmi_mapgen.core.placement.guards import (
     zoc_of,
 )
 from vcmi_mapgen.core.placement.place import web_dist
+from vcmi_mapgen.core.placement.power import dwelling_power, front_floor
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import HEMMED_SHARE, TerrainStats
 
@@ -655,11 +656,18 @@ class ZoneSite:
         tail = (approach[0], approach[1] + 1)
         self.approaches.append(tail)
         self.reserved.update((approach, tail))
-        self._guard_front(approach, level)
+        self._guard_front(approach, level, self._dwelling_floor(obj))
         return tail
 
-    def add_guard(self, level: int, tile: Tile) -> PlacedObject:
-        stack = self.stacks.post(self.catalog, level, tile)
+    def _dwelling_floor(self, obj: PlacedObject) -> float:
+        """The least strength the guard of a dwelling stands at: its week of creatures, priced
+        as a prize. 0 for any other object."""
+        if obj.purpose != Purpose.DWELLING:
+            return 0.0
+        return front_floor(dwelling_power(self.catalog, obj.kind))
+
+    def add_guard(self, level: int, tile: Tile, floor: float = 0.0) -> PlacedObject:
+        stack = self.stacks.post(self.catalog, level, tile, floor)
         guard = PlacedObject.at(
             stack.ident,
             tile,
@@ -681,8 +689,8 @@ class ZoneSite:
             lvl += 1
         return lvl
 
-    def _guard_front(self, approach: Tile, level: int) -> None:
-        _ = self.add_guard(level, approach)
+    def _guard_front(self, approach: Tile, level: int, floor: float = 0.0) -> None:
+        _ = self.add_guard(level, approach, floor)
         ex, ey = approach[0], approach[1] - 1
         seal_pool = self.catalog.decor(self.zone.terrain, blocking=True, max_cells=1)
         if not seal_pool:

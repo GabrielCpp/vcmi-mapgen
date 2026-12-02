@@ -21,6 +21,7 @@ from vcmi_mapgen.core.model import (
     Dwelling,
     Gift,
     Guard,
+    Joiner,
     JsonValue,
     Keeper,
     Payload,
@@ -261,24 +262,37 @@ def _guard(count: int) -> dict[str, JsonValue]:
     return options
 
 
+def _carried(payload: Reward | Scroll) -> dict[str, JsonValue]:
+    return _boxed(payload) if isinstance(payload, Reward) else _scrolled(payload)
+
+
+def _boxed(reward: Reward) -> dict[str, JsonValue]:
+    keeper = reward.keeper
+    guarded = _keeper(keeper) if keeper is not None else {"guardMessage": dict(RW_TEXT)}
+    return {**guarded, "rewardable": _rewardable(_reward(reward))}
+
+
+def _scrolled(scroll: Scroll) -> dict[str, JsonValue]:
+    guarded = _keeper(scroll.keeper) if scroll.keeper is not None else {}
+    return {"spell": scroll.spell, **guarded}
+
+
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
     match payload:
         case Guard(count=count):
             return _guard(count)
+        case Joiner(count=count):
+            return {"character": "compliant", "noGrowing": True, "amount": count}
         case Pile(amount=amount):
             return {"amount": amount}
         case Keeper():
             return _keeper(payload)
-        case Reward(keeper=keeper):
-            guarded = _keeper(keeper) if keeper is not None else {"guardMessage": dict(RW_TEXT)}
-            return {**guarded, "rewardable": _rewardable(_reward(payload))}
+        case Reward() | Scroll():
+            return _carried(payload)
         case Quest() | Gift():
             return _seat_options(payload)
-        case Scroll(spell=spell, keeper=keeper):
-            guarded = _keeper(keeper) if keeper is not None else {}
-            return {"spell": spell, **guarded}
         case Town():
             return dict(TOWN_OPTIONS)
         case Dwelling(town=(x, y, level)):
@@ -366,11 +380,15 @@ def _gift_of(options: dict[str, JsonValue]) -> Gift | None:
     return Gift(reward, PLAYER_COLOURS.index(colours[0]))
 
 
-def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
+def payload_of(options: dict[str, JsonValue] | None, creature: str = "") -> Payload | None:
     """The payload a pickup, a scroll, a box, a seer hut, a seat gift or a monster carries in its
-    `options`, the inverse of `options_of` for those six. Any other object reads as None."""
+    `options`, the inverse of `options_of` for those six. A compliant monster that does not
+    grow reads as a `Joiner` of ``creature``. Any other object reads as None."""
     if not options:
         return None
+    amount = options.get("amount")
+    if options.get("character") == "compliant" and options.get("noGrowing") is True:
+        return Joiner(creature, amount) if isinstance(amount, int) and amount > 0 else None
     if "quest" in options:
         return _quest_of(options)
     if "availableFor" in options and (gift := _gift_of(options)) is not None:
@@ -383,7 +401,6 @@ def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
         return _reward_of(options, keeper)
     if keeper is not None:
         return keeper
-    amount = options.get("amount")
     if isinstance(amount, int) and amount > 0:
         return Guard(amount)
     return None

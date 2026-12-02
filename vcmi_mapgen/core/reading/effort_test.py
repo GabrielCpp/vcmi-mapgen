@@ -1,6 +1,6 @@
 from typing import cast
 
-from vcmi_mapgen.core.reading.effort import Effort, effort_map
+from vcmi_mapgen.core.reading.effort import Effort, EffortMap, effort_map
 from vcmi_mapgen.core.reading.routes import RouteMap, Spot
 
 TOLL = (0, 3, 5, 8, 12, 18, 28, 45)
@@ -30,6 +30,11 @@ def grid_route(
 
 def _at(x: int, y: int) -> Spot:
     return Spot(0, x, y)
+
+
+def seat_maps(guard: dict[tuple[int, int], int] | None = None) -> list[EffortMap]:
+    route = grid_route(["." * 80], guard)
+    return [effort_map(route, [Spot(0, x, 0)], TOLL) for x in (0, 79)]
 
 
 def test_fifteen_grass_steps_take_one_day() -> None:

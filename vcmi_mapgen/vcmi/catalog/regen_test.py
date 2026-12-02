@@ -19,3 +19,10 @@ def test_the_written_creature_table_holds_the_game_ai_values() -> None:
     assert stats["archangel"]["ai_value"] == 8776
     assert stats["azureDragon"]["ai_value"] == 78845
     assert stats["pikeman"]["amount"] == [20, 50]
+
+
+def test_the_written_creature_table_holds_the_weekly_growth() -> None:
+    stats = creature_stats()
+    growth = {c: stats[c]["growth"] for c in ("pikeman", "archer", "griffin", "swordsman")}
+    assert growth == {"pikeman": 14, "archer": 9, "griffin": 7, "swordsman": 4}
+    assert [stats[c]["growth"] for c in ("monk", "cavalier", "angel")] == [3, 2, 1]

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Payload, Reward, Scroll
+from vcmi_mapgen.core.model import Joiner, Payload, Reward, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 
 ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
@@ -46,16 +46,25 @@ def artifact_power(catalog: Catalog, name: str) -> int:
 def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
     """The power of a prize, 0 for an object the rule gives none. An artifact, random or
     named, has its class's power. A scroll has the power of its spell's level. A box with a
-    reward has its gold, 1.2 times its experience and the strength of its creatures."""
+    reward has its gold, 1.2 times its experience and the strength of its creatures. A joining stack
+    has the strength of its creatures."""
     tier = catalog.artifact_tier(kind)
     if tier is not None:
         return ARTIFACT_POWER[tier]
+    if isinstance(payload, Joiner):
+        return catalog.creature_strength(payload.creature) * payload.count
     if isinstance(payload, Reward):
         stacks = sum(catalog.creature_strength(c) * n for c, n in payload.creatures)
         return round(payload.gold + stacks) + hero_power(catalog, payload)
     if isinstance(payload, Scroll):
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
     return 0
+
+
+def dwelling_power(catalog: Catalog, kind: str) -> int:
+    """The army strength a dwelling of `kind` offers each week, 0 for an object that recruits no
+    known creature."""
+    return catalog.dwelling_week(kind)
 
 
 def price(prize: float) -> float:

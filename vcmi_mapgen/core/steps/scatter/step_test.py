@@ -150,6 +150,14 @@ class FakeCatalog:
         self.asked.append(("dwelling_faction", kind))
         return None
 
+    def dwelling_week(self, kind: str) -> int:
+        self.asked.append(("dwelling_week", kind))
+        return 0
+
+    def dwelling_one(self, kind: str) -> int:
+        self.asked.append(("dwelling_one", kind))
+        return 0
+
     def guard(self, level: int) -> Identity:
         return self._role("guard", str(level))
 

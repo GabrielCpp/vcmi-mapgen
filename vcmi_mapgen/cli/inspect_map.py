@@ -17,6 +17,7 @@ from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState, PlacedObject, Role, Tile
+from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -143,7 +144,7 @@ def guards(catalog: Catalog, state: MapState) -> list[Guard]:
     for o in state.objs:
         level = catalog.creature_level(o.kind)
         grid = state.terrain.get(o.level)
-        if level is None or grid is None:
+        if level is None or grid is None or o.purpose == Purpose.REWARD_PICKUP:
             continue
         zone = {
             n

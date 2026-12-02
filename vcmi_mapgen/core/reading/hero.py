@@ -37,7 +37,7 @@ def asked_artifacts(catalog: Catalog, state: MapState) -> dict[str, PlacedObject
     return {kinds[o.kind]: o for o in state.objs if o.kind in kinds}
 
 
-def _days(
+def days_of(
     catalog: Catalog, maps: Sequence[EffortMap], ladder: Ladder, o: PlacedObject
 ) -> tuple[int | None, ...]:
     return seat_days(maps, o, ladder, keeper_strength(catalog, o))
@@ -53,23 +53,39 @@ def hut_days(
     """Per seat, the day its hero is paid by ``hut``: the later of its days to the hut and to
     ``artifact``, the one the hut asks for, None for a seat that reaches neither or that a
     bound hut does not serve."""
-    days = _days(catalog, maps, ladder, hut)
+    days = days_of(catalog, maps, ladder, hut)
     if artifact is not None:
-        found = _days(catalog, maps, ladder, artifact)
+        found = days_of(catalog, maps, ladder, artifact)
         days = tuple(
             None if h is None or a is None else max(h, a) for h, a in zip(days, found, strict=True)
         )
     quest = hut.payload
     if isinstance(quest, Quest) and quest.seat is not None:
-        days = _only(days, quest.seat)
+        days = only_seat(days, quest.seat)
     return days
 
 
-def _only(days: tuple[int | None, ...], seat: int) -> tuple[int | None, ...]:
+def payer_days(
+    catalog: Catalog,
+    maps: Sequence[EffortMap],
+    ladder: Ladder,
+    o: PlacedObject,
+    asked: dict[str, PlacedObject],
+) -> tuple[int | None, ...]:
+    """Per seat, the day its hero is paid by ``o``: a seer hut's `hut_days`, a gift's day for its
+    seat alone, any other object's days to reach it."""
+    payload = o.payload
+    if isinstance(payload, Quest):
+        return hut_days(catalog, maps, ladder, o, asked.get(payload.artifact))
+    days = days_of(catalog, maps, ladder, o)
+    return only_seat(days, payload.seat) if isinstance(payload, Gift) else days
+
+
+def only_seat(days: tuple[int | None, ...], seat: int) -> tuple[int | None, ...]:
     return tuple(d if i == seat else None for i, d in enumerate(days))
 
 
-def _bound(payload: object) -> bool:
+def is_bound(payload: object) -> bool:
     return isinstance(payload, Quest | Gift) and payload.seat is not None
 
 
@@ -102,19 +118,12 @@ def hero_incomes(
     taken = {id(o) for o in asked.values()}
     out: list[Income] = []
     for o in state.objs:
-        if _bound(o.payload) and not with_bound:
+        if is_bound(o.payload) and not with_bound:
             continue
         found = _income(catalog, o, taken)
         if found is None or found[0] <= 0:
             continue
-        artifact = asked.get(o.payload.artifact) if isinstance(o.payload, Quest) else None
-        days = (
-            hut_days(catalog, maps, ladder, o, artifact)
-            if found[1] == HUT
-            else _days(catalog, maps, ladder, o)
-        )
-        if isinstance(o.payload, Gift):
-            days = _only(days, o.payload.seat)
+        days = payer_days(catalog, maps, ladder, o, asked)
         if any(d is not None for d in days):
             out.append(Income(found[0], 0, days, found[1]))
     return out
@@ -150,7 +159,7 @@ def major_first(
     for o in state.objs:
         if catalog.artifact_tier(o.kind) != "major" or id(o) in taken:
             continue
-        days = _days(catalog, maps, ladder, o)
+        days = days_of(catalog, maps, ladder, o)
         reached = [d for d in days if d is not None]
         if reached and min(reached) <= day:
             for seat, d in enumerate(days):

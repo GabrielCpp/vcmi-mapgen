@@ -11,6 +11,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, SlotRanking, Stood
+from vcmi_mapgen.core.steps.loot.army import ArmyDecision
 from vcmi_mapgen.core.steps.loot.result import (
     LootResult,
     PocketDecision,
@@ -140,3 +141,19 @@ def test_a_seat_the_roads_left_without_a_gift_keeps_its_no_room_line(catalog: Ca
     records = decisions_records(catalog, ctx, map_state)
     assert [r["seat"] for r in records if r["section"] == "hut"] == [3]
     assert not any(r["section"] == "gift" for r in records)
+
+
+def test_a_box_a_joiner_and_a_short_seat_show_army_records(catalog: Catalog) -> None:
+    """Defect caught: the decisions hide what the army pay stood and what found no room."""
+    ctx, map_state, _, _ = _registry(catalog)
+    box = ArmyDecision(0, 1, (6, 7), "pikeman", 30, 5400, 2000, False)
+    join = ArmyDecision(0, 1, (8, 9), "peasant", 40, 1200, 0, True)
+    ctx.provide(LootResult(army=(box, join), army_short=(0, 0, 900)))
+    records = decisions_records(catalog, ctx, map_state)
+    army = [r for r in records if r["section"] == "army"]
+    assert [(r["kind"], r["tile"], r["seat"], r["keeper"]) for r in army] == [
+        ("box", [6, 7], 1, 2000),
+        ("joiner", [8, 9], 1, 0),
+    ]
+    short = [r for r in records if r["section"] == "army_short"]
+    assert [(r["seat"], r["strength"]) for r in short] == [(2, 900)]

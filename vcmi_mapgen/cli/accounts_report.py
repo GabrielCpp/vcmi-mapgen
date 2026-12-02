@@ -15,7 +15,7 @@ from vcmi_mapgen.core.model import Gift, MapState, Pile, Quest
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.keeper import keeper_strength
 from vcmi_mapgen.core.placement.power import hero_power
-from vcmi_mapgen.core.planning.seat_plan import SeatPlan, hero_gap
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan, seat_gap
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.accounts import (
@@ -30,10 +30,12 @@ from vcmi_mapgen.core.reading.accounts import (
     town_account,
     town_incomes,
 )
+from vcmi_mapgen.core.reading.army import army_incomes
 from vcmi_mapgen.core.reading.claimed import seat_days
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
+from vcmi_mapgen.core.steps.loot.result import LootResult
 from vcmi_mapgen.corpus.priors import load_priors
 
 type Accounts = dict[int, tuple[int, ...]]
@@ -75,6 +77,18 @@ class HeroReading:
 
 
 @dataclass(frozen=True, slots=True)
+class ArmyReading:
+    """The army accounts of a finished map: each seat's account, the army strength its boxes and
+    joining stack stand for, what found no room, and the count of each."""
+
+    after: Accounts
+    stood: tuple[int, ...]
+    short: tuple[int, ...]
+    boxes: tuple[int, ...]
+    joiners: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MapAccounts:
     """One map's reading: the plan, the account of each seat before and after the piles were
     dealt, the day-40 split by income kind, the plain gold of the piles each seat reaches first,
@@ -92,6 +106,7 @@ class MapAccounts:
     dealt: int
     missed: int
     hero: HeroReading
+    army: ArmyReading
 
 
 def _accounts(incomes: Sequence[Income], seats: int) -> Accounts:
@@ -130,7 +145,7 @@ def _seat_huts(
         for o in state.objs
         if isinstance(o.payload, Quest) and o.payload.seat is not None
     }
-    gaps = hero_gap(plan.hero)
+    gaps = seat_gap(plan.hero)
     out: list[SeatHut] = []
     for seat in range(len(maps)):
         hut = bound.get(seat)
@@ -175,6 +190,38 @@ def _hero_reading(
     )
 
 
+def _army_reading(
+    catalog: Catalog,
+    state: MapState,
+    maps: Sequence[EffortMap],
+    ladder: Ladder,
+    loot: LootResult,
+) -> ArmyReading:
+    seats = len(maps)
+    stood = [0] * seats
+    boxes = [0] * seats
+    joiners = [0] * seats
+    for a in loot.army:
+        stood[a.seat] += a.strength
+        joiners[a.seat] += a.joins
+        boxes[a.seat] += not a.joins
+    short = tuple(loot.army_short) + (0,) * (seats - len(loot.army_short))
+    return ArmyReading(
+        _accounts(army_incomes(catalog, state, maps, ladder), seats),
+        tuple(stood),
+        short,
+        tuple(boxes),
+        tuple(joiners),
+    )
+
+
+def sum_accounts(*parts: Accounts) -> Accounts:
+    """The accounts added seat by seat, day by day."""
+    return {
+        day: tuple(map(sum, zip(*(p[day] for p in parts), strict=True))) for day in ACCOUNT_DAYS
+    }
+
+
 def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAccounts:
     """Generate one map in memory and read its accounts."""
     start = time.perf_counter()
@@ -209,6 +256,7 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
         dealt,
         missed,
         _hero_reading(catalog, state, maps, ladder, plan),
+        _army_reading(catalog, state, maps, ladder, pipeline.ctx.get(LootResult, LootResult())),
     )
 
 
@@ -229,6 +277,29 @@ def _hero_json(m: MapAccounts) -> dict[str, object]:
         "gifts": [{"pay": g.pay, "day": g.day, "reason": g.reason} for g in hero.gifts],
         "major14": list(hero.major14),
     }
+
+
+def _army_json(m: MapAccounts) -> dict[str, object]:
+    army = m.army
+    return {
+        "army": {str(d): list(v) for d, v in army.after.items()},
+        "army_share": _shares(army.after),
+        "army_plan": {str(d): list(row) for d, row in zip(ACCOUNT_DAYS, m.plan.army, strict=False)},
+        "army_plan_share": {
+            str(d): share(row) for d, row in zip(ACCOUNT_DAYS, m.plan.army, strict=False)
+        },
+        "army_owed": list(m.plan.army_owed),
+        "army_stood": list(army.stood),
+        "army_short": list(army.short),
+        "army_boxes": list(army.boxes),
+        "army_joiners": list(army.joiners),
+        "sum": {str(d): list(v) for d, v in _sum(m).items()},
+        "sum_share": _shares(_sum(m)),
+    }
+
+
+def _sum(m: MapAccounts) -> Accounts:
+    return sum_accounts(m.after, m.hero.after, m.army.after)
 
 
 def json_line(m: MapAccounts) -> str:
@@ -255,6 +326,7 @@ def json_line(m: MapAccounts) -> str:
             "dealt": m.dealt,
             "missed": m.missed,
             **_hero_json(m),
+            **_army_json(m),
         }
     )
 
@@ -282,7 +354,7 @@ def text_lines(m: MapAccounts) -> list[str]:
             + f" | after {list(m.after[day])} share {_share_text(share(m.after[day]))}"
         )
     lines.append("  day 40 split " + " ".join(f"{k} {list(v)}" for k, v in m.split40.items()))
-    return [*lines, *_hero_lines(m)]
+    return [*lines, *_hero_lines(m), *_army_lines(m)]
 
 
 def _hut_text(hut: SeatHut) -> str:
@@ -307,6 +379,29 @@ def _hero_lines(m: MapAccounts) -> list[str]:
         beside = f" | gift {_hut_text(gift)}" if shown else ""
         lines.append(f"  hut seat {seat} owed {owed} {_hut_text(hut)}{beside}")
     lines.append(f"  major artifacts first by day {ACCOUNT_DAYS[0]} {list(hero.major14)}")
+    return lines
+
+
+def _army_lines(m: MapAccounts) -> list[str]:
+    army = m.army
+    lines: list[str] = []
+    for i, day in enumerate(ACCOUNT_DAYS):
+        plan = list(m.plan.army[i]) if i < len(m.plan.army) else []
+        lines.append(
+            f"  army day {day:>2} {list(army.after[day])}"
+            + f" share {_share_text(share(army.after[day]))}"
+            + f" | before {plan} share {_share_text(share(plan))}"
+        )
+    for seat, owed in enumerate(m.plan.army_owed):
+        lines.append(
+            f"  army seat {seat} owed {owed} stood {army.stood[seat]} short {army.short[seat]}"
+            + f" boxes {army.boxes[seat]} joiners {army.joiners[seat]}"
+        )
+    total = _sum(m)
+    for day in ACCOUNT_DAYS:
+        lines.append(
+            f"  sum day {day:>2} {list(total[day])} share {_share_text(share(total[day]))}"
+        )
     return lines
 
 

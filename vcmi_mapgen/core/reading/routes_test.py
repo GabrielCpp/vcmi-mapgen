@@ -88,3 +88,9 @@ def test_a_sign_lasts_and_closes_its_visit_tile(catalog: Catalog) -> None:
 def test_a_resource_vanishes_and_leaves_its_tile_open(catalog: Catalog) -> None:
     route = route_map(catalog, _state([_put(catalog, GOLD, 4, 3)]))
     assert route.open[0][3][4]
+
+
+def test_a_joining_stack_guards_nothing(catalog: Catalog) -> None:
+    joiner = PlacedObject.at(catalog.identity_of(MONSTER), (4, 3), purpose=Purpose.REWARD_PICKUP)
+    route = route_map(catalog, _state([joiner], water_from=5))
+    assert not any(any(row) for row in route.guard[0])

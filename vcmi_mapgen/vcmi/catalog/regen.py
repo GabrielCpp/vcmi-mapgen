@@ -361,6 +361,7 @@ def write_creature_ids(config: VcmiConfig) -> None:
 
 CRTRAITS_PLURAL = 1
 CRTRAITS_AI_VALUE = 10
+CRTRAITS_GROWTH = 11
 CRTRAITS_AMOUNT_LOW = 21
 CRTRAITS_AMOUNT_HIGH = 22
 CRTRAITS_COLUMNS = 23
@@ -370,7 +371,8 @@ CRTRAITS_HEADER_ROWS = 2
 def creature_rows(index: LodIndex) -> list[dict[str, int | str | list[int]]]:
     """The creature rows of DATA/CRTRAITS.TXT in file order, the order of the creature ids.
     The two header rows and the blank rows are skipped, as VCMI's legacy parser does. A row
-    holds the creature's plural `name`, its `ai_value` and its adventure map `amount` range."""
+    holds the creature's plural `name`, its `ai_value`, its weekly town `growth` and its adventure
+    map `amount` range."""
     raw = index.read("crtraits.txt")
     if raw is None:
         raise RuntimeError("crtraits.txt not found in the H3 LOD")
@@ -383,6 +385,7 @@ def creature_rows(index: LodIndex) -> list[dict[str, int | str | list[int]]]:
             {
                 "name": cols[CRTRAITS_PLURAL].strip(),
                 "ai_value": int(cols[CRTRAITS_AI_VALUE]),
+                "growth": int(cols[CRTRAITS_GROWTH]),
                 "amount": [int(cols[CRTRAITS_AMOUNT_LOW]), int(cols[CRTRAITS_AMOUNT_HIGH])],
             }
         )
@@ -390,8 +393,8 @@ def creature_rows(index: LodIndex) -> list[dict[str, int | str | list[int]]]:
 
 
 def write_creature_stats(index: LodIndex, config: VcmiConfig) -> None:
-    """Write each creature's plural name, AI value and adventure map amount range, from the
-    H3 LOD's creature table, keyed by creature name."""
+    """Write each creature's plural name, AI value, weekly growth and adventure map amount range,
+    from the H3 LOD's creature table, keyed by creature name."""
     rows = creature_rows(index)
     stats = {name: rows[cid] for cid, name in sorted(config.creatures.items()) if cid < len(rows)}
     _ = table_path("creature_stats.json").write_text(json.dumps(stats, indent=1) + "\n")

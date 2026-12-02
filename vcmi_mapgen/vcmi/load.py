@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from vcmi_mapgen.core.model import Guard, JsonValue, MapState, Payload, Pile, PlacedObject
+from vcmi_mapgen.core.model import Guard, Joiner, JsonValue, MapState, Payload, Pile, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -14,11 +14,29 @@ from vcmi_mapgen.vcmi.options import payload_of
 from vcmi_mapgen.vcmi.tiles import decode_tile_string
 
 
-def _payload(purpose: str, options: dict[str, JsonValue] | None) -> Payload | None:
-    payload = payload_of(options)
+def _payload(purpose: str, options: dict[str, JsonValue] | None, creature: str) -> Payload | None:
+    payload = payload_of(options, creature)
     if purpose == Purpose.RESOURCE_PILE and isinstance(payload, Guard) and payload.count > 0:
         return Pile(payload.count)
     return payload
+
+
+def _object(o: VM.VmapObject) -> PlacedObject:
+    purpose = ON.purpose_of_type(o.type) or Purpose.UNKNOWN
+    payload = _payload(purpose, o.options, o.subtype or "")
+    if isinstance(payload, Joiner):
+        purpose = Purpose.REWARD_PICKUP
+    return PlacedObject(
+        x=o.x,
+        y=o.y,
+        level=o.level,
+        purpose=purpose,
+        kind=o.animation,
+        footprint=footprint_of(
+            ON.mask_of(o.animation) if ON.has_animation(o.animation) else o.mask
+        ),
+        payload=payload,
+    )
 
 
 def load_map(path: str) -> MapState:
@@ -42,20 +60,7 @@ def load_map(path: str) -> MapState:
         state.roads[level] = {
             (x, y): Road(c.ot) for y, row in enumerate(cells) for x, c in enumerate(row) if c.ot
         }
-    state.objs = [
-        PlacedObject(
-            x=o.x,
-            y=o.y,
-            level=o.level,
-            purpose=(purpose := ON.purpose_of_type(o.type) or Purpose.UNKNOWN),
-            kind=o.animation,
-            footprint=footprint_of(
-                ON.mask_of(o.animation) if ON.has_animation(o.animation) else o.mask
-            ),
-            payload=_payload(purpose, o.options),
-        )
-        for o in doc.objects
-    ]
+    state.objs = [_object(o) for o in doc.objects]
     return state
 
 

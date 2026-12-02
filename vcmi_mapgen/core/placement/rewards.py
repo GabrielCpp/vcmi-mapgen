@@ -1,13 +1,14 @@
 """The reward payloads: the pandoraBox an unguarded pickup carries and the seer hut's
 quest and payout. One builder draws every reward from a tier and the catalog's creatures."""
 
+import math
 import random
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Quest, Reward
+from vcmi_mapgen.core.model import Joiner, Quest, Reward
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.placement.late import is_late
 from vcmi_mapgen.core.placement.power import (
@@ -39,6 +40,13 @@ HUT_ARTIFACT_TIERS: tuple[ArtifactTier, ...] = ("major", "minor")
 HUT_MAX_POINTS = 4
 HUT_EXPERIENCE_STEP = 500
 HUT_EXPERIENCE_CAP = 5000
+ARMY_LEAST = 1000
+JOIN_SHARE = 4
+JOIN_MOST = 2900
+JOIN_LEVELS = (1, 2, 3)
+BOX_COUNT = 4
+BOX_MOST = 6000
+BOX_HEADS = (4, 60)
 
 
 def creatures_of(catalog: Catalog) -> dict[int, list[str]]:
@@ -120,3 +128,53 @@ def teach_pay(rng: random.Random, owed: int) -> Reward:
     experience = min(HUT_EXPERIENCE_CAP, steps * HUT_EXPERIENCE_STEP)
     a, d, p, k = points
     return Reward(experience=experience, primary=(a, d, p, k))
+
+
+@dataclass(frozen=True, slots=True)
+class ArmyPay:
+    """What a seat owed army strength is paid: reward boxes of creatures and the one stack that
+    joins any hero for free."""
+
+    boxes: tuple[Reward, ...] = ()
+    joiner: Joiner | None = None
+
+
+def _heads(catalog: Catalog, creature: str, strength: float) -> int:
+    return max(1, round(strength / catalog.creature_strength(creature)))
+
+
+def _box_creature(catalog: Catalog, rng: random.Random, strength: float) -> str | None:
+    """A creature of levels 1 to 7 whose count for ``strength`` falls in `BOX_HEADS`, drawn by
+    ``rng`` from the sorted names, else the one whose count lies nearest that range."""
+    least, most = BOX_HEADS
+    names = sorted(
+        c for pool in creatures_of(catalog).values() for c in pool if catalog.creature_strength(c)
+    )
+    if not names:
+        return None
+    gap = {c: max(least - (n := _heads(catalog, c, strength)), n - most, 0) for c in names}
+    fits = [c for c in names if gap[c] == 0]
+    return rng.choice(fits) if fits else min(names, key=lambda c: gap[c])
+
+
+def army_pay(catalog: Catalog, rng: random.Random, owed: int) -> ArmyPay:
+    """The pay of a seat owed ``owed`` army strength. A stack that joins takes a quarter of it,
+    at most `JOIN_MOST`, and none when that is under `ARMY_LEAST`. Its creature is drawn by
+    ``rng`` among the creatures of levels `JOIN_LEVELS`. The rest goes into the fewest equal
+    boxes that hold each to `BOX_MOST`, at most `BOX_COUNT`, each of one creature."""
+    share = min(owed / JOIN_SHARE, JOIN_MOST)
+    joiner = None
+    pool = sorted(c for lv in JOIN_LEVELS for c in creatures_of(catalog)[lv])
+    if share >= ARMY_LEAST and pool:
+        creature = rng.choice(pool)
+        joiner = Joiner(creature, _heads(catalog, creature, share))
+    rest = owed - (0 if joiner is None else share)
+    if rest <= 0:
+        return ArmyPay((), joiner)
+    n = min(BOX_COUNT, math.ceil(rest / BOX_MOST))
+    boxes: list[Reward] = []
+    for _ in range(n):
+        creature = _box_creature(catalog, rng, rest / n)
+        if creature is not None:
+            boxes.append(Reward(creatures=((creature, _heads(catalog, creature, rest / n)),)))
+    return ArmyPay(tuple(boxes), joiner)

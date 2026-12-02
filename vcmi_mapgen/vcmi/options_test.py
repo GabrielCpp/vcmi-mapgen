@@ -1,6 +1,16 @@
 """Tests for the game-time options a payload exports."""
 
-from vcmi_mapgen.core.model import Gift, Guard, JsonValue, Keeper, Pile, Quest, Reward, Scroll
+from vcmi_mapgen.core.model import (
+    Gift,
+    Guard,
+    Joiner,
+    JsonValue,
+    Keeper,
+    Pile,
+    Quest,
+    Reward,
+    Scroll,
+)
 from vcmi_mapgen.vcmi.options import RW_TEXT, SEAT_TEXTS, options_of, payload_of
 
 
@@ -153,3 +163,17 @@ def test_an_event_that_is_not_for_one_colour_reads_as_a_box() -> None:
     assert payload_of(open_to_all) == reward
     two: dict[str, JsonValue] = {**out, "availableFor": ["red", "blue"]}
     assert payload_of(two) == reward
+
+
+def test_a_joiner_exports_a_compliant_stack_that_does_not_grow() -> None:
+    assert options_of(Joiner("pikeman", 9)) == {
+        "character": "compliant",
+        "noGrowing": True,
+        "amount": 9,
+    }
+
+
+def test_a_joiner_reads_back_and_a_guard_does_not_read_as_one() -> None:
+    joiner = Joiner("pikeman", 9)
+    assert payload_of(options_of(joiner), "pikeman") == joiner
+    assert payload_of(options_of(Guard(9)), "pikeman") == Guard(9)

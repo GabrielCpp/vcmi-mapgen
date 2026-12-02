@@ -7,16 +7,16 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.bundle import Priors
+from vcmi_mapgen.core.steps.loot.lands import SeatLand
 from vcmi_mapgen.core.steps.loot.quests import (
     SeatHutContext,
-    SeatLand,
     SeerHutContext,
     place_seat_huts,
     place_seer_hut_quests,
 )
 
 
-def _record(zid: int, x0: int) -> ZoneRecord:
+def record(zid: int, x0: int) -> ZoneRecord:
     ts = {(x, y) for x in range(x0, x0 + 12) for y in range(12)}
     return ZoneRecord(
         zid=zid,
@@ -29,7 +29,7 @@ def _record(zid: int, x0: int) -> ZoneRecord:
 
 
 def test_seer_hut_asks_for_the_artifact_placed_for_it(catalog: Catalog, priors: Priors) -> None:
-    records = [_record(0, 0), _record(1, 12)]
+    records = [record(0, 0), record(1, 12)]
     pocket: set[Tile] = {t for zr in records for t in zr.ts if t[1] >= 9}
     used: set[str] = set()
     objs, quests = place_seer_hut_quests(
@@ -50,7 +50,7 @@ def test_seer_hut_asks_for_the_artifact_placed_for_it(catalog: Catalog, priors: 
 
 
 def _land(seat_of_right: int) -> tuple[SeatPlan, SeatLand]:
-    records = [_record(0, 0), _record(1, 12)]
+    records = [record(0, 0), record(1, 12)]
     grid = [[0] * 12 + [seat_of_right] * 12 for _ in range(12)]
     return SeatPlan({0: grid}, owed=(0, 12000)), SeatLand(0, records, CoverIndex([]))
 

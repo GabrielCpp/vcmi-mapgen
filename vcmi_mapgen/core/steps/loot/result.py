@@ -8,6 +8,7 @@ from enum import StrEnum
 from vcmi_mapgen.core.grid.pockets import Pockets
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.placement.prizes import HeldPrize
+from vcmi_mapgen.core.steps.loot.army import ArmyDecision
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,10 +65,13 @@ class LootResult:
     analysis, not a map fact, so it is not a MapState field. ``held`` lists the prize slots
     the pocket guards keep open for the sets step. ``quests`` and ``decisions`` record each
     seer-hut quest and each pocket the step examined, and ``no_room`` the seats owed a hut
-    that found no tiles."""
+    that found no tiles. ``army`` records each box and joining stack stood for a seat and
+    ``army_short`` the army strength each seat was owed that found no tile."""
 
     pockets: Pockets = field(default_factory=dict)
     held: tuple[HeldPrize, ...] = ()
     quests: tuple[QuestDecision, ...] = ()
     decisions: tuple[PocketDecision, ...] = ()
     no_room: tuple[int, ...] = ()
+    army: tuple[ArmyDecision, ...] = ()
+    army_short: tuple[int, ...] = ()

@@ -4,6 +4,7 @@ import json
 from typing import cast
 
 from vcmi_mapgen.cli.accounts_report import (
+    ArmyReading,
     HeroReading,
     MapAccounts,
     SeatHut,
@@ -18,7 +19,14 @@ READING = MapAccounts(
     72,
     2,
     1.234,
-    SeatPlan({}, ((100, 300), (500, 900), (1000, 3000)), (500.4, 500.4), (1.2, 0.8)),
+    SeatPlan(
+        {},
+        ((100, 300), (500, 900), (1000, 3000)),
+        (500.4, 500.4),
+        (1.2, 0.8),
+        army=((0, 0), (0, 2000), (0, 4000)),
+        army_owed=(0, 3000),
+    ),
     {14: (100, 200), 28: (300, 600), 40: (500, 1000)},
     {14: (150, 150), 28: (450, 450), 40: (800, 800)},
     {"mine": (1, 2), "pile": (3, 4), "pickup": (5, 6)},
@@ -32,6 +40,7 @@ READING = MapAccounts(
         (SeatHut(0, None, "no gift"), SeatHut(1800, 9, "")),
         (1, 0),
     ),
+    ArmyReading({14: (0, 1000), 28: (0, 2000), 40: (0, 5000)}, (0, 2900), (0, 100), (0, 2), (0, 1)),
 )
 
 
@@ -76,3 +85,15 @@ def test_a_seat_with_a_gift_shows_its_pay_day_beside_the_hut() -> None:
         {"pay": 0, "day": None, "reason": "no gift"},
         {"pay": 1800, "day": 9, "reason": ""},
     ]
+
+
+def test_the_army_rows_and_the_sum_of_the_three_accounts_are_reported() -> None:
+    """Defect caught: the report hides the army account or sums the wrong accounts."""
+    got = cast("dict[str, object]", json.loads(json_line(READING)))
+    assert got["army"] == {"14": [0, 1000], "28": [0, 2000], "40": [0, 5000]}
+    assert got["army_owed"] == [0, 3000] and got["army_short"] == [0, 100]
+    assert got["army_stood"] == [0, 2900] and got["army_boxes"] == [0, 2]
+    assert got["sum"] == {"14": [150, 5150], "28": [450, 8450], "40": [800, 14800]}
+    lines = text_lines(READING)
+    assert any("army seat 1 owed 3000 stood 2900 short 100 boxes 2 joiners 1" in x for x in lines)
+    assert sum(x.startswith("  sum day") for x in lines) == 3

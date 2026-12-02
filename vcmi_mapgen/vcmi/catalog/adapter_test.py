@@ -257,3 +257,27 @@ def test_every_fixed_pile_has_the_footprint_of_the_random_one() -> None:
     random = catalog.random_resource()
     pool = catalog.candidates(Purpose.RESOURCE_PILE, "grass")
     assert all(i.footprint == random.footprint for i in pool)
+
+
+def test_a_fixed_dwelling_offers_its_weekly_growth_times_the_strength() -> None:
+    catalog = VcmiCatalog()
+    stats = TB.creature_stats()
+    assert catalog.dwelling_week("avgcent0") == stats["centaur"]["growth"] * 100
+    assert catalog.dwelling_one("avgcent0") == 100
+    assert catalog.dwelling_week("avgangl0") == catalog.dwelling_one("avgangl0")
+
+
+def test_a_random_dwelling_offers_the_mean_of_the_base_creatures() -> None:
+    catalog = VcmiCatalog()
+    levels = [catalog.dwelling_week(k) for k in RO.RANDOM_DWELLINGS]
+    assert levels[0] < levels[-1]
+    assert catalog.dwelling_week(RO.RANDOM_DWELLING) == round(sum(levels) / len(levels))
+    assert catalog.dwelling_one(RO.RANDOM_DWELLINGS[6]) > catalog.dwelling_one(
+        RO.RANDOM_DWELLINGS[0]
+    )
+
+
+def test_a_kind_that_recruits_nothing_offers_nothing() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.dwelling_week("avwpikes") == 0
+    assert catalog.dwelling_one("avwpikes") == 0

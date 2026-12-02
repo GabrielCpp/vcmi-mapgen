@@ -10,8 +10,12 @@ from vcmi_mapgen.core.model import Reward
 from vcmi_mapgen.core.placement.late import is_late
 from vcmi_mapgen.core.placement.power import hero_power
 from vcmi_mapgen.core.placement.rewards import (
+    BOX_COUNT,
+    BOX_MOST,
+    JOIN_MOST,
     PANDORA_TIER,
     SEERHUT_TIER,
+    army_pay,
     draw_reward,
     hut_pay,
     pandora_reward,
@@ -154,3 +158,40 @@ def test_a_teach_pay_never_hands_over_an_artifact_and_stays_within_what_is_owed(
 
 def test_a_teach_pay_is_seed_deterministic() -> None:
     assert teach_pay(random.Random(4), 6000) == teach_pay(random.Random(4), 6000)
+
+
+def _strength(catalog: Catalog, creature: str, count: int) -> int:
+    return catalog.creature_strength(creature) * count
+
+
+def test_a_joiner_takes_a_quarter_of_what_is_owed_up_to_the_cap(catalog: Catalog) -> None:
+    small = army_pay(catalog, random.Random(1), 8000).joiner
+    assert small is not None
+    assert abs(_strength(catalog, small.creature, small.count) - 2000) <= catalog.creature_strength(
+        small.creature
+    )
+    big = army_pay(catalog, random.Random(1), 24000).joiner
+    assert big is not None
+    assert _strength(catalog, big.creature, big.count) <= JOIN_MOST + catalog.creature_strength(
+        big.creature
+    )
+
+
+def test_an_army_pay_under_four_thousand_has_no_joiner_and_pays_boxes(catalog: Catalog) -> None:
+    pay = army_pay(catalog, random.Random(1), 3900)
+    assert pay.joiner is None and len(pay.boxes) == 1
+
+
+def test_an_army_pay_splits_the_rest_into_boxes_of_at_most_the_box_strength(
+    catalog: Catalog,
+) -> None:
+    pay = army_pay(catalog, random.Random(3), 24000)
+    assert len(pay.boxes) == BOX_COUNT
+    for box in pay.boxes:
+        creature, count = box.creatures[0]
+        assert _strength(catalog, creature, count) <= BOX_MOST + catalog.creature_strength(creature)
+    assert len(army_pay(catalog, random.Random(3), 9000).boxes) == 2
+
+
+def test_an_army_pay_is_seed_deterministic(catalog: Catalog) -> None:
+    assert army_pay(catalog, random.Random(5), 15000) == army_pay(catalog, random.Random(5), 15000)

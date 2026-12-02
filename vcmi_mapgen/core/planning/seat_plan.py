@@ -20,6 +20,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.pile import deal_pile
 from vcmi_mapgen.core.placement.power import POINT_POWER
 from vcmi_mapgen.core.placement.prizes import HeldPrize
+from vcmi_mapgen.core.placement.rewards import ARMY_LEAST
 from vcmi_mapgen.core.planning.zone_plan import PlanLevel
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.gameplay import GameplayStats
@@ -32,6 +33,7 @@ from vcmi_mapgen.core.reading.accounts import (
     town_account,
     town_incomes,
 )
+from vcmi_mapgen.core.reading.army import army_incomes
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.hero import held_incomes, hero_incomes
 
@@ -41,6 +43,7 @@ seeds 1 to 8 at size 72 with four seats."""
 LEAN = 0.75
 RICH = 3.0
 HUT_CAP = 16000
+ARMY_CAP = 24000
 
 type Grid = Sequence[Sequence[int]]
 
@@ -52,7 +55,9 @@ class SeatPlan:
     and the neutral towns of every seat, and ``factor`` aims each seat at the mean account over
     those days. ``hero`` holds one row per day of ACCOUNT_DAYS, each the hero account of every
     seat, with the prize slots the places hold counted at their fallback artifact, and ``owed``
-    the hero power the seer hut bound to each seat pays."""
+    the hero power the seer hut bound to each seat pays. ``army`` holds the same rows for the
+    army account, with ``army_owed`` the army strength the boxes and the joining stack on each
+    seat's land pay."""
 
     first: Mapping[int, Grid] = field(default_factory=dict[int, Grid])
     mines: tuple[tuple[int, ...], ...] = ()
@@ -60,6 +65,8 @@ class SeatPlan:
     factor: tuple[float, ...] = ()
     hero: tuple[tuple[int, ...], ...] = ()
     owed: tuple[int, ...] = ()
+    army: tuple[tuple[int, ...], ...] = ()
+    army_owed: tuple[int, ...] = ()
 
     def seat_at(self, level: int, x: int, y: int) -> int | None:
         """The seat forecast to reach the tile first within the horizon, None where no seat
@@ -163,7 +170,7 @@ def pile_factors(mines: Sequence[Sequence[int]], piles: Sequence[float]) -> tupl
     )
 
 
-def hero_gap(rows: Sequence[Sequence[int]]) -> tuple[float, ...]:
+def seat_gap(rows: Sequence[Sequence[int]]) -> tuple[float, ...]:
     """Per seat, the mean over the days of ``rows`` of the mean account over seats less the
     seat's account, one row per day of ACCOUNT_DAYS. Empty when there are no rows."""
     if not rows:
@@ -179,7 +186,13 @@ def hero_gap(rows: Sequence[Sequence[int]]) -> tuple[float, ...]:
 def hero_owed(rows: Sequence[Sequence[int]]) -> tuple[int, ...]:
     """Per seat, the hero power its bound hut pays: its gap to the mean account, 0 for a seat
     under POINT_POWER of it, at most HUT_CAP."""
-    return tuple(0 if g < POINT_POWER else min(HUT_CAP, round(g)) for g in hero_gap(rows))
+    return tuple(0 if g < POINT_POWER else min(HUT_CAP, round(g)) for g in seat_gap(rows))
+
+
+def army_owed(rows: Sequence[Sequence[int]]) -> tuple[int, ...]:
+    """Per seat, the army strength its boxes and joining stack pay: its gap to the mean account,
+    0 for a seat under ARMY_LEAST of it, at most ARMY_CAP."""
+    return tuple(0 if g < ARMY_LEAST else min(ARMY_CAP, round(g)) for g in seat_gap(rows))
 
 
 def seat_plan(
@@ -192,7 +205,7 @@ def seat_plan(
     """The plan for the map as it stands once the loot step's guards stand. The ``mines`` rows count
     the mines and the neutral towns, whatever piles and pickups already stand. The ``hero`` rows
     count what ``state`` holds and the slots of ``forecast.held`` at their fallback artifact, so a
-    hut bound to a seat is not in them."""
+    hut bound to a seat is not in them. The ``army`` rows count what ``state`` holds."""
     first = first_seats(maps, HORIZON)
     incomes = [i for i in town_incomes(catalog, state, maps, ladder) if i.kind in (MINE, TOWN)]
     mines = tuple(town_account(incomes, day, len(maps)) for day in ACCOUNT_DAYS)
@@ -200,7 +213,10 @@ def seat_plan(
     heroes = hero_incomes(catalog, state, maps, ladder)
     heroes += held_incomes(catalog, forecast.held, maps, ladder)
     hero = tuple(town_account(heroes, day, len(maps)) for day in ACCOUNT_DAYS)
-    return SeatPlan(first, mines, piles, pile_factors(mines, piles), hero, hero_owed(hero))
+    fighters = army_incomes(catalog, state, maps, ladder)
+    army = tuple(town_account(fighters, day, len(maps)) for day in ACCOUNT_DAYS)
+    factor = pile_factors(mines, piles)
+    return SeatPlan(first, mines, piles, factor, hero, hero_owed(hero), army, army_owed(army))
 
 
 def deal_piles(

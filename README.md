@@ -63,7 +63,7 @@ Everything is **learned from real maps** (`data/corpus/h3m/`, 159 classic `.h3m`
    and the players reach the same count of it band by band, within one or two.
    Reward value and guard level follow each place's hop count from home.
 6. **Loot.** Unguarded scatter along routes, and guarded caches in pockets with a
-   monster on the mouth. Guard level scales with the guarded value.
+   monster on the mouth. Guard level scales with the guarded value. A seat under the mean army account is paid on its own land with creature boxes and one stack that joins any hero for free.
 7. **Roads.** Roads link the towns through the planned passages. A seat with no room for its seer hut gets a map event on its road that pays it alone.
 
 ## Requirements

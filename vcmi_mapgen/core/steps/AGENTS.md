@@ -1,7 +1,7 @@
 # core/steps/ — the PipelineStep contract
 
 One subpackage per step (`terrain_gen/`, `segment/`, `vegetation/`, `doors/`, `gameplay/`,
-`gated/`, `treasure/`, `portal/`, `loot/`, `sets/`, `scatter/`, `remote/`, `roads/`, which also stands each seat's gift), each holding a `step.py` with one `PipelineStep` subclass. `VegetationStep` first calls `core/planning/zone_plan.py`, which builds each zone's entrances, walkable web and the sea plan. See
+`gated/`, `treasure/`, `portal/`, `loot/` (which also stands each seat's seer hut, creature boxes and joining stack), `sets/`, `scatter/`, `remote/`, `roads/`, which also stands each seat's gift), each holding a `step.py` with one `PipelineStep` subclass. `VegetationStep` first calls `core/planning/zone_plan.py`, which builds each zone's entrances, walkable web and the sea plan. See
 `vcmi-mapgen-pipeline` for `PipelineStep`/`Pipeline`/`ProviderRegistry` themselves
 (in `core/pipeline.py`); this file is the contract a new or changed step must satisfy.
 

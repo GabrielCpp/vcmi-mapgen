@@ -211,6 +211,19 @@ class Catalog(Protocol):
         when one of them is neutral or unknown, or the dwelling's creatures span towns."""
         ...
 
+    def dwelling_week(self, kind: str) -> int:
+        """The army strength a dwelling offers each week: the sum over its creatures of weekly
+        growth times `creature_strength`. A random dwelling of one level is the mean over the
+        town factions of the base creature of that level, the one of least strength, and the
+        random dwelling of any level the mean over levels 1 to 7. 0 for a kind that recruits no
+        known creature."""
+        ...
+
+    def dwelling_one(self, kind: str) -> int:
+        """The strength of one creature of the dwelling's top level, by the same means as
+        `dwelling_week`, 0 where unknown."""
+        ...
+
     def guard(self, level: int) -> Identity:
         """The random monster of a strength level 1..7, a fixed neutral dragon stack above,
         clamped to the levels the catalog has. Its footprint is the one every fixed stack of

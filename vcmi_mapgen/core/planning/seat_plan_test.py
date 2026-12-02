@@ -4,6 +4,7 @@ from vcmi_mapgen.core.placement.pile_test import pile_catalog
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.planning.seat_plan import (
+    ARMY_CAP,
     HUT_CAP,
     LEAN,
     PILE_FILL,
@@ -11,6 +12,7 @@ from vcmi_mapgen.core.planning.seat_plan import (
     Forecast,
     ForecastZone,
     SeatPlan,
+    army_owed,
     deal_piles,
     first_seats,
     hero_owed,
@@ -174,3 +176,22 @@ def test_a_held_slot_raises_the_hero_row_of_the_seat_that_reaches_it_first() -> 
     held = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast((), (slot,)))
     assert plain.hero[-1] == (0, 0)
     assert held.hero[-1] == (ARTIFACT_POWER["major"], 0)
+
+
+def test_a_seat_owes_its_gap_to_the_mean_army_account_from_one_thousand_up() -> None:
+    assert army_owed([[0, 6000, 12000]] * 3) == (6000, 0, 0)
+    assert army_owed([[0, 900]]) == (0, 0)
+    assert army_owed([[0, 2000]]) == (1000, 0)
+
+
+def test_what_a_seat_owes_in_army_is_capped_and_no_rows_owe_nothing() -> None:
+    assert army_owed([[0, 100000]]) == (ARMY_CAP, 0)
+    assert army_owed([]) == ()
+
+
+def test_the_plan_counts_a_dwelling_in_the_army_rows_of_the_seat_that_reaches_it_first() -> None:
+    state = MapState(size=80)
+    state.objs = [PlacedObject(3, 0, 0, Purpose.DWELLING, "avdwell", FOOT)]
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast(()))
+    assert len(plan.army) == 3 and plan.army[-1][0] > 0 and plan.army[-1][1] == 0
+    assert plan.army_owed[0] == 0 and plan.army_owed[1] > 0

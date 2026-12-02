@@ -71,6 +71,12 @@ class PileCatalog:
     def garrison(self, _kind: str) -> float:
         return 0.0
 
+    def dwelling_week(self, kind: str) -> int:
+        return 700 if kind == "avdwell" else 0
+
+    def dwelling_one(self, kind: str) -> int:
+        return 100 if kind == "avdwell" else 0
+
 
 def pile_catalog() -> Catalog:
     return cast(Catalog, cast(object, PileCatalog()))

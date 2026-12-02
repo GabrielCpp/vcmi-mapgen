@@ -17,6 +17,7 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.gameplay import GameplayStats
+from vcmi_mapgen.core.steps.loot.lands import SeatLand, mostly
 from vcmi_mapgen.core.steps.loot.result import QuestDecision
 
 SEERHUT_ZONE_RATIO = 4  # ~1 seer-hut quest per 4 eligible zones -- zone_engine.py's own
@@ -254,15 +255,6 @@ def _place_hut(
 
 
 @dataclass(frozen=True, slots=True)
-class SeatLand:
-    """One level a seat's hut may stand on: its zone records and its cover."""
-
-    level: int
-    records: Sequence[ZoneRecord]
-    cover: CoverIndex
-
-
-@dataclass(frozen=True, slots=True)
 class SeatHutContext:
     gameplay: GameplayStats
     used_artifacts: set[str]
@@ -278,11 +270,6 @@ class SeatHuts:
     objs: list[PlacedObject]
     quests: list[QuestDecision]
     no_room: list[int]
-
-
-def _mostly(plan: SeatPlan, level: int, zr: ZoneRecord, seat: int) -> bool:
-    mine = sum(plan.seat_at(level, x, y) == seat for x, y in zr.passable)
-    return bool(zr.passable) and 2 * mine >= len(zr.passable)
 
 
 def _treasure_art(env: _QuestEnv, rng: random.Random, zr: ZoneRecord) -> Identity | None:
@@ -345,11 +332,11 @@ def place_seat_huts(
         pay = hut_pay(catalog, rng, owed, taken)
         found = None
         order = [
-            land for land in lands if any(_mostly(plan, land.level, z, seat) for z in land.records)
+            land for land in lands if any(mostly(plan, land.level, z, seat) for z in land.records)
         ]
         rng.shuffle(order)
         for land in order:
-            zones = [z for z in land.records if _mostly(plan, land.level, z, seat)]
+            zones = [z for z in land.records if mostly(plan, land.level, z, seat)]
             rng.shuffle(zones)
             env = _QuestEnv(
                 catalog,

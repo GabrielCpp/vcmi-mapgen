@@ -15,6 +15,7 @@ from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, SlotRanking
 from vcmi_mapgen.core.steps.gated.result import GatedResult
 from vcmi_mapgen.core.steps.grail.result import GrailResult, GrailSite
+from vcmi_mapgen.core.steps.loot.army import ArmyDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
 from vcmi_mapgen.core.steps.portal.result import PortalResult
 from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
@@ -148,6 +149,24 @@ def _no_room(seat: int) -> Record:
     return {"section": "hut", "level": 0, "seat": seat, "outcome": "no room"}
 
 
+def _army(a: ArmyDecision) -> Record:
+    return {
+        "section": "army",
+        "level": a.level,
+        "seat": a.seat,
+        "tile": [a.tile[0], a.tile[1]],
+        "kind": "joiner" if a.joins else "box",
+        "creature": a.creature,
+        "count": a.count,
+        "strength": a.strength,
+        "keeper": a.keeper,
+    }
+
+
+def _army_short(seat: int, short: int) -> Record:
+    return {"section": "army_short", "level": 0, "seat": seat, "strength": short}
+
+
 def _gift(g: SeatGift) -> Record:
     return {
         "section": "gift",
@@ -271,8 +290,9 @@ def _grail(site: GrailSite) -> Record:
 def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapState) -> list[Record]:
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
     candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the seats
-    left with no hut, the gift events that pay the seats with no room, the pocket outcomes, the
-    decider deal, the gameplay slots and the grail tile, read from what the steps provided. A
+    left with no hut, the army boxes and joining stacks and the army strength left unplaced, the
+    gift events that pay the seats with no room, the pocket outcomes, the decider deal, the
+    gameplay slots and the grail tile, read from what the steps provided. A
     run stopped early holds the records it reached."""
     standing = _Standing(catalog, map_state)
     loot = ctx.get(LootResult, LootResult())
@@ -288,6 +308,8 @@ def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapSta
         *(_quest(standing, q) for q in loot.quests),
         *(_no_room(seat) for seat in loot.no_room if seat not in gifted),
         *(_gift(g) for g in roads.gifts),
+        *(_army(a) for a in loot.army),
+        *(_army_short(seat, n) for seat, n in enumerate(loot.army_short) if n > 0),
         *(_pocket(standing, d) for d in loot.decisions),
         *(() if sets is None else (_decider(standing, sets.decider),)),
         *(_slot(standing, r) for r in ranking),

@@ -2,6 +2,7 @@
  "pikeman": {
   "name": "Pikemen",
   "ai_value": 80,
+  "growth": 14,
   "amount": [
    20,
    50
@@ -10,6 +11,7 @@
  "halberdier": {
   "name": "Halberdiers",
   "ai_value": 115,
+  "growth": 14,
   "amount": [
    20,
    30
@@ -18,6 +20,7 @@
  "archer": {
   "name": "Archers",
   "ai_value": 126,
+  "growth": 9,
   "amount": [
    16,
    30
@@ -26,6 +29,7 @@
  "marksman": {
   "name": "Marksmen",
   "ai_value": 184,
+  "growth": 9,
   "amount": [
    16,
    25
@@ -34,6 +38,7 @@
  "griffin": {
   "name": "Griffins",
   "ai_value": 351,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -42,6 +47,7 @@
  "royalGriffin": {
   "name": "Royal Griffins",
   "ai_value": 448,
+  "growth": 7,
   "amount": [
    12,
    20
@@ -50,6 +56,7 @@
  "swordsman": {
   "name": "Swordsmen",
   "ai_value": 445,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -58,6 +65,7 @@
  "crusader": {
   "name": "Crusaders",
   "ai_value": 588,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -66,6 +74,7 @@
  "monk": {
   "name": "Monks",
   "ai_value": 485,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -74,6 +83,7 @@
  "zealot": {
   "name": "Zealots",
   "ai_value": 750,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -82,6 +92,7 @@
  "cavalier": {
   "name": "Cavaliers",
   "ai_value": 1946,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -90,6 +101,7 @@
  "champion": {
   "name": "Champions",
   "ai_value": 2100,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -98,6 +110,7 @@
  "angel": {
   "name": "Angels",
   "ai_value": 5019,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -106,6 +119,7 @@
  "archangel": {
   "name": "Archangels",
   "ai_value": 8776,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -114,6 +128,7 @@
  "centaur": {
   "name": "Centaurs",
   "ai_value": 100,
+  "growth": 14,
   "amount": [
    20,
    50
@@ -122,6 +137,7 @@
  "centaurCaptain": {
   "name": "Centaur Captains",
   "ai_value": 138,
+  "growth": 14,
   "amount": [
    20,
    30
@@ -130,6 +146,7 @@
  "dwarf": {
   "name": "Dwarves",
   "ai_value": 138,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -138,6 +155,7 @@
  "battleDwarf": {
   "name": "Battle Dwarves",
   "ai_value": 209,
+  "growth": 8,
   "amount": [
    16,
    25
@@ -146,6 +164,7 @@
  "woodElf": {
   "name": "Wood Elves",
   "ai_value": 234,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -154,6 +173,7 @@
  "grandElf": {
   "name": "Grand Elves",
   "ai_value": 331,
+  "growth": 7,
   "amount": [
    12,
    20
@@ -162,6 +182,7 @@
  "pegasus": {
   "name": "Pegasi",
   "ai_value": 518,
+  "growth": 5,
   "amount": [
    10,
    20
@@ -170,6 +191,7 @@
  "silverPegasus": {
   "name": "Silver Pegasi",
   "ai_value": 532,
+  "growth": 5,
   "amount": [
    10,
    16
@@ -178,6 +200,7 @@
  "dendroidGuard": {
   "name": "Dendroid Guards",
   "ai_value": 517,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -186,6 +209,7 @@
  "dendroidSoldier": {
   "name": "Dendroid Soldiers",
   "ai_value": 803,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -194,6 +218,7 @@
  "unicorn": {
   "name": "Unicorns",
   "ai_value": 1806,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -202,6 +227,7 @@
  "warUnicorn": {
   "name": "War Unicorns",
   "ai_value": 2030,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -210,6 +236,7 @@
  "greenDragon": {
   "name": "Green Dragons",
   "ai_value": 4872,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -218,6 +245,7 @@
  "goldDragon": {
   "name": "Gold Dragons",
   "ai_value": 8613,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -226,6 +254,7 @@
  "gremlin": {
   "name": "Gremlins",
   "ai_value": 44,
+  "growth": 16,
   "amount": [
    20,
    50
@@ -234,6 +263,7 @@
  "masterGremlin": {
   "name": "Master Gremlins",
   "ai_value": 66,
+  "growth": 16,
   "amount": [
    20,
    30
@@ -242,6 +272,7 @@
  "stoneGargoyle": {
   "name": "Stone Gargoyles",
   "ai_value": 165,
+  "growth": 9,
   "amount": [
    16,
    30
@@ -250,6 +281,7 @@
  "obsidianGargoyle": {
   "name": "Obsidian Gargoyles",
   "ai_value": 201,
+  "growth": 9,
   "amount": [
    16,
    25
@@ -258,6 +290,7 @@
  "ironGolem": {
   "name": "Stone Golems",
   "ai_value": 250,
+  "growth": 6,
   "amount": [
    12,
    25
@@ -266,6 +299,7 @@
  "stoneGolem": {
   "name": "Iron Golems",
   "ai_value": 412,
+  "growth": 6,
   "amount": [
    12,
    20
@@ -274,6 +308,7 @@
  "mage": {
   "name": "Magi",
   "ai_value": 570,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -282,6 +317,7 @@
  "archMage": {
   "name": "Arch Magi",
   "ai_value": 680,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -290,6 +326,7 @@
  "genie": {
   "name": "Genies",
   "ai_value": 884,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -298,6 +335,7 @@
  "masterGenie": {
   "name": "Master Genies",
   "ai_value": 942,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -306,6 +344,7 @@
  "naga": {
   "name": "Nagas",
   "ai_value": 2016,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -314,6 +353,7 @@
  "nagaQueen": {
   "name": "Naga Queens",
   "ai_value": 2840,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -322,6 +362,7 @@
  "giant": {
   "name": "Giants",
   "ai_value": 3718,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -330,6 +371,7 @@
  "titan": {
   "name": "Titans",
   "ai_value": 7500,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -338,6 +380,7 @@
  "imp": {
   "name": "Imps",
   "ai_value": 50,
+  "growth": 15,
   "amount": [
    20,
    50
@@ -346,6 +389,7 @@
  "familiar": {
   "name": "Familiars",
   "ai_value": 60,
+  "growth": 15,
   "amount": [
    20,
    30
@@ -354,6 +398,7 @@
  "gog": {
   "name": "Gogs",
   "ai_value": 159,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -362,6 +407,7 @@
  "magog": {
   "name": "Magogs",
   "ai_value": 240,
+  "growth": 8,
   "amount": [
    16,
    25
@@ -370,6 +416,7 @@
  "hellHound": {
   "name": "Hell Hounds",
   "ai_value": 357,
+  "growth": 5,
   "amount": [
    12,
    25
@@ -378,6 +425,7 @@
  "cerberus": {
   "name": "Cerberi",
   "ai_value": 392,
+  "growth": 5,
   "amount": [
    12,
    20
@@ -386,6 +434,7 @@
  "demon": {
   "name": "Demons",
   "ai_value": 445,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -394,6 +443,7 @@
  "hornedDemon": {
   "name": "Horned Demons",
   "ai_value": 480,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -402,6 +452,7 @@
  "pitFiend": {
   "name": "Pit Fiends",
   "ai_value": 765,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -410,6 +461,7 @@
  "pitLord": {
   "name": "Pit Lords",
   "ai_value": 1224,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -418,6 +470,7 @@
  "efreet": {
   "name": "Efreet",
   "ai_value": 1670,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -426,6 +479,7 @@
  "efreetSultan": {
   "name": "Efreet Sultans",
   "ai_value": 1848,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -434,6 +488,7 @@
  "devil": {
   "name": "Devils",
   "ai_value": 5101,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -442,6 +497,7 @@
  "archDevil": {
   "name": "Arch Devils",
   "ai_value": 7115,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -450,6 +506,7 @@
  "skeleton": {
   "name": "Skeletons",
   "ai_value": 60,
+  "growth": 12,
   "amount": [
    20,
    50
@@ -458,6 +515,7 @@
  "skeletonWarrior": {
   "name": "Skeleton Warriors",
   "ai_value": 85,
+  "growth": 12,
   "amount": [
    20,
    30
@@ -466,6 +524,7 @@
  "walkingDead": {
   "name": "Walking Dead",
   "ai_value": 98,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -474,6 +533,7 @@
  "zombieLord": {
   "name": "Zombies",
   "ai_value": 128,
+  "growth": 8,
   "amount": [
    16,
    25
@@ -482,6 +542,7 @@
  "wight": {
   "name": "Wights",
   "ai_value": 252,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -490,6 +551,7 @@
  "wraith": {
   "name": "Wraiths",
   "ai_value": 315,
+  "growth": 7,
   "amount": [
    12,
    20
@@ -498,6 +560,7 @@
  "vampire": {
   "name": "Vampires",
   "ai_value": 555,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -506,6 +569,7 @@
  "vampireLord": {
   "name": "Vampire Lords",
   "ai_value": 783,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -514,6 +578,7 @@
  "lich": {
   "name": "Liches",
   "ai_value": 848,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -522,6 +587,7 @@
  "powerLich": {
   "name": "Power Liches",
   "ai_value": 1079,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -530,6 +596,7 @@
  "blackKnight": {
   "name": "Black Knights",
   "ai_value": 2087,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -538,6 +605,7 @@
  "dreadKnight": {
   "name": "Dread Knights",
   "ai_value": 2382,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -546,6 +614,7 @@
  "boneDragon": {
   "name": "Bone Dragons",
   "ai_value": 3388,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -554,6 +623,7 @@
  "ghostDragon": {
   "name": "Ghost Dragons",
   "ai_value": 4696,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -562,6 +632,7 @@
  "troglodyte": {
   "name": "Troglodytes",
   "ai_value": 59,
+  "growth": 14,
   "amount": [
    20,
    50
@@ -570,6 +641,7 @@
  "infernalTroglodyte": {
   "name": "Infernal Troglodytes",
   "ai_value": 84,
+  "growth": 14,
   "amount": [
    20,
    30
@@ -578,6 +650,7 @@
  "harpy": {
   "name": "Harpies",
   "ai_value": 154,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -586,6 +659,7 @@
  "harpyHag": {
   "name": "Harpy Hags",
   "ai_value": 238,
+  "growth": 8,
   "amount": [
    16,
    25
@@ -594,6 +668,7 @@
  "beholder": {
   "name": "Beholders",
   "ai_value": 336,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -602,6 +677,7 @@
  "evilEye": {
   "name": "Evil Eyes",
   "ai_value": 367,
+  "growth": 7,
   "amount": [
    12,
    20
@@ -610,6 +686,7 @@
  "medusa": {
   "name": "Medusas",
   "ai_value": 517,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -618,6 +695,7 @@
  "medusaQueen": {
   "name": "Medusa Queens",
   "ai_value": 577,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -626,6 +704,7 @@
  "minotaur": {
   "name": "Minotaurs",
   "ai_value": 835,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -634,6 +713,7 @@
  "minotaurKing": {
   "name": "Minotaur Kings",
   "ai_value": 1068,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -642,6 +722,7 @@
  "manticore": {
   "name": "Manticores",
   "ai_value": 1547,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -650,6 +731,7 @@
  "scorpicore": {
   "name": "Scorpicores",
   "ai_value": 1589,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -658,6 +740,7 @@
  "redDragon": {
   "name": "Red Dragons",
   "ai_value": 4702,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -666,6 +749,7 @@
  "blackDragon": {
   "name": "Black Dragons",
   "ai_value": 8721,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -674,6 +758,7 @@
  "goblin": {
   "name": "Goblins",
   "ai_value": 60,
+  "growth": 15,
   "amount": [
    20,
    50
@@ -682,6 +767,7 @@
  "hobgoblin": {
   "name": "Hobgoblins",
   "ai_value": 78,
+  "growth": 15,
   "amount": [
    20,
    30
@@ -690,6 +776,7 @@
  "goblinWolfRider": {
   "name": "Wolf Riders",
   "ai_value": 130,
+  "growth": 9,
   "amount": [
    16,
    30
@@ -698,6 +785,7 @@
  "hobgoblinWolfRider": {
   "name": "Wolf Raiders",
   "ai_value": 203,
+  "growth": 9,
   "amount": [
    16,
    25
@@ -706,6 +794,7 @@
  "orc": {
   "name": "Orcs",
   "ai_value": 192,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -714,6 +803,7 @@
  "orcChieftain": {
   "name": "Orc Chieftains",
   "ai_value": 240,
+  "growth": 7,
   "amount": [
    12,
    20
@@ -722,6 +812,7 @@
  "ogre": {
   "name": "Ogres",
   "ai_value": 416,
+  "growth": 4,
   "amount": [
    10,
    20
@@ -730,6 +821,7 @@
  "ogreMage": {
   "name": "Ogre Magi",
   "ai_value": 672,
+  "growth": 4,
   "amount": [
    10,
    16
@@ -738,6 +830,7 @@
  "roc": {
   "name": "Rocs",
   "ai_value": 1027,
+  "growth": 3,
   "amount": [
    8,
    16
@@ -746,6 +839,7 @@
  "thunderbird": {
   "name": "Thunderbirds",
   "ai_value": 1106,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -754,6 +848,7 @@
  "cyclop": {
   "name": "Cyclopes",
   "ai_value": 1266,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -762,6 +857,7 @@
  "cyclopKing": {
   "name": "Cyclops Kings",
   "ai_value": 1443,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -770,6 +866,7 @@
  "behemoth": {
   "name": "Behemoths",
   "ai_value": 3162,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -778,6 +875,7 @@
  "ancientBehemoth": {
   "name": "Ancient Behemoths",
   "ai_value": 6168,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -786,6 +884,7 @@
  "gnoll": {
   "name": "Gnolls",
   "ai_value": 56,
+  "growth": 12,
   "amount": [
    20,
    50
@@ -794,6 +893,7 @@
  "gnollMarauder": {
   "name": "Gnoll Marauders",
   "ai_value": 90,
+  "growth": 12,
   "amount": [
    20,
    30
@@ -802,6 +902,7 @@
  "lizardman": {
   "name": "Lizardmen",
   "ai_value": 126,
+  "growth": 9,
   "amount": [
    16,
    30
@@ -810,6 +911,7 @@
  "lizardWarrior": {
   "name": "Lizard Warriors",
   "ai_value": 156,
+  "growth": 9,
   "amount": [
    16,
    25
@@ -818,6 +920,7 @@
  "gorgon": {
   "name": "Gorgons",
   "ai_value": 890,
+  "growth": 3,
   "amount": [
    12,
    25
@@ -826,6 +929,7 @@
  "mightyGorgon": {
   "name": "Mighty Gorgons",
   "ai_value": 1028,
+  "growth": 3,
   "amount": [
    12,
    20
@@ -834,6 +938,7 @@
  "serpentFly": {
   "name": "Serpent Flies",
   "ai_value": 268,
+  "growth": 8,
   "amount": [
    10,
    20
@@ -842,6 +947,7 @@
  "fireDragonFly": {
   "name": "Dragon Flies",
   "ai_value": 312,
+  "growth": 8,
   "amount": [
    10,
    16
@@ -850,6 +956,7 @@
  "basilisk": {
   "name": "Basilisks",
   "ai_value": 552,
+  "growth": 4,
   "amount": [
    8,
    16
@@ -858,6 +965,7 @@
  "greaterBasilisk": {
   "name": "Greater Basilisks",
   "ai_value": 714,
+  "growth": 4,
   "amount": [
    8,
    12
@@ -866,6 +974,7 @@
  "wyvern": {
   "name": "Wyverns",
   "ai_value": 1350,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -874,6 +983,7 @@
  "wyvernMonarch": {
   "name": "Wyvern Monarchs",
   "ai_value": 1518,
+  "growth": 2,
   "amount": [
    5,
    10
@@ -882,6 +992,7 @@
  "hydra": {
   "name": "Hydras",
   "ai_value": 4120,
+  "growth": 1,
   "amount": [
    4,
    10
@@ -890,6 +1001,7 @@
  "chaosHydra": {
   "name": "Chaos Hydras",
   "ai_value": 5931,
+  "growth": 1,
   "amount": [
    3,
    8
@@ -898,6 +1010,7 @@
  "airElemental": {
   "name": "Air Elementals",
   "ai_value": 356,
+  "growth": 6,
   "amount": [
    8,
    12
@@ -906,6 +1019,7 @@
  "earthElemental": {
   "name": "Earth Elementals",
   "ai_value": 330,
+  "growth": 4,
   "amount": [
    16,
    30
@@ -914,6 +1028,7 @@
  "fireElemental": {
   "name": "Fire Elementals",
   "ai_value": 345,
+  "growth": 5,
   "amount": [
    16,
    25
@@ -922,6 +1037,7 @@
  "waterElemental": {
   "name": "Water Elementals",
   "ai_value": 315,
+  "growth": 6,
   "amount": [
    12,
    25
@@ -930,6 +1046,7 @@
  "goldGolem": {
   "name": "Gold Golems",
   "ai_value": 600,
+  "growth": 3,
   "amount": [
    10,
    16
@@ -938,6 +1055,7 @@
  "diamondGolem": {
   "name": "Diamond Golems",
   "ai_value": 775,
+  "growth": 2,
   "amount": [
    8,
    12
@@ -946,6 +1064,7 @@
  "pixie": {
   "name": "Pixies",
   "ai_value": 55,
+  "growth": 20,
   "amount": [
    20,
    50
@@ -954,6 +1073,7 @@
  "sprite": {
   "name": "Sprites",
   "ai_value": 95,
+  "growth": 20,
   "amount": [
    20,
    30
@@ -962,6 +1082,7 @@
  "psychicElemental": {
   "name": "Psychic Elementals",
   "ai_value": 1669,
+  "growth": 2,
   "amount": [
    8,
    16
@@ -970,6 +1091,7 @@
  "magicElemental": {
   "name": "Magic Elementals",
   "ai_value": 2012,
+  "growth": 2,
   "amount": [
    8,
    12
@@ -978,6 +1100,7 @@
  "unused122": {
   "name": "NOT USED (1)",
   "ai_value": 0,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -986,6 +1109,7 @@
  "iceElemental": {
   "name": "Ice Elementals",
   "ai_value": 380,
+  "growth": 6,
   "amount": [
    12,
    20
@@ -994,6 +1118,7 @@
  "unused124": {
   "name": "NOT USED (2)",
   "ai_value": 0,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1002,6 +1127,7 @@
  "magmaElemental": {
   "name": "Magma Elementals",
   "ai_value": 490,
+  "growth": 4,
   "amount": [
    16,
    25
@@ -1010,6 +1136,7 @@
  "unused126": {
   "name": "NOT USED (3)",
   "ai_value": 0,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1018,6 +1145,7 @@
  "stormElemental": {
   "name": "Storm Elementals",
   "ai_value": 486,
+  "growth": 6,
   "amount": [
    6,
    12
@@ -1026,6 +1154,7 @@
  "unused128": {
   "name": "NOT USED (4)",
   "ai_value": 0,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1034,6 +1163,7 @@
  "energyElemental": {
   "name": "Energy Elementals",
   "ai_value": 470,
+  "growth": 5,
   "amount": [
    12,
    25
@@ -1042,6 +1172,7 @@
  "firebird": {
   "name": "Firebirds",
   "ai_value": 4547,
+  "growth": 2,
   "amount": [
    4,
    10
@@ -1050,6 +1181,7 @@
  "phoenix": {
   "name": "Phoenixes",
   "ai_value": 6721,
+  "growth": 2,
   "amount": [
    4,
    10
@@ -1058,6 +1190,7 @@
  "azureDragon": {
   "name": "Azure Dragons",
   "ai_value": 78845,
+  "growth": 1,
   "amount": [
    1,
    3
@@ -1066,6 +1199,7 @@
  "crystalDragon": {
   "name": "Crystal Dragons",
   "ai_value": 39338,
+  "growth": 1,
   "amount": [
    1,
    3
@@ -1074,6 +1208,7 @@
  "fairieDragon": {
   "name": "Faerie Dragons",
   "ai_value": 19580,
+  "growth": 1,
   "amount": [
    1,
    3
@@ -1082,6 +1217,7 @@
  "rustDragon": {
   "name": "Rust Dragons",
   "ai_value": 26433,
+  "growth": 1,
   "amount": [
    1,
    3
@@ -1090,6 +1226,7 @@
  "enchanter": {
   "name": "Enchanters",
   "ai_value": 1210,
+  "growth": 2,
   "amount": [
    5,
    12
@@ -1098,6 +1235,7 @@
  "sharpshooter": {
   "name": "Sharpshooters",
   "ai_value": 585,
+  "growth": 4,
   "amount": [
    5,
    12
@@ -1106,6 +1244,7 @@
  "halfling": {
   "name": "Halflings",
   "ai_value": 75,
+  "growth": 15,
   "amount": [
    20,
    50
@@ -1114,6 +1253,7 @@
  "peasant": {
   "name": "Peasants",
   "ai_value": 15,
+  "growth": 25,
   "amount": [
    20,
    50
@@ -1122,6 +1262,7 @@
  "boar": {
   "name": "Boars",
   "ai_value": 145,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -1130,6 +1271,7 @@
  "mummy": {
   "name": "Mummies",
   "ai_value": 270,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -1138,6 +1280,7 @@
  "nomad": {
   "name": "Nomads",
   "ai_value": 345,
+  "growth": 7,
   "amount": [
    12,
    25
@@ -1146,6 +1289,7 @@
  "rogue": {
   "name": "Rogues",
   "ai_value": 135,
+  "growth": 8,
   "amount": [
    16,
    30
@@ -1154,6 +1298,7 @@
  "troll": {
   "name": "Trolls",
   "ai_value": 1024,
+  "growth": 3,
   "amount": [
    8,
    12
@@ -1162,6 +1307,7 @@
  "catapult": {
   "name": "Catapults",
   "ai_value": 500,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1170,6 +1316,7 @@
  "ballista": {
   "name": "Ballistas",
   "ai_value": 600,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1178,6 +1325,7 @@
  "firstAidTent": {
   "name": "First Aid Tents",
   "ai_value": 300,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1186,6 +1334,7 @@
  "ammoCart": {
   "name": "Ammo Carts",
   "ai_value": 400,
+  "growth": 0,
   "amount": [
    0,
    0
@@ -1194,6 +1343,7 @@
  "arrowTower": {
   "name": "Arrow Towers",
   "ai_value": 400,
+  "growth": 0,
   "amount": [
    0,
    0

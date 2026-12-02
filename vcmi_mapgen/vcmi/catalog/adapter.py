@@ -1,6 +1,7 @@
 """`VcmiCatalog`: the `Catalog` port answered from the VCMI tables."""
 
-from collections.abc import Mapping, Sequence
+import statistics
+from collections.abc import Callable, Mapping, Sequence
 from typing import final
 
 from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, Trait
@@ -217,6 +218,49 @@ class VcmiCatalog:
         factions = {TB.monster_factions().get(c) for c in OB.dwelling_creatures(kind)}
         faction = factions.pop() if len(factions) == 1 else None
         return None if faction in (None, "neutral") else faction
+
+    def _bases(self, level: int) -> list[str]:
+        factions = TB.monster_factions()
+        found: dict[str, str] = {}
+        for creature in self._kept(OB.monsters_by_level(level)):
+            faction = factions.get(creature, "neutral")
+            row = TB.creature_stats().get(creature)
+            if faction == "neutral" or row is None:
+                continue
+            held = found.get(faction)
+            if held is None or row["ai_value"] < TB.creature_stats()[held]["ai_value"]:
+                found[faction] = creature
+        return [found[f] for f in sorted(found)]
+
+    def _level_of(self, kind: str) -> list[int] | None:
+        lowered = kind.lower()
+        if lowered in RO.RANDOM_DWELLINGS:
+            return [RO.RANDOM_DWELLINGS.index(lowered) + 1]
+        return list(range(1, 8)) if lowered == RO.RANDOM_DWELLING else None
+
+    def _weekly(self, creature: str) -> int:
+        row = TB.creature_stats().get(creature)
+        return 0 if row is None else row["growth"] * row["ai_value"]
+
+    def _mean_over(self, levels: list[int], per_creature: Callable[[str], int]) -> int:
+        means = [
+            statistics.fmean(per_creature(c) for c in self._bases(lv) or ["-"]) for lv in levels
+        ]
+        return round(statistics.fmean(means))
+
+    def dwelling_week(self, kind: str) -> int:
+        levels = self._level_of(kind)
+        if levels is None:
+            return sum(self._weekly(c) for c in OB.dwelling_creatures(kind))
+        return self._mean_over(levels, self._weekly)
+
+    def dwelling_one(self, kind: str) -> int:
+        levels = self._level_of(kind)
+        if levels is not None:
+            return self._mean_over(levels, self.creature_strength)
+        names = OB.dwelling_creatures(kind)
+        top = max(names, key=lambda c: TB.monster_levels().get(c, 0), default=None)
+        return 0 if top is None else self.creature_strength(top)
 
     def guard(self, level: int) -> Identity:
         for guard_level in range(min(int(level), max(RO.DRAGON_GUARDS)), 7, -1):

@@ -54,11 +54,12 @@ class LeafMeta:
 
 
 class CreatureStats(TypedDict):
-    """One creature's plural name, AI value and the `[least, most]` heads it shows on the
-    adventure map."""
+    """One creature's plural name, AI value, weekly town growth and the `[least, most]` heads
+    it shows on the adventure map."""
 
     name: str
     ai_value: int
+    growth: int
     amount: list[int]
 
 
