@@ -682,8 +682,8 @@ def main() -> None:
         type=float,
         default=None,
         help="one floor for every seat count, in place of the table by seats (2 and 3 seats "
-        + "0.5, 4 seats 0.4, more 0.33), the least share of the strongest seat's value the "
-        + "weakest claims in 40 days",
+        + "0.5, 4 seats 0.4, more 0.33), the least share of the strongest seat's town, hero "
+        + "and army accounts the weakest holds on days 14, 28 and 40",
     )
     _ = pk.add_argument(
         "--arena",

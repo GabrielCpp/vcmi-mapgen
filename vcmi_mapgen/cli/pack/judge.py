@@ -11,6 +11,7 @@ from typing import Protocol, final
 
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.model import JsonValue
 from vcmi_mapgen.core.planning.town_pay import fair_floor
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
@@ -103,9 +104,21 @@ class ReadingJudge:
         return Verdict(self.name, not reason, facts)
 
 
+def seats_out(record: dict[str, JsonValue]) -> list[str]:
+    """The colours of the seats a played game ended beaten or without a town."""
+    out: list[str] = []
+    for raw in jv.as_list(record.get("seats")):
+        seat = jv.as_object(raw)
+        beaten = jv.as_str(seat.get("status"), "0") != "0"
+        if beaten or jv.as_str(seat.get("towns"), "1") == "0":
+            out.append(jv.as_str(seat.get("player")))
+    return out
+
+
 @final
 class PlayJudge:
-    """Plays the map with AI seats to ``days`` through the arena runner."""
+    """Plays the map with AI seats to ``days`` through the arena runner. The seats the game
+    ended beaten are written as a fact and judge nothing."""
 
     name: str = "play"
 
@@ -149,4 +162,6 @@ class PlayJudge:
                 for key in ("seconds", "lastDay", "exit")
                 if isinstance(value := record.get(key), int | float | str)
             }
+            if out := seats_out(record):
+                facts["seats_out"] = " ".join(out)
         return Verdict(self.name, done.returncode == 0, facts)

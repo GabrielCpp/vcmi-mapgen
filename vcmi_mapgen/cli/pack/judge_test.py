@@ -6,7 +6,13 @@ from typing import cast
 import pytest
 
 from vcmi_mapgen.cli.pack import judge as judge_module
-from vcmi_mapgen.cli.pack.judge import PlayJudge, ReadingJudge, Verdict, reading_reason
+from vcmi_mapgen.cli.pack.judge import (
+    PlayJudge,
+    ReadingJudge,
+    Verdict,
+    reading_reason,
+    seats_out,
+)
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.planning.town_pay import fair_floor
@@ -148,6 +154,20 @@ def test_the_play_judge_passes_on_exit_zero_and_reads_the_result(tmp_path: Path)
     assert verdict.facts == {"seconds": 4, "lastDay": 28, "exit": 0}
     result = jv.as_object(jv.loads((tmp_path / "play_m" / "result.json").read_text()))
     assert result["ai"] == ["Nullkiller2"] * 3
+
+
+def test_a_seat_beaten_or_left_without_a_town_is_out() -> None:
+    """Defect caught: a game that lost two seats in its first month reads like any other."""
+    record = jv.as_object(
+        jv.loads(
+            '{"seats": ['
+            + '{"player": "red", "status": "1", "towns": "0"},'
+            + '{"player": "blue", "status": "0", "towns": "0"},'
+            + '{"player": "tan", "status": "0", "towns": "2"}]}'
+        )
+    )
+    assert seats_out(record) == ["red", "blue"]
+    assert seats_out({}) == []
 
 
 def test_the_play_judge_fails_on_exit_one(tmp_path: Path) -> None:
