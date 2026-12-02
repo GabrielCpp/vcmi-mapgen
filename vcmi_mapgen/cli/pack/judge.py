@@ -115,11 +115,27 @@ def seats_out(record: dict[str, JsonValue]) -> list[str]:
     return out
 
 
+@dataclass(frozen=True, slots=True)
+class Game:
+    """One played game: the runner's exit code, the facts of its result and the seats it
+    lost."""
+
+    code: int
+    facts: dict[str, float | int | str]
+    out: tuple[str, ...]
+
+    def sound(self) -> bool:
+        """True when the game reached its last day, or ended by itself with a seat beaten."""
+        return self.code == 0 or (bool(self.out) and self.facts.get("exit") == 0)
+
+
 @final
 class PlayJudge:
     """Plays the map with AI seats to ``days`` through the arena runner. A game that stops
-    before that day fails, and so does a game that ends with a seat beaten or without a
-    town."""
+    before that day with every seat standing fails the map. A game that loses a seat is played
+    a second time, and the map fails when the same seat is beaten or without a town in both.
+    One game alone does not tell: two games of one map lose another seat as often as the
+    same one."""
 
     name: str = "play"
 
@@ -129,7 +145,22 @@ class PlayJudge:
         self.timeout = timeout
 
     def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
-        run_folder = vmap.parent / f"play_{vmap.stem}"
+        first = self._play(vmap, recipe, f"play_{vmap.stem}")
+        if first is None:
+            return Verdict(self.name, False, {"reason": "the runner did not return"})
+        facts = dict(first.facts)
+        if not first.out:
+            return Verdict(self.name, first.code == 0, facts)
+        facts["seats_out"] = " ".join(first.out)
+        again = self._play(vmap, recipe, f"play_{vmap.stem}_again")
+        if again is None:
+            return Verdict(self.name, False, facts | {"reason": "the runner did not return"})
+        facts["seats_out_again"] = " ".join(again.out)
+        twice = set(first.out) & set(again.out)
+        return Verdict(self.name, first.sound() and again.sound() and not twice, facts)
+
+    def _play(self, vmap: Path, recipe: Recipe, folder: str) -> Game | None:
+        run_folder = vmap.parent / folder
         command = [
             sys.executable,
             str(self.runner),
@@ -153,8 +184,9 @@ class PlayJudge:
                 timeout=self.timeout + RUNNER_GRACE,
             )
         except subprocess.TimeoutExpired:
-            return Verdict(self.name, False, {"reason": "the runner did not return"})
+            return None
         facts: dict[str, float | int | str] = {}
+        out: list[str] = []
         result = run_folder / "result.json"
         if result.exists():
             record = jv.as_object(jv.loads(result.read_text(encoding="utf-8")))
@@ -163,6 +195,5 @@ class PlayJudge:
                 for key in ("seconds", "lastDay", "exit")
                 if isinstance(value := record.get(key), int | float | str)
             }
-            if out := seats_out(record):
-                facts["seats_out"] = " ".join(out)
-        return Verdict(self.name, done.returncode == 0 and "seats_out" not in facts, facts)
+            out = seats_out(record)
+        return Game(done.returncode, facts, tuple(out))

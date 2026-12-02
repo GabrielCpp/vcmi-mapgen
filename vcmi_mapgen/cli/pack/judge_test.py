@@ -125,7 +125,10 @@ def test_an_override_of_two_fails_every_seat_count(
     assert verdict.facts["fair_floor"] == 2.0
 
 
-def runner(folder: Path, code: int, seats: str = "[]") -> Path:
+def runner(
+    folder: Path, code: int, seats: str = "[]", again: tuple[str, int] | None = None
+) -> Path:
+    second, second_code = (seats, code) if again is None else again
     path = folder / "runner.py"
     lines = [
         "import argparse, json, pathlib",
@@ -138,9 +141,11 @@ def runner(folder: Path, code: int, seats: str = "[]") -> Path:
         "a = p.parse_args()",
         "out = pathlib.Path(a.out)",
         "out.mkdir()",
-        f"result = {{'seconds': 4, 'lastDay': 28, 'exit': 0, 'ai': a.ai, 'seats': {seats}}}",
+        "again = out.name.endswith('_again')",
+        f"seats = {second} if again else {seats}",
+        "result = {'seconds': 4, 'lastDay': 28, 'exit': 0, 'ai': a.ai, 'seats': seats}",
         "(out / 'result.json').write_text(json.dumps(result))",
-        f"raise SystemExit({code})",
+        f"raise SystemExit({second_code} if again else {code})",
     ]
     _ = path.write_text("\n".join(lines) + "\n")
     return path
@@ -170,14 +175,47 @@ def test_a_seat_beaten_or_left_without_a_town_is_out() -> None:
     assert seats_out({}) == []
 
 
-def test_the_play_judge_fails_a_game_that_lost_a_seat(tmp_path: Path) -> None:
-    """Defect caught: a map is kept though a seat was beaten in its first month."""
+BLUE_OUT = "[{'player': 'blue', 'status': '1', 'towns': '0'}]"
+TAN_OUT = "[{'player': 'tan', 'status': '1', 'towns': '0'}]"
+
+
+def test_the_play_judge_fails_a_map_that_loses_the_same_seat_twice(tmp_path: Path) -> None:
+    """Defect caught: a map is kept though the same seat is beaten in every game on it."""
     vmap = tmp_path / "m.vmap"
     _ = vmap.write_text("x")
-    lost = "[{'player': 'blue', 'status': '1', 'towns': '0'}]"
-    verdict = PlayJudge(runner(tmp_path, 0, lost), 28, 60).judge(vmap, RECIPE)
+    verdict = PlayJudge(runner(tmp_path, 0, BLUE_OUT), 28, 60).judge(vmap, RECIPE)
     assert not verdict.passed
     assert verdict.facts["seats_out"] == "blue"
+    assert verdict.facts["seats_out_again"] == "blue"
+
+
+@pytest.mark.parametrize(("again", "named"), [((TAN_OUT, 0), "tan"), (("[]", 0), "")])
+def test_the_play_judge_keeps_a_map_whose_second_game_spares_the_seat(
+    tmp_path: Path, again: tuple[str, int], named: str
+) -> None:
+    """Defect caught: a map is thrown away for a seat that fell in one game by the luck of
+    that game."""
+    vmap = tmp_path / "m.vmap"
+    _ = vmap.write_text("x")
+    verdict = PlayJudge(runner(tmp_path, 0, BLUE_OUT, again), 28, 60).judge(vmap, RECIPE)
+    assert verdict.passed
+    assert verdict.facts["seats_out_again"] == named
+
+
+def test_a_game_won_before_the_last_day_does_not_fail_the_map_alone(tmp_path: Path) -> None:
+    """Defect caught: a two-seat map fails because one game on it was won early."""
+    vmap = tmp_path / "m.vmap"
+    _ = vmap.write_text("x")
+    verdict = PlayJudge(runner(tmp_path, 1, BLUE_OUT, ("[]", 0)), 28, 60).judge(vmap, RECIPE)
+    assert verdict.passed
+
+
+def test_a_second_game_that_stops_with_every_seat_standing_fails(tmp_path: Path) -> None:
+    """Defect caught: a map whose second game hangs is kept because no seat fell twice."""
+    vmap = tmp_path / "m.vmap"
+    _ = vmap.write_text("x")
+    verdict = PlayJudge(runner(tmp_path, 0, BLUE_OUT, ("[]", 1)), 28, 60).judge(vmap, RECIPE)
+    assert not verdict.passed
 
 
 def test_the_play_judge_fails_on_exit_one(tmp_path: Path) -> None:

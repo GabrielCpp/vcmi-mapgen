@@ -192,8 +192,9 @@ It checks that the weakest seat's development stays at least a floor of the stro
 on days 14, 28 and 40, and that every seat reaches wood and ore within 14 days. The floor
 follows the seat count: 0.5 for 2 and 3 seats, 0.4 for 4 seats and 0.33 for more. `--fair`
 sets one floor for every seat count instead. The line-up asks for no `islands` maps. The play
-judge runs one AI-only game to day `--days` through the arena runner. It fails a map whose
-game stops early or ends with a seat beaten or without a town.
+judge runs an AI-only game to day `--days` through the arena runner. A game that stops early
+with every seat standing fails the map. A game that loses a seat is played a second time, and
+the map fails when the same seat is beaten or without a town in both games.
 A slot with no passing map stays empty and the summary names it. A rerun skips the slots it
 kept and the slots that used all their seeds. A higher `--attempts` continues an empty slot
 with new seeds. Each map's description holds the project link, the generator version and the
