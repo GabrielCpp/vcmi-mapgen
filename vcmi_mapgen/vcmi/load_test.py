@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from vcmi_mapgen.core.model import (
+    Dwelling,
     Footprint,
     Gift,
     Guard,
@@ -105,7 +106,10 @@ def test_load_map_reads_back_each_road_and_its_type(tmp_path: Path) -> None:
     assert m.terrain[0][2][2] == Terrain.GRASS
 
 
-def test_map_owners_ranks_each_owner_among_the_sorted_colours(tmp_path: Path) -> None:
+def test_map_owners_ranks_each_owner_in_the_game_s_colour_order(tmp_path: Path) -> None:
+    """Defect caught: the owners rank by colour name, blue reads as seat 0, and a hut bound to
+    seat 1 pays the wrong player."""
+
     def town(x: int, owner: str | None) -> VmapObject:
         return VmapObject(
             instance_name=f"t_{x}",
@@ -126,10 +130,10 @@ def test_map_owners_ranks_each_owner_among_the_sorted_colours(tmp_path: Path) ->
         two_level=False,
         terrain=[[["gr0_"] * 12] * 5],
         objects=[town(4, "red"), town(8, "blue"), town(11, None)],
-        players=[PlayerSlot(id="red"), PlayerSlot(id="blue")],
+        players=[PlayerSlot(id="blue"), PlayerSlot(id="red")],
     )
     path = write(doc, os.path.join(tmp_path, "fixture.vmap"))
-    assert map_owners(path) == {(8, 3, 0): 0, (4, 3, 0): 1}
+    assert map_owners(path) == {(4, 3, 0): 0, (8, 3, 0): 1}
 
 
 def test_payload_of_reads_what_options_of_wrote() -> None:
@@ -215,3 +219,39 @@ def test_load_map_reads_a_generated_event_as_a_gift_and_a_corpus_event_as_it_did
     by_x = {o.x: o.payload for o in state.objs}
     assert by_x[3] == gift
     assert by_x[6] == Reward(experience=1500) and by_x[9] == plain
+
+
+def test_load_map_reads_the_town_a_dwelling_follows_as_that_town_s_tile(tmp_path: Path) -> None:
+    """Defect caught: export names the town by its instance name, the load reads no town, and
+    the seat of that town loses the dwelling's weekly creature from its army account."""
+
+    def put(x: int, name: str, kind: str, options: dict[str, JsonValue] | None) -> VmapObject:
+        return VmapObject(
+            instance_name=name,
+            type=kind,
+            subtype=None,
+            level=0,
+            x=x,
+            y=3,
+            animation=f"fixture_{name}",
+            mask=["A"],
+            options=options,
+        )
+
+    doc = VmapDocument(
+        name="fixture",
+        width=12,
+        height=5,
+        two_level=False,
+        terrain=[[["gr0_"] * 12] * 5],
+        objects=[
+            put(4, "randomTown_1", "randomTown", None),
+            put(8, "dwelling_2", "randomDwelling", {"sameAsTown": "randomTown_1"}),
+            put(10, "dwelling_3", "randomDwelling", {"sameAsTown": "randomTown_9"}),
+        ],
+        players=[PlayerSlot(id="red")],
+    )
+    state = load_map(write(doc, os.path.join(tmp_path, "fixture.vmap")))
+    by_x = {o.x: o for o in state.objs}
+    assert by_x[8].payload == Dwelling((4, 3, 0))
+    assert by_x[10].payload is None

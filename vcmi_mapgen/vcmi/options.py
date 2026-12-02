@@ -36,6 +36,7 @@ from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_SPELLS
 from vcmi_mapgen.vcmi.formats.vmap.document import PLAYER_COLOURS
 
+FOLLOWS = "sameAsTown"
 CORE_SPELLS: list[JsonValue] = [
     "core:" + name
     for name in (
@@ -331,7 +332,7 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
         case Town():
             return _town(payload)
         case Dwelling(town=(x, y, level)):
-            return {"sameAsTown": [x, y, level]}
+            return {FOLLOWS: [x, y, level]}
         case None:
             return None
 
@@ -445,15 +446,30 @@ def _town_of(options: dict[str, JsonValue]) -> Town:
     return Town(tuple(p for p in pays if p is not None))
 
 
-def payload_of(options: dict[str, JsonValue] | None, creature: str = "") -> Payload | None:
-    """The payload a pickup, a scroll, a box, a seer hut, a seat gift or a monster carries in its
-    `options`, the inverse of `options_of` for those six and for a town with a pay. A compliant
-    monster that does not grow reads as a `Joiner` of ``creature``. Any other object reads as
-    None."""
-    if not options:
+def _dwelling_of(raw: JsonValue) -> Dwelling | None:
+    if not isinstance(raw, list) or len(raw) != len(("x", "y", "level")):
         return None
+    x, y, level = raw
+    if isinstance(x, int) and isinstance(y, int) and isinstance(level, int):
+        return Dwelling((x, y, level))
+    return None
+
+
+def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | None:
     if "events" in options:
         return _town_of(options)
+    return _dwelling_of(options.get(FOLLOWS))
+
+
+def payload_of(options: dict[str, JsonValue] | None, creature: str = "") -> Payload | None:
+    """The payload a pickup, a scroll, a box, a seer hut, a seat gift or a monster carries in its
+    `options`, the inverse of `options_of` for those six, for a town with a pay and for a random
+    dwelling that follows a town. A compliant monster that does not grow reads as a `Joiner` of
+    ``creature``. Any other object reads as None."""
+    if not options:
+        return None
+    if (stood := _stood_of(options)) is not None:
+        return stood
     amount = options.get("amount")
     if options.get("character") == "compliant" and options.get("noGrowing") is True:
         return Joiner(creature, amount) if isinstance(amount, int) and amount > 0 else None

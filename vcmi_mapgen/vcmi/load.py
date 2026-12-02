@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from vcmi_mapgen.core.model import Guard, Joiner, JsonValue, MapState, Payload, Pile, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
@@ -10,7 +12,7 @@ from vcmi_mapgen.core.reading.ground import TownKey
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.footprint import footprint_of
 from vcmi_mapgen.vcmi.formats import vmap as VM
-from vcmi_mapgen.vcmi.options import payload_of
+from vcmi_mapgen.vcmi.options import FOLLOWS, payload_of
 from vcmi_mapgen.vcmi.tiles import decode_tile_string
 
 
@@ -21,9 +23,20 @@ def _payload(purpose: str, options: dict[str, JsonValue] | None, creature: str) 
     return payload
 
 
-def _object(o: VM.VmapObject) -> PlacedObject:
+def _followed(
+    options: dict[str, JsonValue] | None, tiles: Mapping[str, TownKey]
+) -> dict[str, JsonValue] | None:
+    """``options`` with the town a dwelling follows written as its tile, the form `payload_of`
+    reads. Export wrote it as the town's instance name."""
+    name = options.get(FOLLOWS) if options else None
+    if options is None or not isinstance(name, str) or name not in tiles:
+        return options
+    return {**options, FOLLOWS: list(tiles[name])}
+
+
+def _object(o: VM.VmapObject, tiles: Mapping[str, TownKey]) -> PlacedObject:
     purpose = ON.purpose_of_type(o.type) or Purpose.UNKNOWN
-    payload = _payload(purpose, o.options, o.subtype or "")
+    payload = _payload(purpose, _followed(o.options, tiles), o.subtype or "")
     if isinstance(payload, Joiner):
         purpose = Purpose.REWARD_PICKUP
     return PlacedObject(
@@ -42,8 +55,9 @@ def _object(o: VM.VmapObject) -> PlacedObject:
 def load_map(path: str) -> MapState:
     """Load a `.vmap` into a MapState with `terrain`, `roads`, `objs` and `size`. Each tile
     keeps its terrain and its road type and drops its art. Each guard, guarded artifact and
-    box keeps its payload: the creature, its count and the keeper on the prize. Fields a
-    `.vmap` does not store (zones, gate_blk, player_towns) keep their defaults.
+    box keeps its payload: the creature, its count and the keeper on the prize. A random
+    dwelling keeps the town it follows. Fields a `.vmap` does not store (zones, gate_blk,
+    player_towns) keep their defaults, and `seat_homes` gives the list `player_towns` takes.
 
     Each object's footprint is re-derived from the ontology by animation
     (`vcmi.catalog.objects.mask_of`), NOT read from the file's `template.mask`, which cannot
@@ -60,7 +74,8 @@ def load_map(path: str) -> MapState:
         state.roads[level] = {
             (x, y): Road(c.ot) for y, row in enumerate(cells) for x, c in enumerate(row) if c.ot
         }
-    state.objs = [_object(o) for o in doc.objects]
+    tiles = {o.instance_name: (o.x, o.y, o.level) for o in doc.objects}
+    state.objs = [_object(o, tiles) for o in doc.objects]
     return state
 
 
@@ -76,12 +91,24 @@ def map_colours(path: str) -> dict[TownKey, str]:
 
 def map_owners(path: str) -> dict[TownKey, int]:
     """Town position ``(x, y, level)`` -> owner for every owned town of a `.vmap`. A player's
-    index is its colour's rank among the header's colours sorted by name, the order export
-    wires the player towns in, so a generated map reads back the owners it was built with."""
+    index is its colour's rank among the header's colours in the game's colour order, the
+    order export seats the players in, so a generated map reads back the seats it was built
+    with and a hut or a gift bound to a seat names the same player."""
     doc = VM.read(path)
-    ids = sorted(p.id for p in doc.players)
+    ids = sorted((p.id for p in doc.players), key=VM.PLAYER_COLOURS.index)
     return {
         (o.x, o.y, o.level): ids.index(owner)
         for o in doc.objects
         if isinstance(owner := (o.options or {}).get("owner"), str) and owner in ids
     }
+
+
+def seat_homes(state: MapState, owners: Mapping[TownKey, int]) -> list[PlacedObject]:
+    """Each player's home town on a loaded map, in player order: the first town ``owners`` gives
+    that player. `MapState.player_towns` takes this list, which a `.vmap` does not store."""
+    homes: dict[int, PlacedObject] = {}
+    for o in state.objs:
+        player = owners.get((o.x, o.y, o.level))
+        if player is not None and o.purpose == Purpose.TOWN:
+            _ = homes.setdefault(player, o)
+    return [homes[p] for p in sorted(homes)]

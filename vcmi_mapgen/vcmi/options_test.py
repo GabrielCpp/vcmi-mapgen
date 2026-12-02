@@ -1,6 +1,7 @@
 """Tests for the game-time options a payload exports."""
 
 from vcmi_mapgen.core.model import (
+    Dwelling,
     Gift,
     Guard,
     Joiner,
@@ -246,3 +247,14 @@ def test_a_town_pay_reads_back_as_the_same_pays() -> None:
 
 def test_a_town_with_no_pay_reads_as_no_payload() -> None:
     assert payload_of(options_of(Town())) is None
+
+
+def test_a_dwelling_reads_back_with_the_town_it_follows() -> None:
+    """Defect caught: a loaded map forgets the town of a random dwelling, and the seat of that
+    town loses the dwelling's weekly creature from its army account."""
+    dwelling = Dwelling((9, 11, 0))
+    assert payload_of(options_of(dwelling)) == dwelling
+
+
+def test_a_town_that_is_not_a_tile_reads_as_no_dwelling() -> None:
+    assert payload_of({"sameAsTown": [9, 11]}) is None
