@@ -14,7 +14,8 @@ from vcmi_mapgen.core.planning.door_levels import DoorSpread
 class DoorGuard:
     """One guarded door: the map level, the zone pair it crosses, the tile its guard stands
     on, the creature level of the guard, the guard itself, and the levels the rival cut
-    added to the level drawn for it."""
+    added to the level drawn for it, and the levels the way out of a short land dropped from
+    it."""
 
     level: int
     zones: tuple[int, int]
@@ -22,6 +23,7 @@ class DoorGuard:
     guard_level: int
     obj: PlacedObject
     raised: int = 0
+    eased: int = 0
 
 
 class Shortfall(StrEnum):

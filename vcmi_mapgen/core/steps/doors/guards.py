@@ -83,10 +83,12 @@ def home_doors(plan: TerritoryPlan, areas: Mapping[int, int]) -> frozenset[int]:
     return frozenset(opened)
 
 
-def home_land(plan: TerritoryPlan, opened: AbstractSet[int]) -> frozenset[int]:
-    """The territories a player walks into from its home through the ``opened`` doors, the
-    homes among them."""
-    land = {t for t, owner in enumerate(plan.owners) if owner is not None}
+def reached(
+    plan: TerritoryPlan, opened: AbstractSet[int], start: AbstractSet[int]
+) -> frozenset[int]:
+    """The territories walked into from ``start`` through the ``opened`` doors, ``start``
+    among them."""
+    land = set(start)
     grown = True
     while grown:
         fresh = {
@@ -98,6 +100,13 @@ def home_land(plan: TerritoryPlan, opened: AbstractSet[int]) -> frozenset[int]:
         land |= fresh
         grown = bool(fresh)
     return frozenset(land)
+
+
+def home_land(plan: TerritoryPlan, opened: AbstractSet[int]) -> frozenset[int]:
+    """The territories a player walks into from its home through the ``opened`` doors, the
+    homes among them."""
+    homes = {t for t, owner in enumerate(plan.owners) if owner is not None}
+    return reached(plan, opened, homes)
 
 
 def player_door_cap(

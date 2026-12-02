@@ -353,7 +353,12 @@ def _door_record(door: PlannedDoor, guards: Sequence[DoorGuard]) -> dict[str, ob
         "tiles": [list(t) for t in door.tiles],
         "guard": None
         if guard is None
-        else {"tile": list(guard.tile), "level": guard.guard_level, "raised": guard.raised},
+        else {
+            "tile": list(guard.tile),
+            "level": guard.guard_level,
+            "raised": guard.raised,
+            "eased": guard.eased,
+        },
     }
 
 

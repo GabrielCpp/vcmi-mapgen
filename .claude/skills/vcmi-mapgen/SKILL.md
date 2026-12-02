@@ -61,6 +61,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       door, the Armageddon's Blade) to every seat behind the same guard, or to none.
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
+      `doors/way_out.py` weakens the door from a short land to neutral land, by up to two levels.
     - `grid/`: pure grid algorithms: segmentation (`segment.py`), the quota flood (`quota.py`), components, geodesic
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground

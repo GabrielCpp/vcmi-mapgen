@@ -109,6 +109,7 @@ under that price, `core/placement/keeper.py` gives the prize its own `Keeper` gu
 that holds it until day 40. The `.vmap` writes
 it as the prize's guards, `vcmi.options.payload_of` reads it back, and `claims_of` in
 `core/reading/claimed.py` adds the keeper to the toll of each door.
+`DoorsStep` weakens the door from a seat's short land to neutral land by up to two levels, and `DoorGuards` carries the levels it dropped.
 
 ## Seat accounts
 

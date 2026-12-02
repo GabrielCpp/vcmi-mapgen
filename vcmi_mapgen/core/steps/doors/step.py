@@ -35,6 +35,7 @@ from vcmi_mapgen.core.steps.doors.guards import (
 )
 from vcmi_mapgen.core.steps.doors.result import DoorGuard, DoorGuards, ShortPair
 from vcmi_mapgen.core.steps.doors.rivals import RivalDoor, cut_rivals
+from vcmi_mapgen.core.steps.doors.way_out import WayOut
 from vcmi_mapgen.core.steps.terrain_gen.result import LevelPlaces, PlaceMap
 from vcmi_mapgen.core.steps.vegetation.result import LootZones
 
@@ -49,7 +50,8 @@ class DoorsStep(PipelineStep):
     a player's open land takes a guard whose toll leaves days to reach its mines. A door into
     a loot zone or a dead-end treasure place stays open. The rival cut then raises the
     guards that leave two enemies under a week apart, home to home, and records the pairs
-    it leaves short.
+    it leaves short. A door from a seat's land to neutral land takes a guard up to two
+    levels weaker when the seat's land is smaller than the mean seat's.
 
     Config:
         priors  The corpus priors; the step reads the territory spread of each level and
@@ -126,6 +128,7 @@ class DoorsStep(PipelineStep):
         areas = territory_areas(lp.label, plan.zones)
         home = home_doors(plan, areas)
         land = home_land(plan, home)
+        way = WayOut.of(plan, areas, home, self.priors.effort.toll, PROMISE_DAYS)
         post = _Post(catalog, map_state, level)
         stacks = Stacks.of(self.priors, self.seed)
         posted: list[tuple[DoorGuard, int]] = []
@@ -133,14 +136,16 @@ class DoorsStep(PipelineStep):
             if i in home or any(z in skip for z in door.zones):
                 continue
             cap = player_door_cap(door, land, self.priors.effort.toll, PROMISE_DAYS)
-            strength = door_level(spread, door, rng, cap)
+            drawn = door_level(spread, door, rng, cap)
+            strength = way.level(door, drawn)
             ident = catalog.guard(strength)
             tile = door_tile(door, partial(post.fits, ident))
             if tile is None:
                 self.log.append(f"door guard: L{level} door {door.tiles[0]} takes no guard")
                 continue
             stack = stacks.post(catalog, strength, tile)
-            guard = DoorGuard(level, door.zones, tile, strength, post.add(stack, tile))
+            obj = post.add(stack, tile)
+            guard = DoorGuard(level, door.zones, tile, strength, obj, eased=drawn - strength)
             posted.append((guard, cap))
         return posted
 

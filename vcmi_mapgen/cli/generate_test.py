@@ -136,7 +136,7 @@ def test_topology_json_holds_the_adjacency_the_territories_the_doors_and_the_riv
     places = PlaceMap({0: LevelPlaces(((0, 1),), {}, frozenset({(0, 1)}), territories=plan)})
     obj = PlacedObject(4, 4, 0, Purpose.GUARD, "", Footprint.one(Role.BLOCKING))
     guards = DoorGuards(
-        (DoorGuard(0, (0, 1), (4, 4), 5, obj, raised=2),),
+        (DoorGuard(0, (0, 1), (4, 4), 5, obj, raised=2, eased=1),),
         (ShortPair((0, 1), 5, Shortfall.SEA),),
     )
     record = cast(
@@ -154,7 +154,7 @@ def test_topology_json_holds_the_adjacency_the_territories_the_doors_and_the_riv
                         "territories": [0, 1],
                         "owners": [2, None],
                         "tiles": [[3, 4], [4, 4]],
-                        "guard": {"tile": [4, 4], "level": 5, "raised": 2},
+                        "guard": {"tile": [4, 4], "level": 5, "raised": 2, "eased": 1},
                     }
                 ],
             }

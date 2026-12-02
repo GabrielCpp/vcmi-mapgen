@@ -107,7 +107,7 @@ entrances, web and town room. It also provides `VegetationResult`, each zone's o
 walkable tiles, and `LootZones`, the zones a seal will close. `DoorsStep` posts a guard on
 one tile of every planned door, raises the guards that leave two enemies under a week
 apart, and provides `DoorGuards`: each door with its tile, its creature level, its guard
-and the levels the rival cut added, and the enemy pairs the cut left short. `GameplayStep` provides `GameplayResult`, one `PlacedZone`
+the levels the rival cut added and the levels the way out dropped, and the enemy pairs the cut left short. `DoorsStep` weakens the door from a seat's short land to neutral land by up to two levels. `GameplayStep` provides `GameplayResult`, one `PlacedZone`
 per zone.
 `GatedStep` builds the `ZoneIndex` from those values. A producer provides a value once, and every consumer requires it.
 No step creates a value for a later step to fill in.
