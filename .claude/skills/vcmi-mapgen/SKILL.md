@@ -48,7 +48,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `provenance.py` holds the project link and the generator version that `generate` writes
     into each map's description beside the flags that replay it. `pack/` fills a VCMI map mod:
     `lineup.py` gives each numbered slot of a size its recipe, `select.py` tries seeds on a
-    slot until one passes every judge in `judge.py`, where the reading judge holds each seat's development against the fair floor, `mod.py` writes the mod folder, and
+    slot until one passes every judge in `judge.py`, where the reading judge holds each seat's development against the fair floor and the play judge fails a game that ends with a seat beaten, `mod.py` writes the mod folder, and
     `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.

@@ -117,8 +117,9 @@ def seats_out(record: dict[str, JsonValue]) -> list[str]:
 
 @final
 class PlayJudge:
-    """Plays the map with AI seats to ``days`` through the arena runner. The seats the game
-    ended beaten are written as a fact and judge nothing."""
+    """Plays the map with AI seats to ``days`` through the arena runner. A game that stops
+    before that day fails, and so does a game that ends with a seat beaten or without a
+    town."""
 
     name: str = "play"
 
@@ -164,4 +165,4 @@ class PlayJudge:
             }
             if out := seats_out(record):
                 facts["seats_out"] = " ".join(out)
-        return Verdict(self.name, done.returncode == 0, facts)
+        return Verdict(self.name, done.returncode == 0 and "seats_out" not in facts, facts)

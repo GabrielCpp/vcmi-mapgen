@@ -187,11 +187,13 @@ uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 out/ppmap_s10
 
 `pack` fills a numbered line-up of maps and writes them as one VCMI mod folder. It tries up to
 `--attempts` seeds per slot and keeps the first map that passes the gate. The gate has two
-judges. The reading judge checks that the weakest seat claims at least a floor of the
-strongest seat's value over 40 hero-days, and that every seat reaches wood and ore within
-14 days. The floor follows the seat count: 0.5 for 2 and 3 seats, 0.4 for 4 seats and 0.33
-for more. `--fair` sets one floor for every seat count instead. The line-up asks for no
-`islands` maps. The play judge runs one AI-only game to day `--days` through the arena runner.
+judges. The reading judge adds each seat's town, hero and army accounts into its development.
+It checks that the weakest seat's development stays at least a floor of the strongest seat's
+on days 14, 28 and 40, and that every seat reaches wood and ore within 14 days. The floor
+follows the seat count: 0.5 for 2 and 3 seats, 0.4 for 4 seats and 0.33 for more. `--fair`
+sets one floor for every seat count instead. The line-up asks for no `islands` maps. The play
+judge runs one AI-only game to day `--days` through the arena runner. It fails a map whose
+game stops early or ends with a seat beaten or without a town.
 A slot with no passing map stays empty and the summary names it. A rerun skips the slots it
 kept and the slots that used all their seeds. A higher `--attempts` continues an empty slot
 with new seeds. Each map's description holds the project link, the generator version and the
