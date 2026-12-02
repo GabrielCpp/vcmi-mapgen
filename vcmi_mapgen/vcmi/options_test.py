@@ -1,6 +1,6 @@
 """Tests for the game-time options a payload exports."""
 
-from vcmi_mapgen.core.model import Guard, Keeper, Reward, Scroll
+from vcmi_mapgen.core.model import Guard, Keeper, Pile, Reward, Scroll
 from vcmi_mapgen.vcmi.options import RW_TEXT, options_of
 
 
@@ -10,6 +10,10 @@ def test_a_guard_exports_its_amount_and_fights() -> None:
 
 def test_a_guard_without_a_count_exports_no_amount() -> None:
     assert options_of(Guard()) == {"character": "savage", "neverFlees": True}
+
+
+def test_a_pile_exports_its_amount() -> None:
+    assert options_of(Pile(12)) == {"amount": 12}
 
 
 KEEPER = Keeper("pikeman", 40, "Pikemen")

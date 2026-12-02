@@ -4,6 +4,7 @@ from vcmi_mapgen.conftest import find_install
 from vcmi_mapgen.core.model import Role
 from vcmi_mapgen.core.model.artifact import TIERS
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.catalog import roles as RO
@@ -200,3 +201,59 @@ def test_a_utopia_keeps_a_garrison_and_a_sawmill_none() -> None:
     assert catalog.garrison("AVSUTOP0") > 80000
     assert catalog.garrison("avmsawg0") == 0.0
     assert catalog.garrison("nothing") == 0.0
+
+
+def test_a_fixed_pile_names_its_resource_and_the_random_pile_none() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.pile_resource("avtgold0") is Resource.GOLD
+    assert catalog.pile_resource("avtore0") is Resource.ORE
+    assert catalog.pile_resource("AVTWOOD0") is Resource.WOOD
+    assert catalog.pile_resource(catalog.random_resource().kind) is None
+    assert catalog.pile_resource("avmgold0") is None
+
+
+def test_every_fixed_pile_in_a_pool_has_plain_amounts() -> None:
+    catalog = VcmiCatalog()
+    amounts = catalog.pile_amounts()
+    pool = catalog.candidates(Purpose.RESOURCE_PILE, "grass")
+    resources = {r for i in pool if (r := catalog.pile_resource(i.kind)) is not None}
+    assert len(resources) == 7 and resources <= set(amounts)
+    assert amounts[Resource.GOLD] == (500, 600, 700, 800, 900, 1000)
+    assert amounts[Resource.WOOD] == (6, 7, 8, 9, 10)
+    assert amounts[Resource.GEMS] == (3, 4, 5)
+    assert Resource.MITHRIL not in amounts
+
+
+def test_a_mine_yields_its_resource_each_day_and_an_abandoned_one_nothing() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.mine_yield("avmsawg0") == (Resource.WOOD, 2)
+    assert catalog.mine_yield("avmore0") == (Resource.ORE, 2)
+    assert catalog.mine_yield("avmcrys0") == (Resource.CRYSTAL, 1)
+    assert catalog.mine_yield("avmgold0") == (Resource.GOLD, 1000)
+    assert catalog.mine_yield("avmabmg") is None
+    assert catalog.mine_yield("avxamgr") is None
+    assert catalog.mine_yield("avtgold0") is None
+
+
+def test_a_chest_and_a_campfire_pay_gold_on_the_mean() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.pickup_gold("avtchst0") == 1500
+    assert catalog.pickup_gold("adcfra") == 2500
+    assert catalog.pickup_gold("avxcfsn0") == 2500
+    assert catalog.pickup_gold("avtgold0") == 0
+    assert catalog.pickup_gold("avmgold0") == 0
+
+
+def test_every_land_terrain_offers_the_same_piles() -> None:
+    catalog = VcmiCatalog()
+    grass = [i.kind for i in catalog.candidates(Purpose.RESOURCE_PILE, "grass")]
+    for terrain in Terrain:
+        found = [i.kind for i in catalog.candidates(Purpose.RESOURCE_PILE, int(terrain))]
+        assert found in ([], grass)
+
+
+def test_every_fixed_pile_has_the_footprint_of_the_random_one() -> None:
+    catalog = VcmiCatalog()
+    random = catalog.random_resource()
+    pool = catalog.candidates(Purpose.RESOURCE_PILE, "grass")
+    assert all(i.footprint == random.footprint for i in pool)

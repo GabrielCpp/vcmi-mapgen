@@ -154,6 +154,25 @@ FORBIDDEN_ARTIFACTS: frozenset[str] = frozenset(
 )
 FORBIDDEN_SPELLS: frozenset[str] = frozenset({"fly", "dimensionDoor"})
 DEALABLE_DECIDERS: frozenset[str] = frozenset({"angelWings", "armageddonsBlade"})
+PILE_AMOUNTS: dict[str, tuple[int, ...]] = {
+    "wood": (6, 7, 8, 9, 10),
+    "ore": (6, 7, 8, 9, 10),
+    "mercury": (3, 4, 5),
+    "sulfur": (3, 4, 5),
+    "crystal": (3, 4, 5),
+    "gems": (3, 4, 5),
+    "gold": (500, 600, 700, 800, 900, 1000),
+}
+MINE_YIELDS: dict[str, int] = {
+    "wood": 2,
+    "ore": 2,
+    "mercury": 1,
+    "sulfur": 1,
+    "crystal": 1,
+    "gems": 1,
+    "gold": 1000,
+}
+PICKUP_GOLD: dict[str, int] = {"treasureChest": 1500, "campfire": 2500}
 UPGRADER_TYPES: frozenset[str] = frozenset({"hillFort"})
 GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
     "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1))

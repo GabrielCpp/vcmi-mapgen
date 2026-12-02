@@ -1,0 +1,139 @@
+from vcmi_mapgen.core.model import Guard, MapState, PlacedObject
+from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.pile_test import pile_catalog
+from vcmi_mapgen.core.planning.seat_plan import (
+    LEAN,
+    PILE_FILL,
+    RICH,
+    ForecastZone,
+    SeatPlan,
+    deal_piles,
+    first_seats,
+    pile_factors,
+    pile_forecast,
+    seat_plan,
+)
+from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
+from vcmi_mapgen.core.reading.effort import EffortMap, effort_map
+from vcmi_mapgen.core.reading.effort_test import TOLL, grid_route
+from vcmi_mapgen.core.reading.routes import Spot
+
+CATALOG = pile_catalog()
+LADDER = Ladder(TOLL, ArmyCurve())
+
+
+def _maps(*homes: int) -> list[EffortMap]:
+    route = grid_route(["." * 80])
+    return [effort_map(route, [Spot(0, x, 0)], TOLL) for x in homes]
+
+
+def test_a_tile_goes_to_the_seat_with_the_least_total_inside_the_horizon() -> None:
+    row = first_seats(_maps(0, 79), 6)[0][0]
+    assert row[2] == 0 and row[77] == 1
+    assert row[40] == -1
+
+
+def test_a_tie_gives_no_seat() -> None:
+    row = first_seats(_maps(0, 20), 40)[0][0]
+    assert row[10] == -1
+    assert row[2] == 0 and row[18] == 1
+
+
+def test_a_tile_past_the_horizon_gives_no_seat() -> None:
+    row = first_seats(_maps(0, 79), 1)[0][0]
+    assert row[2] == 0 and row[60] == -1
+
+
+def test_a_pile_forecast_shares_a_zone_by_the_tiles_each_seat_is_first_on() -> None:
+    first = {0: [[0, 0, 1, -1]]}
+    zone = ForecastZone(0, frozenset((x, 0) for x in range(4)), 0.5)
+    got = pile_forecast([zone], first, 2, 1000)
+    each = 0.5 * 4 * PILE_FILL * 1000 / 4
+    assert got == (2 * each, each)
+
+
+def test_a_zone_on_an_unknown_level_adds_nothing() -> None:
+    zone = ForecastZone(1, frozenset({(0, 0)}), 1.0)
+    assert pile_forecast([zone], {0: [[0]]}, 1, 1000) == (0.0,)
+
+
+def test_a_seat_under_the_mean_gets_richer_piles_and_one_over_it_leaner() -> None:
+    low, high = pile_factors(((2000, 3000),), (4000.0, 4000.0))
+    assert (low, high) == (1.125, 0.875)
+
+    low, high = pile_factors(((2000, 3000), (2000, 3000), (2000, 3000)), (4000.0, 4000.0))
+    assert (low, high) == (1.125, 0.875)
+
+
+def test_a_seat_rich_early_and_poor_late_is_aimed_at_the_mean_of_the_dates() -> None:
+    early, late = pile_factors(((5000, 1000), (3000, 3000), (1000, 5000)), (4000.0, 4000.0))
+    assert early == 1.0 and late == 1.0
+    assert pile_factors(((1000, 5000),), (4000.0, 4000.0))[0] > 1.4
+
+
+def test_a_factor_is_held_between_lean_and_rich() -> None:
+    low, high = pile_factors(((0, 100000),), (100.0, 100.0))
+    assert low == RICH and high == LEAN
+    assert RICH == 3.0 and LEAN == 0.75
+
+
+def test_a_seat_with_no_piles_or_a_lone_seat_keeps_the_plain_factor() -> None:
+    assert pile_factors(((0, 9000),), (0.0, 100.0)) == (1.0, LEAN)
+    assert pile_factors(((100,),), (50.0,)) == (1.0,)
+    assert pile_factors((), (50.0, 50.0)) == (1.0, 1.0)
+
+
+def test_the_default_plan_deals_nothing() -> None:
+    plan = SeatPlan()
+    assert plan.seat_at(0, 3, 3) is None and plan.factor_at(0, 3, 3) == 1.0
+
+
+def test_a_plan_names_the_seat_and_its_factor_and_nothing_off_its_grid() -> None:
+    plan = SeatPlan({0: [[0, -1], [1, 1]]}, ((0, 0),), (1.0, 1.0), (2.0, 0.5))
+    assert plan.seat_at(0, 0, 0) == 0 and plan.factor_at(0, 0, 0) == 2.0
+    assert plan.seat_at(0, 1, 1) == 1 and plan.factor_at(0, 1, 1) == 0.5
+    assert plan.seat_at(0, 1, 0) is None and plan.factor_at(0, 1, 0) == 1.0
+    assert plan.seat_at(0, 9, 9) is None and plan.seat_at(1, 0, 0) is None
+
+
+def test_the_plan_prices_the_mines_each_seat_reaches_first() -> None:
+    state = MapState(size=80)
+    state.objs = [
+        PlacedObject(2, 0, 0, Purpose.MINE, "avmgold0", CATALOG.identity_of("avmgold0").footprint)
+    ]
+    zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    assert plan.mines[-1][0] > 0 and plan.mines[-1][1] == 0 and len(plan.mines) == 3
+    assert plan.factor[1] > 1.0 and plan.factor[0] < 1.0
+    assert plan.seat_at(0, 1, 0) == 0
+
+
+FOOT = CATALOG.identity_of("avtgold0").footprint
+
+
+def test_a_pile_standing_in_the_state_does_not_enter_the_mine_rows() -> None:
+    state = MapState(size=80)
+    state.objs = [
+        PlacedObject(2, 0, 0, Purpose.MINE, "avmgold0", CATALOG.identity_of("avmgold0").footprint),
+        PlacedObject(3, 0, 0, Purpose.RESOURCE_PILE, "avtgold0", FOOT),
+    ]
+    zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    assert plan.mines[-1] == (1000 * 39, 0)
+
+
+def test_deal_piles_deals_the_seat_land_and_leaves_the_rest() -> None:
+    plan = SeatPlan({0: [[0, -1]]}, ((0,),), (0.0,), (2.0,))
+    pool = CATALOG.candidates(Purpose.RESOURCE_PILE, "grass")
+    random = CATALOG.random_resource()
+
+    def pile(x: int) -> PlacedObject:
+        return PlacedObject(x, 0, 0, Purpose.RESOURCE_PILE, random.kind, random.footprint)
+
+    mine, neutral = pile(0), pile(1)
+    held = pile(0)
+    held.payload = Guard(3)
+    deal_piles(CATALOG, plan, [mine, neutral, held], pool, 5)
+    assert mine.payload is not None and mine.kind != random.kind
+    assert neutral.payload is None and neutral.kind == random.kind
+    assert held.payload == Guard(3)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from vcmi_mapgen.core.model import MapState, PlacedObject
+from vcmi_mapgen.core.model import Guard, JsonValue, MapState, Payload, Pile, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -12,6 +12,13 @@ from vcmi_mapgen.vcmi.footprint import footprint_of
 from vcmi_mapgen.vcmi.formats import vmap as VM
 from vcmi_mapgen.vcmi.options import payload_of
 from vcmi_mapgen.vcmi.tiles import decode_tile_string
+
+
+def _payload(purpose: str, options: dict[str, JsonValue] | None) -> Payload | None:
+    payload = payload_of(options)
+    if purpose == Purpose.RESOURCE_PILE and isinstance(payload, Guard) and payload.count > 0:
+        return Pile(payload.count)
+    return payload
 
 
 def load_map(path: str) -> MapState:
@@ -40,12 +47,12 @@ def load_map(path: str) -> MapState:
             x=o.x,
             y=o.y,
             level=o.level,
-            purpose=ON.purpose_of_type(o.type) or Purpose.UNKNOWN,
+            purpose=(purpose := ON.purpose_of_type(o.type) or Purpose.UNKNOWN),
             kind=o.animation,
             footprint=footprint_of(
                 ON.mask_of(o.animation) if ON.has_animation(o.animation) else o.mask
             ),
-            payload=payload_of(o.options),
+            payload=_payload(purpose, o.options),
         )
         for o in doc.objects
     ]

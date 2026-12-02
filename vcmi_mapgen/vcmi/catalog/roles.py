@@ -57,6 +57,8 @@ CROSSINGS: dict[str, Crossing] = {
     "boat": Crossing.BOAT,
 }
 MONSTER_TYPE = "monster"
+PILE_TYPE = "resource"
+MINE_TYPE = "mine"
 MONSTER_LEVELS: dict[str, int] = {f"randomMonsterLevel{lv}": lv for lv in range(1, 8)}
 SPELL_SCROLL = "ava0001"
 QUEST_GIVER_TYPE = "seerHut"

@@ -16,6 +16,7 @@ from typing import Protocol
 from vcmi_mapgen.core.model import Footprint, Identity
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 
 
@@ -144,6 +145,25 @@ class Catalog(Protocol):
 
     def upgraders(self) -> Sequence[Identity]:
         """The places that upgrade the army of a visiting hero, sorted by kind."""
+        ...
+
+    def pile_resource(self, kind: str) -> Resource | None:
+        """The resource a fixed resource pile gives. None for the random pile and for any kind
+        that is not a pile."""
+        ...
+
+    def pile_amounts(self) -> Mapping[Resource, tuple[int, ...]]:
+        """The plain amounts the game rolls for a pile of each resource, in the units the map
+        file writes for a fixed pile, so gold is 500, 600 up to 1000."""
+        ...
+
+    def mine_yield(self, kind: str) -> tuple[Resource, int] | None:
+        """The resource a mine yields and the amount it yields each day. None for an
+        abandoned mine and for any kind that is not a mine."""
+        ...
+
+    def pickup_gold(self, kind: str) -> int:
+        """The gold a pickup pays on the mean when the game rolls it, 0 for any other kind."""
         ...
 
     def garrison(self, kind: str) -> float:

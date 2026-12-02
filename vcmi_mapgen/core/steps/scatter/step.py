@@ -6,7 +6,10 @@ from typing import override
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState, PlacedObject
+from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan, deal_piles
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.planning.zone_plan import ZonePlan
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -40,6 +43,7 @@ class ScatterStep(PipelineStep):
         self._plan: ZonePlan = ZonePlan({}, ())
         self._gameplay: GameplayResult = GameplayResult({}, {}, {})
         self._segmentation: Segmentation = Segmentation({}, {})
+        self._seats: SeatPlan = SeatPlan()
 
     @override
     def inject(self, ctx: ProviderRegistry) -> None:
@@ -47,6 +51,7 @@ class ScatterStep(PipelineStep):
         self._plan = ctx.require(ZonePlan)
         self._gameplay = ctx.require(GameplayResult)
         self._segmentation = ctx.require(Segmentation)
+        self._seats = ctx.get(SeatPlan, SeatPlan())
 
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
@@ -66,4 +71,6 @@ class ScatterStep(PipelineStep):
             for line in piles.log:
                 print(line)
 
+        pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
+        deal_piles(catalog, self._seats, self.objs, pool, self.seed)
         map_state.add_objs(self.objs)

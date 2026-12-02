@@ -1,6 +1,6 @@
-"""What a placed object carries beyond its kind: a guard's temper, a reward, a quest, a
-scroll's spell, a starting town's buildings, or a dwelling's tie to its town. The export
-turns each payload into the map format's own options."""
+"""What a placed object carries beyond its kind: a guard's temper, a pile's amount, a reward,
+a quest, a scroll's spell, a starting town's buildings, or a dwelling's tie to its town. The
+export turns each payload into the map format's own options."""
 
 from __future__ import annotations
 
@@ -13,6 +13,13 @@ class Guard:
     when the game rolls it."""
 
     count: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Pile:
+    """A resource pile that gives `amount` of its resource."""
+
+    amount: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,4 +71,4 @@ class Dwelling:
     town: tuple[int, int, int]
 
 
-type Payload = Guard | Keeper | Reward | Quest | Scroll | Town | Dwelling
+type Payload = Guard | Pile | Keeper | Reward | Quest | Scroll | Town | Dwelling

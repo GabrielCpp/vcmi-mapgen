@@ -10,6 +10,7 @@ from vcmi_mapgen.core.grid.segment import label_zones
 from vcmi_mapgen.core.model import Footprint, Identity, MapState, Role, Zone
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import ProviderRegistry
 from vcmi_mapgen.core.placement.site import PlacedZone
@@ -96,6 +97,22 @@ class FakeCatalog:
     def upgraders(self) -> list[Identity]:
         self.asked.append(("upgraders",))
         return []
+
+    def pile_resource(self, kind: str) -> Resource | None:
+        self.asked.append(("pile_resource", kind))
+        return None
+
+    def pile_amounts(self) -> dict[Resource, tuple[int, ...]]:
+        self.asked.append(("pile_amounts",))
+        return {}
+
+    def mine_yield(self, kind: str) -> tuple[Resource, int] | None:
+        self.asked.append(("mine_yield", kind))
+        return None
+
+    def pickup_gold(self, kind: str) -> int:
+        self.asked.append(("pickup_gold", kind))
+        return 0
 
     def garrison(self, kind: str) -> float:
         self.asked.append(("garrison", kind))

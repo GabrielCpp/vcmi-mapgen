@@ -23,6 +23,7 @@ from vcmi_mapgen.core.model import (
     JsonValue,
     Keeper,
     Payload,
+    Pile,
     Quest,
     Reward,
     Scroll,
@@ -219,15 +220,21 @@ def _keeper(keeper: Keeper) -> dict[str, JsonValue]:
     return {"guardMessage": text, "guards": [stack]}
 
 
+def _guard(count: int) -> dict[str, JsonValue]:
+    options: dict[str, JsonValue] = {"character": "savage", "neverFlees": True}
+    if count > 0:
+        options["amount"] = count
+    return options
+
+
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
     match payload:
         case Guard(count=count):
-            options: dict[str, JsonValue] = {"character": "savage", "neverFlees": True}
-            if count > 0:
-                options["amount"] = count
-            return options
+            return _guard(count)
+        case Pile(amount=amount):
+            return {"amount": amount}
         case Keeper():
             return _keeper(payload)
         case Reward(keeper=keeper):

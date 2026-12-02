@@ -1,12 +1,13 @@
 """`VcmiCatalog`: the `Catalog` port answered from the VCMI tables."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import final
 
 from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, Trait
 from vcmi_mapgen.core.model import Footprint, Identity, Role
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi import terrain as VT
 from vcmi_mapgen.vcmi.catalog import decor as DC
@@ -146,6 +147,24 @@ class VcmiCatalog:
 
     def _is_upgrader(self, animation: str) -> bool:
         return OB.static_type(animation)[0] in TB.UPGRADER_TYPES
+
+    def pile_resource(self, kind: str) -> Resource | None:
+        type_name, _cls, sub = OB.static_type(kind.lower())
+        name = TB.RESOURCE.get(sub) if type_name == RO.PILE_TYPE and sub is not None else None
+        return None if name is None else Resource(name)
+
+    def pile_amounts(self) -> Mapping[Resource, tuple[int, ...]]:
+        return {Resource(name): amounts for name, amounts in sorted(TB.PILE_AMOUNTS.items())}
+
+    def mine_yield(self, kind: str) -> tuple[Resource, int] | None:
+        type_name, _cls, sub = OB.static_type(kind.lower())
+        name = TB.MINE_RES.get(sub) if type_name == RO.MINE_TYPE and sub is not None else None
+        if name not in TB.MINE_YIELDS:
+            return None
+        return Resource(name), TB.MINE_YIELDS[name]
+
+    def pickup_gold(self, kind: str) -> int:
+        return TB.PICKUP_GOLD.get(OB.static_type(kind.lower())[0] or "", 0)
 
     def garrison(self, kind: str) -> float:
         stacks = TB.GARRISON_BY_TYPE.get(OB.static_type(kind)[0] or "", ())

@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import MapState
+from vcmi_mapgen.core.model import MapState, PlacedObject
 from vcmi_mapgen.core.placement.keeper import keeper_strength
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.effort import EffortMap, effort_map
@@ -90,6 +90,18 @@ def keeper_days(em: EffortMap, door: Spot, ladder: Ladder, own: float) -> int | 
     return e.days + ladder.toll[max(e.guard, ladder.level_of(together))]
 
 
+def seat_days(
+    maps: Sequence[EffortMap], o: PlacedObject, ladder: Ladder, own: float
+) -> tuple[int | None, ...]:
+    """Per player of ``maps``, the days to visit ``o`` with an own guard of strength ``own``,
+    None when that player reaches none of its doors."""
+    days: list[int | None] = []
+    for em in maps:
+        found = [d for door in doors(o) if (d := keeper_days(em, door, ladder, own)) is not None]
+        days.append(min(found) if found else None)
+    return tuple(days)
+
+
 def claims_of(
     catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder
 ) -> list[Claim]:
@@ -101,13 +113,7 @@ def claims_of(
         value = value_of(catalog, table, o)
         if value <= 0:
             continue
-        own = keeper_strength(catalog, o)
-        days: list[int | None] = []
-        for em in maps:
-            found = [
-                d for door in doors(o) if (d := keeper_days(em, door, ladder, own)) is not None
-            ]
-            days.append(min(found) if found else None)
+        days = seat_days(maps, o, ladder, keeper_strength(catalog, o))
         if any(d is not None for d in days):
-            out.append(Claim(value, tuple(days)))
+            out.append(Claim(value, days))
     return out

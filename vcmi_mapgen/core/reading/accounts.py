@@ -1,0 +1,127 @@
+"""The town account: the gold each seat can have by a given day, counting resources as gold.
+
+A mine pays its yield each day after the seat reaches it. A resource pile, a chest, a campfire
+and a gold box pay once on the day it is reached. The plan that deals the piles and the report
+that reads the finished map both price through this module, so they price alike. An object
+counts for the seats that reach it first, the same tie rule as `claimed`."""
+
+from __future__ import annotations
+
+import statistics
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.model import MapState, Payload, Pile, Reward
+from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.resource import Resource
+from vcmi_mapgen.core.placement.keeper import keeper_strength
+from vcmi_mapgen.core.priors.army import Ladder
+from vcmi_mapgen.core.reading.claimed import seat_days
+from vcmi_mapgen.core.reading.effort import EffortMap
+
+ACCOUNT_DAYS = (14, 28, 40)
+HORIZON = 40
+MINE = "from-mine"
+PILE = "from-pile"
+PICKUP = "from-pickup"
+GOLD_PER: Mapping[Resource, int] = {
+    Resource.WOOD: 250,
+    Resource.ORE: 250,
+    Resource.MERCURY: 500,
+    Resource.SULFUR: 500,
+    Resource.CRYSTAL: 500,
+    Resource.GEMS: 500,
+    Resource.GOLD: 1,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Income:
+    """What one object pays a seat: ``once`` gold on the day it is reached and ``daily`` gold
+    each day after, with the days each seat needs to reach it, None for a seat that never
+    does. ``kind`` is MINE, PILE or PICKUP."""
+
+    once: int
+    daily: int
+    days: tuple[int | None, ...]
+    kind: str
+
+
+def plain_gold(catalog: Catalog, resource: Resource | None) -> int:
+    """The gold of a pile of ``resource`` at the mean of the amounts the game rolls. For None,
+    the random pile, the mean of that figure over every resource that has a price."""
+    amounts = catalog.pile_amounts()
+    if resource is None:
+        figures = [plain_gold(catalog, r) for r in GOLD_PER if r in amounts]
+        return round(statistics.fmean(figures)) if figures else 0
+    if resource not in GOLD_PER or resource not in amounts:
+        return 0
+    return round(statistics.fmean(amounts[resource]) * GOLD_PER[resource])
+
+
+def _pile_gold(catalog: Catalog, kind: str, payload: Payload | None, plain: bool) -> int:
+    resource = catalog.pile_resource(kind)
+    if isinstance(payload, Pile) and not plain and resource is not None and resource in GOLD_PER:
+        return payload.amount * GOLD_PER[resource]
+    return plain_gold(catalog, resource)
+
+
+def _pay(
+    catalog: Catalog, o_kind: str, purpose: str, payload: Payload | None, plain: bool
+) -> tuple[int, int, str] | None:
+    if (found := catalog.mine_yield(o_kind)) is not None:
+        resource, amount = found
+        return (0, amount * GOLD_PER[resource], MINE) if resource in GOLD_PER else None
+    if purpose == Purpose.RESOURCE_PILE:
+        return _pile_gold(catalog, o_kind, payload, plain), 0, PILE
+    if isinstance(payload, Reward) and payload.gold > 0:
+        return payload.gold, 0, PICKUP
+    if (gold := catalog.pickup_gold(o_kind)) > 0:
+        return gold, 0, PICKUP
+    return None
+
+
+def town_incomes(
+    catalog: Catalog,
+    state: MapState,
+    maps: Sequence[EffortMap],
+    ladder: Ladder,
+    plain: bool = False,
+) -> list[Income]:
+    """One income per mine, resource pile, chest, campfire and gold box some seat of ``maps``
+    reaches. A pile carrying a `Pile` pays that amount unless ``plain`` is set, which prices
+    every pile at the mean the game rolls."""
+    out: list[Income] = []
+    for o in state.objs:
+        pay = _pay(catalog, o.kind, o.purpose, o.payload, plain)
+        if pay is None:
+            continue
+        days = seat_days(maps, o, ladder, keeper_strength(catalog, o))
+        if any(d is not None for d in days):
+            out.append(Income(pay[0], pay[1], days, pay[2]))
+    return out
+
+
+def town_account(incomes: Sequence[Income], day: int, seats: int = 0) -> tuple[int, ...]:
+    """Per seat, the gold of the incomes it reaches first by ``day``: ``once`` plus ``daily``
+    for each day after its first reach. Every seat that reaches an income on the first day
+    counts it."""
+    count = max([seats, *(len(i.days) for i in incomes)])
+    out = [0] * count
+    for income in incomes:
+        reached = [d for d in income.days if d is not None]
+        if not reached or min(reached) > day:
+            continue
+        first = min(reached)
+        for seat, d in enumerate(income.days):
+            if d == first:
+                out[seat] += income.once + income.daily * (day - first)
+    return tuple(out)
+
+
+def share(per_seat: Sequence[int | float]) -> float | None:
+    """The weakest seat over the strongest, None when the strongest has nothing."""
+    if not per_seat or max(per_seat) <= 0:
+        return None
+    return min(per_seat) / max(per_seat)

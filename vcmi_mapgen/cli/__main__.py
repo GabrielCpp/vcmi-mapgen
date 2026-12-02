@@ -22,6 +22,8 @@ Subcommands:
                      spread, with the worst player's value claimed first over the best's.
   effort-report   -> print the opener, the effort, the band and the prize of every cut-off
                      place on a few generated maps.
+  accounts        -> print each seat's gold by days 14, 28 and 40 on a few generated maps,
+                     with the resource piles plain and as the seat plan dealt them.
   patch-report    -> compare how the corpus and generated maps dress their small enclosed
                      patches: cover, landmark rate, purpose mix and dragon dwellings.
   inspect         -> print one tile, the objects near a tile, the cheapest hero route
@@ -45,6 +47,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import final
 
+from vcmi_mapgen.cli.accounts_report import AccountsOptions, accounts_report
 from vcmi_mapgen.cli.audit import audit, densities
 from vcmi_mapgen.cli.corpus_match import corpus_match
 from vcmi_mapgen.cli.crop import crop
@@ -133,6 +136,7 @@ class Args(argparse.Namespace):
     seeds: Sequence[int] = ()
     vmap: str | None = None
     compare: str | None = None
+    json: bool = False
     level: int | None = None
     densities: bool = False
     vegetation: str = DEFAULT_VEGETATION
@@ -290,6 +294,15 @@ def cmd_readings(args: Args) -> None:
     settings = load_settings()
     _ = _open_catalog(settings)
     readings(VcmiCatalog(), settings, args.seeds, args.size, args.players)
+
+
+def cmd_accounts(args: Args) -> None:
+    settings = load_settings()
+    _ = _open_catalog(settings)
+    options = AccountsOptions(
+        args.seeds, args.size, args.players, args.water_mode or DEFAULT_WATER, args.json
+    )
+    accounts_report(VcmiCatalog(), settings, options)
 
 
 def cmd_effort_report(args: Args) -> None:
@@ -462,6 +475,22 @@ def main() -> None:
     _ = per.add_argument("--seeds", type=int, nargs="+", default=list(range(1, 11)))
     _ = per.add_argument("--size", type=int, default=72)
     _ = per.set_defaults(func=cmd_effort_report)
+
+    pac = sub.add_parser(
+        "accounts", help="print each seat's gold by days 14, 28 and 40 before and after the plan"
+    )
+    _ = pac.add_argument("--seeds", type=int, nargs="+", default=list(range(1, 11)))
+    _ = pac.add_argument("--size", type=int, default=72)
+    _ = pac.add_argument("--players", type=int, default=2)
+    _ = pac.add_argument(
+        "--water-mode",
+        choices=list(SURFACE_FORMS),
+        default=None,
+        dest="water_mode",
+        help=f"water style, as for generate (default: {DEFAULT_WATER})",
+    )
+    _ = pac.add_argument("--json", action="store_true", help="print one JSON line per map")
+    _ = pac.set_defaults(func=cmd_accounts)
 
     ppr = sub.add_parser(
         "patch-report", help="compare how the corpus and generated maps dress small patches"

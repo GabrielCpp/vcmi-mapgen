@@ -1,0 +1,174 @@
+"""The seat plan: what each seat is dealt, made by the loot step once its guards stand.
+
+A seat forecast under the mean town account gets richer resource piles and a seat over the
+mean leaner ones. The aim is the mean account over days 14, 28 and 40. The plan reads the
+effort of each seat to every tile, so it never reads a finished map and no later step writes
+to it."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import cast
+
+import numpy as np
+from numpy.typing import NDArray
+
+from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.model import Identity, MapState, PlacedObject, Tile
+from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.pile import deal_pile
+from vcmi_mapgen.core.planning.zone_plan import PlanLevel
+from vcmi_mapgen.core.priors.army import Ladder
+from vcmi_mapgen.core.priors.gameplay import GameplayStats
+from vcmi_mapgen.core.reading.accounts import (
+    ACCOUNT_DAYS,
+    HORIZON,
+    MINE,
+    plain_gold,
+    town_account,
+    town_incomes,
+)
+from vcmi_mapgen.core.reading.effort import EffortMap
+
+PILE_FILL = 3.6
+"""The piles a seat reaches first hold this many times the open-field scatter's density, read on
+seeds 1 to 8 at size 72 with four seats."""
+LEAN = 0.75
+RICH = 3.0
+
+type Grid = Sequence[Sequence[int]]
+
+
+@dataclass(frozen=True, slots=True)
+class SeatPlan:
+    """What each seat is dealt, made by the loot step once its guards stand. No later step
+    writes to it. ``mines`` holds one row per day of ACCOUNT_DAYS, each the mine account of
+    every seat, and ``factor`` aims each seat at the mean account over those days."""
+
+    first: Mapping[int, Grid] = field(default_factory=dict[int, Grid])
+    mines: tuple[tuple[int, ...], ...] = ()
+    piles: tuple[float, ...] = ()
+    factor: tuple[float, ...] = ()
+
+    def seat_at(self, level: int, x: int, y: int) -> int | None:
+        """The seat forecast to reach the tile first within the horizon, None where no seat
+        does or two tie."""
+        grid = self.first.get(level)
+        if grid is None or not (0 <= y < len(grid) and 0 <= x < len(grid[y])):
+            return None
+        seat = grid[y][x]
+        return seat if seat >= 0 else None
+
+    def factor_at(self, level: int, x: int, y: int) -> float:
+        """The factor the piles on the tile take, 1.0 where no seat is first."""
+        seat = self.seat_at(level, x, y)
+        return 1.0 if seat is None or seat >= len(self.factor) else self.factor[seat]
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastZone:
+    """One zone as the pile forecast reads it: its level, its tiles and the piles its terrain
+    holds per tile."""
+
+    level: int
+    tiles: frozenset[Tile]
+    density: float
+
+
+def forecast_zones(levels: Mapping[int, PlanLevel], gameplay: GameplayStats) -> list[ForecastZone]:
+    """Every zone of ``levels`` with the pile density its terrain's statistics give, the one
+    `place_scatter` draws from."""
+    out: list[ForecastZone] = []
+    for level, plan in sorted(levels.items()):
+        for _zid, zone in sorted(plan.zones.items()):
+            st = gameplay.get(zone.terrain)
+            if st is not None:
+                density = st.counts.get(Purpose.RESOURCE_PILE, 0) / max(st.tiles, 1)
+                out.append(ForecastZone(level, zone.ts, density))
+    return out
+
+
+def first_seats(maps: Sequence[EffortMap], horizon: int) -> dict[int, Grid]:
+    """Per level, read [y][x], the seat with the least total days to the tile when that total
+    is at most ``horizon`` and no other seat has the same total, -1 elsewhere."""
+    if not maps:
+        return {}
+    flat = maps[0].flat
+    totals = np.stack([em.totals() for em in maps])
+    best = cast("NDArray[np.float64]", np.min(totals, axis=0))
+    same = cast("NDArray[np.bool_]", totals == best)
+    ties = cast("NDArray[np.int64]", np.count_nonzero(same, axis=0))
+    nearest = cast("NDArray[np.int64]", totals.argmin(axis=0))
+    sole = cast("NDArray[np.bool_]", (ties == 1) & (best <= horizon))
+    chosen = cast("NDArray[np.int64]", np.where(sole, nearest, -1))
+    grids = cast("list[list[list[int]]]", chosen.reshape(-1, flat.size, flat.size).tolist())
+    return dict(zip(flat.levels, grids, strict=True))
+
+
+def pile_forecast(
+    zones: Iterable[ForecastZone], first: Mapping[int, Grid], seats: int, plain: int
+) -> tuple[float, ...]:
+    """Per seat, the expected gold of the plain piles on the tiles it is first on. A zone holds
+    its terrain's pile density times its tile count times PILE_FILL piles, shared by the
+    fraction of all its tiles each seat is first on, so land no seat reaches first holds the
+    piles the game rolls."""
+    out = [0.0] * seats
+    for zone in zones:
+        grid = first.get(zone.level)
+        if grid is None or not zone.tiles:
+            continue
+        expected = zone.density * len(zone.tiles) * PILE_FILL * plain
+        for x, y in zone.tiles:
+            seat = grid[y][x]
+            if seat >= 0:
+                out[seat] += expected / len(zone.tiles)
+    return tuple(out)
+
+
+def pile_factors(mines: Sequence[Sequence[int]], piles: Sequence[float]) -> tuple[float, ...]:
+    """Per seat, the factor that brings its forecast account ``mines + piles`` to the mean over
+    seats, averaged over the days of ``mines``, one row per day of ACCOUNT_DAYS. The factor is
+    held between LEAN and RICH, and is 1.0 for a seat with no piles, when fewer than two seats
+    play or when there are no rows."""
+    if len(piles) < 2 or not mines:
+        return (1.0,) * len(piles)
+    gap = [0.0] * len(piles)
+    for row in mines:
+        account = [m + p for m, p in zip(row, piles, strict=True)]
+        mean = sum(account) / len(account)
+        for seat, a in enumerate(account):
+            gap[seat] += (mean - a) / len(mines)
+    return tuple(
+        1.0 if p <= 0 else min(RICH, max(LEAN, 1 + g / p)) for g, p in zip(gap, piles, strict=True)
+    )
+
+
+def seat_plan(
+    catalog: Catalog,
+    state: MapState,
+    maps: Sequence[EffortMap],
+    ladder: Ladder,
+    zones: Iterable[ForecastZone],
+) -> SeatPlan:
+    """The plan for the map as it stands once the loot step's guards stand. The ``mines`` rows count
+    the mines alone, whatever piles and pickups already stand."""
+    first = first_seats(maps, HORIZON)
+    incomes = [i for i in town_incomes(catalog, state, maps, ladder) if i.kind == MINE]
+    mines = tuple(town_account(incomes, day, len(maps)) for day in ACCOUNT_DAYS)
+    piles = pile_forecast(zones, first, len(maps), plain_gold(catalog, None))
+    return SeatPlan(first, mines, piles, pile_factors(mines, piles))
+
+
+def deal_piles(
+    catalog: Catalog,
+    plan: SeatPlan,
+    objs: Iterable[PlacedObject],
+    pool: Sequence[Identity],
+    seed: int,
+) -> None:
+    """Deal each pile of ``objs`` that stands on a seat's land the factor of that seat. Every
+    land terrain offers the same piles, so one ``pool`` serves every tile."""
+    for o in objs:
+        if plan.seat_at(o.level, o.x, o.y) is not None:
+            deal_pile(catalog, o, plan.factor_at(o.level, o.x, o.y), pool, seed)

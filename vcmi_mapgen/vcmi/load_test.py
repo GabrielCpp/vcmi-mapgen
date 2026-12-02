@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Reward, Role, Scroll
+from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Pile, Reward, Role, Scroll
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -134,3 +134,34 @@ def test_payload_of_leaves_a_guard_with_no_count_and_a_quest_alone() -> None:
     assert payload_of(options_of(Guard())) is None
     assert payload_of({"quest": {}, "rewardable": {}}) is None
     assert payload_of(None) is None
+
+
+def test_load_map_reads_an_amount_as_a_pile_on_a_pile_and_a_guard_on_a_monster(
+    tmp_path: Path,
+) -> None:
+    def put(x: int, kind: str, animation: str, amount: int) -> VmapObject:
+        return VmapObject(
+            instance_name=f"o_{x}",
+            type=kind,
+            subtype="gold" if kind == "resource" else "angel",
+            level=0,
+            x=x,
+            y=3,
+            animation=animation,
+            mask=["A"],
+            options=options_of(Pile(amount) if kind == "resource" else Guard(amount)),
+        )
+
+    doc = VmapDocument(
+        name="fixture",
+        width=12,
+        height=5,
+        two_level=False,
+        terrain=[[["gr0_"] * 12] * 5],
+        objects=[put(4, "resource", "avtgold0", 12), put(8, "monster", "avwangl0", 12)],
+        players=[PlayerSlot(id="red")],
+    )
+    state = load_map(write(doc, os.path.join(tmp_path, "fixture.vmap")))
+    by_x = {o.x: o for o in state.objs}
+    assert by_x[4].purpose == Purpose.RESOURCE_PILE and by_x[4].payload == Pile(12)
+    assert by_x[8].payload == Guard(12)

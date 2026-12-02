@@ -18,9 +18,13 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.guarding import prize_guard
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan, deal_piles, forecast_zones, seat_plan
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex, ZoneRecord
+from vcmi_mapgen.core.planning.zone_plan import ZonePlan
+from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.pocket_masks import PocketMask
+from vcmi_mapgen.core.reading.promise import player_maps
 from vcmi_mapgen.core.steps.gameplay.result import PromisedWays, TownsIndex
 from vcmi_mapgen.core.steps.loot import pickups as PK
 from vcmi_mapgen.core.steps.loot import pocket_plan as PP
@@ -74,11 +78,12 @@ class LootStep(PipelineStep):
         seed        RNG seed.
         size        Map side length in tiles (square).
 
-    inject(ctx): ``ZoneIndex`` (targets/zone_records), ``TownsIndex`` (player_zids) and
-    ``ContentPlan``, whose intents turn on the planned pockets of a level and whose hops
-    pick each pocket guard's level from the corpus spread.
+    inject(ctx): ``ZoneIndex`` (targets/zone_records), ``TownsIndex`` (player_zids),
+    ``ZonePlan`` and ``ContentPlan``, whose intents turn on the planned pockets of a level and
+    whose hops pick each pocket guard's level from the corpus spread.
 
-    Produces: appends its objects to ``map_state.objs`` and provides ``LootResult``.
+    Produces: appends its objects to ``map_state.objs`` and provides ``LootResult``
+    and the ``SeatPlan``, made once its guards stand.
     """
 
     def __init__(self, priors: Priors, seed: int = 3, size: int = 72) -> None:
@@ -94,6 +99,7 @@ class LootStep(PipelineStep):
         self._plan = ContentPlan()
         self._ways = PromisedWays()
         self._sea: dict[int, frozenset[Tile]] = {}
+        self._zone_plan = ZonePlan({}, ())
 
     @override
     def inject(self, ctx: ProviderRegistry) -> None:
@@ -105,6 +111,7 @@ class LootStep(PipelineStep):
         self._claims = zones.claims
         self._player_zids = ctx.require(TownsIndex).player_zids
         self._plan = ctx.get(ContentPlan, ContentPlan())
+        self._zone_plan = ctx.require(ZonePlan)
 
     def _place_level_loot(
         self,
@@ -182,6 +189,19 @@ class LootStep(PipelineStep):
             [*qobjs, *cobjs], fill.n_pockets, fill.depth, fill.held, fill.decisions, quests
         )
 
+    def _seat_plan(self, catalog: Catalog, map_state: MapState) -> SeatPlan:
+        view = MapState(
+            size=map_state.size,
+            terrain=map_state.terrain,
+            gate_blk=map_state.gate_blk,
+            objs=[*map_state.objs, *self.objs],
+            player_towns=map_state.player_towns,
+        )
+        maps = player_maps(catalog, view, self.priors.effort.toll)
+        ladder = Ladder(self.priors.effort.toll, self.priors.army)
+        zones = forecast_zones(self._zone_plan.levels, self.priors.gameplay[0])
+        return seat_plan(catalog, view, maps, ladder, zones)
+
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
         objs_by_level = map_state.objs_by_level(self._zone_records)
@@ -208,6 +228,10 @@ class LootStep(PipelineStep):
             quests.extend(fill.quests)
             decisions.extend(fill.decisions)
 
+        plan = self._seat_plan(catalog, map_state)
+        self._ctx.provide(plan)
+        pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
+        deal_piles(catalog, plan, self.objs, pool, self.seed)
         map_state.add_objs(self.objs)
         self._ctx.provide(
             LootResult(pockets_by_level, tuple(held), tuple(quests), tuple(decisions))

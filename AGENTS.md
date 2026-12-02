@@ -30,7 +30,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     gameplay slot's ranking and the grail tile with each seat's days to it, with tiles written `[x,y]`. The corpus and report tools sit beside
     them: `extract_vmap.py`, `corpus_match.py`, `mine_stats.py`, `audit.py` and
     `readings.py`, which prints the map-math 8 readings beside the corpus spread, with each player's value claimed first, `effort_report.py`, which prints each gated place's hero-days,
-    band and top prize, and `patch_report.py`, which prints how the corpus and
+    band and top prize, `accounts_report.py`, which prints each seat's gold by days 14, 28 and 40
+    before and after the seat plan dealt the piles, and `patch_report.py`, which prints how the corpus and
     generated maps dress their small enclosed patches. `inspect_map.py` prints one tile,
     the objects near a tile, or the cheapest hero route between two tiles or two players,
     on a `.vmap`, a corpus map or a seed generated in memory. `crop.py` cuts a map PNG
@@ -60,12 +61,15 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       creature and starting count of each guard the generator posts. `power.py` prices a prize in
       army strength, and `keeper.py` gives a prize its own `Keeper` guard when the front guard
       leaves the price short. `late.py` names the prizes no seat may hold before day 40: a relic,
-      a scroll of a fifth-level spell and a place that upgrades an army.
+      a scroll of a fifth-level spell and a place that upgrades an army. `pile.py` fixes the resource
+      of one resource pile and sets its amount, as a `Pile` payload.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
       (`content.py`), and the guard level in front of each prize in a cut-off place
-      (`guarding.py`).
+      (`guarding.py`). `seat_plan.py` makes the `SeatPlan`, which the loot step provides once its guards stand: the seat
+      forecast first to each tile within 40 days, each seat's forecast gold, and the factor on
+      its piles, held between 0.75 and 3, with `deal_piles` to apply it.
     - `reading/`: the place reader both sides share. It infers places from a corpus or a
       generated map (`ground.py`, `places.py`), and measures them: borders, palettes
       (`palette.py`), content by role and hop (`content.py`), object value and guard
@@ -86,7 +90,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       It measures how far each visitable stands from the nearest copy of its kind
       (`repeats.py`), and reads each copy's nearest-copy distance as the normalised u that the spacing prior fits. It reads the value each player claims first within 5, 10, 20 and 40
       hero-days, against the best player's (`claimed.py`, where `keeper_days` adds a prize's own guard to a door's toll). It reads the free land far from
-      every object worth the walk (`remote.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
+      every object worth the walk (`remote.py`). It reads each seat's town account, the gold it can have by days 14, 28 and 40
+      with resources counted as gold (`accounts.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
     - `steps/terrain_gen/`: the places terrain model. It grows the place shapes on
       the land, chooses the homes and the roles on them, and paints each place. `palette.py` groups the places of the places model into
       palette regions, one dominant terrain each. A `TerritoryFront` draws the layout, homes and
@@ -138,6 +143,7 @@ uv run python -m vcmi_mapgen.cli corpus-match --seeds 1 2 3 --size 48
 uv run python -m vcmi_mapgen.cli readings --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
 uv run python -m vcmi_mapgen.cli readings --seeds 1 2 3 --size 144 --players 6
 uv run python -m vcmi_mapgen.cli effort-report --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
+uv run python -m vcmi_mapgen.cli accounts --seeds 1 2 3 4 5 6 7 8 --size 72 --players 4
 uv run python -m vcmi_mapgen.cli patch-report --seeds 1 2 3 4 5 6 7 8 9 10 --size 72
 uv run python -m vcmi_mapgen.cli pack --sizes 36 --count 7 --jobs 4 --no-play --out out/map-pack-probe
 uv run python -m vcmi_mapgen.cli inspect --seed 25 --size 72 route P0 P1 --verbose
@@ -158,7 +164,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
   `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `deciders`, `upgraders`, `garrison`,
-  `terrain_name`.
+  `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and
