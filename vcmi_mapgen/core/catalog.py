@@ -138,6 +138,19 @@ class Catalog(Protocol):
         """The spells of one mage-guild level, sorted."""
         ...
 
+    def spell_level(self, spell: str) -> int:
+        """The mage-guild level of the named spell, 0 when the catalog does not know it."""
+        ...
+
+    def upgraders(self) -> Sequence[Identity]:
+        """The places that upgrade the army of a visiting hero, sorted by kind."""
+        ...
+
+    def garrison(self, kind: str) -> float:
+        """The army strength of the guard a place keeps inside itself, 0.0 when it keeps none.
+        `kind` is the object kind a placed object carries."""
+        ...
+
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         """The artifacts of one rarity tier, sorted."""
         ...

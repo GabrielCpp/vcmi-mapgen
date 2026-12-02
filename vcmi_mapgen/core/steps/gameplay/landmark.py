@@ -17,6 +17,7 @@ from vcmi_mapgen.core.model import Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guards import Fit
+from vcmi_mapgen.core.placement.late import late_guard
 from vcmi_mapgen.core.placement.site import ZoneSite, door_cells
 from vcmi_mapgen.core.planning.landmarks import (
     GOLD_MINE,
@@ -98,7 +99,8 @@ def place_landmark(
     gold: Admits | None = None,
 ) -> PlacedObject | None:
     """Stand one landmark on ``patch``, whose ground is ``terrain``: the drawn kind first, a
-    smaller object of the same kind next, then the next kind. A gold mine keeps its entrance
+    smaller object of the same kind next, then the next kind. A place that upgrades an army
+    stands behind the guard that holds it until day 40. A gold mine keeps its entrance
     on the patch tiles ``gold`` admits, and gives way to the next kind when none is left."""
     for kind in kind_order(rng):
         pool = landmark_pool(site.catalog, kind, terrain)
@@ -110,7 +112,8 @@ def place_landmark(
         footing = PatchFooting(tiles, kind.purpose == Purpose.MINE)
         first = rng.choice(pool)
         for ident in (first, *smaller(site, pool, first)):
-            obj = site.place(kind.purpose, ident, spot_order(tiles, ident), footing)
+            guard = late_guard(site.catalog, site.stacks, ident)
+            obj = site.place(kind.purpose, ident, spot_order(tiles, ident), footing, guard)
             if obj is not None:
                 return obj
     return None

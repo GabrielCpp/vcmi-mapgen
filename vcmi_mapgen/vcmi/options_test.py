@@ -1,6 +1,6 @@
 """Tests for the game-time options a payload exports."""
 
-from vcmi_mapgen.core.model import Guard, Keeper, Reward
+from vcmi_mapgen.core.model import Guard, Keeper, Reward, Scroll
 from vcmi_mapgen.vcmi.options import RW_TEXT, options_of
 
 
@@ -46,3 +46,16 @@ def test_a_box_without_a_keeper_exports_no_guards() -> None:
     assert options is not None
     assert "guards" not in options
     assert options["guardMessage"] == dict(RW_TEXT)
+
+
+def test_a_scroll_with_a_keeper_exports_its_spell_and_the_guards() -> None:
+    keeper = Keeper("pikeman", 12, "Pikemen")
+    options = options_of(Scroll("titanBolt", keeper))
+    assert options is not None
+    assert options["spell"] == "titanBolt"
+    assert options["guards"] == [{"type": "core:pikeman", "amount": 12}]
+    assert "guardMessage" in options
+
+
+def test_a_scroll_without_a_keeper_exports_only_its_spell() -> None:
+    assert options_of(Scroll("titanBolt")) == {"spell": "titanBolt"}

@@ -61,3 +61,10 @@ def test_a_level_strength_opens_on_its_toll_day() -> None:
 def test_a_strength_between_levels_opens_the_day_the_army_reaches_the_ratio_times_it() -> None:
     target = 6000.0
     assert LADDER.opening_day(target) == round(ArmyCurve().day(RATIO * target))
+
+
+def test_the_holding_level_is_the_first_whose_toll_reaches_the_day() -> None:
+    assert LADDER.holding(40) == 7
+    assert LADDER.holding(28) == 6
+    assert LADDER.holding(1) == 1
+    assert LADDER.holding(1000) == len(DEFAULT_TOLL) - 1

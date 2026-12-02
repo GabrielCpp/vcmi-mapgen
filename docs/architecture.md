@@ -104,6 +104,8 @@ chooses the creature and the starting count from the guard level, the toll in he
 the army curve in `core/priors/army.py`.
 
 A prize carries a price in army strength (`core/placement/power.py`). When its front guard stands
-under that price, `core/placement/keeper.py` gives the prize its own `Keeper` guard. The `.vmap` writes
+under that price, `core/placement/keeper.py` gives the prize its own `Keeper` guard. A late prize
+(`core/placement/late.py`: a relic, a fifth-level scroll, a place that upgrades an army) keeps a guard
+that holds it until day 40. The `.vmap` writes
 it as the prize's guards, `vcmi.options.payload_of` reads it back, and `claims_of` in
 `core/reading/claimed.py` adds the keeper to the toll of each door.

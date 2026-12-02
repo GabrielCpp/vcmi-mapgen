@@ -61,6 +61,13 @@ class Ladder:
         """The day the toll says a seat beats a stack of `level`."""
         return self.toll[max(0, min(level, len(self.toll) - 1))]
 
+    def holding(self, day: int) -> int:
+        """The first level whose toll is at or over `day`, the top level when none is."""
+        for level in range(1, len(self.toll)):
+            if self.toll[level] >= day:
+                return level
+        return len(self.toll) - 1
+
     def strength(self, level: int) -> float:
         """The strength a stack of a level has on the day its toll says a seat beats it."""
         return self.army.at(self.days(level)) / RATIO

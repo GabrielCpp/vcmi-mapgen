@@ -8,7 +8,9 @@ uneven tile only after every even one. Every object tries every group in rank or
 fills every site of its band before it drops to a worse band. A neutral town stands on the even
 tiles furthest from every town already standing. A gold mine stands where the gold rule admits
 it, behind a guard raised where the walk from home alone falls short of the far floor, the best
-of its rank first, and where the loose gold rule admits it when no such tile takes it.
+of its rank first, and where the loose gold rule admits it when no such tile takes it. A place
+that upgrades an army stands behind the guard that holds it until the late day, whatever guard
+its family drew, and where no spot takes it with that guard it does not stand.
 
 A tile's tier code is its spread change times ARRIVALS plus its arrival rank, so codes order
 as the pair does and a code below ARRIVALS widens no gap."""
@@ -28,6 +30,7 @@ from vcmi_mapgen.core.model import PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
+from vcmi_mapgen.core.placement.late import late_guard
 from vcmi_mapgen.core.placement.site import (
     NEIGHBOURHOOD,
     Footing,
@@ -518,12 +521,12 @@ class Siting:
     ) -> PlacedObject | None:
         fallback, shape, guard = how
         purpose = family_purpose(family)
-        footing = shape(footing_for(purpose, guard))
         idents = smaller(site, pick.pool, pick.ident) if fallback else [pick.ident]
         for ident in idents:
+            held = max(guard, late_guard(site.catalog, site.stacks, ident) or 0)
             opens = large(ident) or shape is OpenFooting
             at = self._open_first(site, centres) if opens else centres
-            obj = site.place(purpose, ident, at, footing, guard)
+            obj = site.place(purpose, ident, at, shape(footing_for(purpose, held)), held)
             if obj is not None:
                 self._smaller = fallback and ident != pick.ident
                 self._centre = next(
@@ -535,7 +538,7 @@ class Siting:
                     (-1, (obj.x, obj.y)),
                 )
                 self.picker.use(ident, obj)
-                self.track(family, obj, 0 if purpose in UNGUARDED else guard)
+                self.track(family, obj, 0 if purpose in UNGUARDED else held)
                 return obj
         return None
 

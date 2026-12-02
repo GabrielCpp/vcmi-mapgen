@@ -154,6 +154,10 @@ FORBIDDEN_ARTIFACTS: frozenset[str] = frozenset(
 )
 FORBIDDEN_SPELLS: frozenset[str] = frozenset({"fly", "dimensionDoor"})
 DEALABLE_DECIDERS: frozenset[str] = frozenset({"angelWings", "armageddonsBlade"})
+UPGRADER_TYPES: frozenset[str] = frozenset({"hillFort"})
+GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
+    "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1))
+}
 
 
 class PaceTable(TypedDict):

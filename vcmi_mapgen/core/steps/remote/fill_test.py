@@ -1,3 +1,4 @@
+import random
 from dataclasses import replace
 
 import numpy as np
@@ -6,7 +7,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Footprint, Identity, MapState, PlacedObject, Role, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
-from vcmi_mapgen.core.placement.site import LevelField, SiteZone
+from vcmi_mapgen.core.placement.site import LevelField, SiteZone, ZoneSite
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 from vcmi_mapgen.core.reading.remote import free_land, level_distance, remote_runs
@@ -16,6 +17,7 @@ from vcmi_mapgen.core.steps.remote.fill import (
     fill_level,
     landings,
     spot_order,
+    stand_remote,
 )
 
 _ONE = Identity("t", "s", "X", Footprint.one(Role.VISIT))
@@ -134,3 +136,22 @@ def test_an_island_with_a_sealed_shore_gets_no_landmark(catalog: Catalog) -> Non
     pocket = {(x, y) for x in range(13, 18) for y in range(13, 18)}
     assert fill.objs
     assert not any(t in pocket for o in fill.objs for t, _r in o.footprint.at(o.x, o.y))
+
+
+def test_a_remote_upgrader_stands_behind_a_guard_and_another_stat_building_stands_free(
+    catalog: Catalog,
+) -> None:
+    upgraders = {i.kind for i in catalog.upgraders()}
+    ts = frozenset((x, y) for x in range(16) for y in range(16))
+    grid = [[GRASS] * 16 for _ in range(16)]
+    seen: dict[bool, int] = {True: 0, False: 0}
+    for seed in range(120):
+        zone = SiteZone("grass", _ST, ts, frozenset(), frozenset({(0, 0)}), ts, ts)
+        site = ZoneSite(catalog, 1, zone, LevelField.build(0, grid, []), 3)
+        obj = stand_remote(site, sorted(ts), "grass", random.Random(seed))
+        if obj is None or obj.purpose != Purpose.STAT_PERMANENT:
+            continue
+        late = obj.kind in upgraders
+        assert any(o.purpose == Purpose.GUARD for o in site.objs) == late
+        seen[late] += 1
+    assert seen[True] and seen[False]

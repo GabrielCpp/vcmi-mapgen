@@ -175,3 +175,28 @@ def test_the_deciders_resolve_both_dealable_names() -> None:
     assert [i.subtype for i in deciders] == ["angelWings", "armageddonsBlade"]
     banned = VcmiCatalog(EnabledSet(banned=frozenset({"angelWings"}))).deciders()
     assert [i.subtype for i in banned] == ["armageddonsBlade"]
+
+
+def test_a_spell_reads_its_level_even_when_forbidden() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.spell_level("titanBolt") == 5
+    assert catalog.spell_level("armageddon") == 4
+    assert catalog.spell_level("fly") == 5
+    assert "fly" not in catalog.spells(5)
+    assert catalog.spell_level("notASpell") == 0
+
+
+def test_the_upgraders_are_hill_forts() -> None:
+    catalog = VcmiCatalog()
+    upgraders = catalog.upgraders()
+    assert upgraders
+    assert {ON.static_type(i.kind)[0] for i in upgraders} == {"hillFort"}
+    assert [i.kind for i in upgraders] == sorted({i.kind for i in upgraders})
+
+
+def test_a_utopia_keeps_a_garrison_and_a_sawmill_none() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.garrison("avsutop0") > 80000
+    assert catalog.garrison("AVSUTOP0") > 80000
+    assert catalog.garrison("avmsawg0") == 0.0
+    assert catalog.garrison("nothing") == 0.0

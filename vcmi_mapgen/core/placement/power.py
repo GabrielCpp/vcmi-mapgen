@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Payload, Reward
+from vcmi_mapgen.core.model import Payload, Reward, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 
 ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
@@ -12,6 +12,7 @@ ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
     "major": 10000,
     "relic": 20000,
 }
+SCROLL_POWER: Mapping[int, int] = {4: ARTIFACT_POWER["major"], 5: ARTIFACT_POWER["relic"]}
 EXPERIENCE_WEIGHT = 1.2
 FREE_BELOW = 1000
 STEEP_FROM = 7500
@@ -22,14 +23,16 @@ SPLIT = 0.71
 
 def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
     """The power of a prize, 0 for an object the rule gives none. An artifact, random or
-    named, has its class's power. A box with a reward has its gold, 1.2 times its experience
-    and the strength of its creatures."""
+    named, has its class's power. A scroll has the power of its spell's level. A box with a
+    reward has its gold, 1.2 times its experience and the strength of its creatures."""
     tier = catalog.artifact_tier(kind)
     if tier is not None:
         return ARTIFACT_POWER[tier]
     if isinstance(payload, Reward):
         stacks = sum(catalog.creature_strength(c) * n for c, n in payload.creatures)
         return round(payload.gold + EXPERIENCE_WEIGHT * payload.experience + stacks)
+    if isinstance(payload, Scroll):
+        return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
     return 0
 
 

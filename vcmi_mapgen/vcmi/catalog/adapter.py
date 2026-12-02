@@ -39,6 +39,7 @@ class VcmiCatalog:
         self._stacks: dict[str, str] | None = None
         self._artifact_kinds: dict[str, ArtifactTier] | None = None
         self._deciders: list[Identity] | None = None
+        self._upgraders: list[Identity] | None = None
 
     def _kept[T: Identity | str](self, items: list[T]) -> list[T]:
         if not self.enabled.banned:
@@ -133,6 +134,22 @@ class VcmiCatalog:
 
     def spells(self, level: int) -> list[str]:
         return self._kept([s for s in OB.spells_by_level(level) if s not in TB.FORBIDDEN_SPELLS])
+
+    def spell_level(self, spell: str) -> int:
+        return OB.spell_level(spell) or 0
+
+    def upgraders(self) -> list[Identity]:
+        if self._upgraders is None:
+            kinds = {anim for *_, anim in OB.iter_leaves() if self._is_upgrader(anim)}
+            self._upgraders = self._kept([OB.identity_of(k) for k in sorted(kinds)])
+        return self._upgraders
+
+    def _is_upgrader(self, animation: str) -> bool:
+        return OB.static_type(animation)[0] in TB.UPGRADER_TYPES
+
+    def garrison(self, kind: str) -> float:
+        stacks = TB.GARRISON_BY_TYPE.get(OB.static_type(kind)[0] or "", ())
+        return float(sum(self.creature_strength(c) * n for c, n in stacks))
 
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         names = [a for a in OB.artifacts_by_tier(tier) if a not in TB.FORBIDDEN_ARTIFACTS]

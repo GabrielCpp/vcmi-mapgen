@@ -67,7 +67,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       guards, sites, `place_one` and scatter. `stack.py` turns a guard level into the named
       creature and starting count of each guard the generator posts. `power.py` prices a prize in
       army strength, and `keeper.py` gives a prize its own `Keeper` guard when the front guard
-      leaves the price short.
+      leaves the price short. `late.py` names the prizes no seat may hold before day 40: a relic,
+      a scroll of a fifth-level spell and a place that upgrades an army.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
@@ -164,7 +165,8 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
 - **`Catalog` (`core/catalog.py`) is the only way the core learns about objects.**
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
-  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `deciders`, `terrain_name`.
+  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `deciders`, `upgraders`, `garrison`,
+  `terrain_name`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and

@@ -22,6 +22,7 @@ from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
 from vcmi_mapgen.core.placement.identity import pick_fixed_identity, pick_random_identity
 from vcmi_mapgen.core.placement.keeper import Keepers
+from vcmi_mapgen.core.placement.late import is_late
 from vcmi_mapgen.core.placement.rewards import creatures_of, pandora_reward
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 
@@ -106,13 +107,24 @@ def _payload(
     return None
 
 
+def _refused_late(target: PlaceTarget, spec: PlaceSpec, ident: Identity) -> bool:
+    """Whether `ident` is a late prize a target with no `keepers` cannot guard."""
+    if target.keepers is not None:
+        return False
+    payload = spec.payload
+    if payload is None and ident.type in target.catalog.types_with(Trait.SCROLL):
+        payload = Scroll(str(ident.subtype))
+    return is_late(target.catalog, ident.kind, payload)
+
+
 def _keep(keepers: Keepers | None, catalog: Catalog, o: PlacedObject) -> Payload | None:
     """The payload of `o` with its own guard set on, when the site gives prizes one and the
-    prize needs it. A box keeps its reward and takes the guard beside it."""
+    prize needs it. A box keeps its reward and a scroll its spell, and each takes the guard
+    beside it."""
     keeper = keepers.of(catalog, o) if keepers is not None else None
     if keeper is None:
         return o.payload
-    if isinstance(o.payload, Reward):
+    if isinstance(o.payload, Reward | Scroll):
         return replace(o.payload, keeper=keeper)
     return keeper if o.payload is None else o.payload
 
@@ -130,7 +142,7 @@ def place_one(target: PlaceTarget, spec: PlaceSpec, x: int, y: int) -> bool:
         or pick_random_identity(target.catalog, spec.purpose, rng, spec.art_share)
         or pick_fixed_identity(spec.pool or (), spec.purpose, target.st, rng)
     )
-    if ident is None:
+    if ident is None or _refused_late(target, spec, ident):
         return False
     if spec.purpose == Purpose.GUARD:
         cells = _guard_cells(target, spec, ident, x, y)

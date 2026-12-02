@@ -235,8 +235,9 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             return {**guarded, "rewardable": _rewardable(_reward(payload))}
         case Quest():
             return _quest(payload)
-        case Scroll(spell=spell):
-            return {"spell": spell}
+        case Scroll(spell=spell, keeper=keeper):
+            guarded = _keeper(keeper) if keeper is not None else {}
+            return {"spell": spell, **guarded}
         case Town():
             return dict(TOWN_OPTIONS)
         case Dwelling(town=(x, y, level)):
@@ -287,11 +288,14 @@ def _reward_of(options: dict[str, JsonValue], keeper: Keeper | None) -> Reward |
 
 
 def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
-    """The payload a pickup, a box or a monster carries in its `options`, the inverse of
-    `options_of` for those three. Any other object reads as None."""
+    """The payload a pickup, a scroll, a box or a monster carries in its `options`, the inverse
+    of `options_of` for those four. Any other object reads as None."""
     if not options or "quest" in options:
         return None
     keeper = _keeper_of(options)
+    spell = options.get("spell")
+    if isinstance(spell, str):
+        return Scroll(spell, keeper)
     if "rewardable" in options:
         return _reward_of(options, keeper)
     if keeper is not None:

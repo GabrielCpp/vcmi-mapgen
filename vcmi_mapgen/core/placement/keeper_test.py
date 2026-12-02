@@ -1,13 +1,15 @@
 """Tests for the own guard of a prize: what it needs, and how a placed prize takes it."""
 
+import math
 import random
 
 import pytest
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
-from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward
+from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward, Scroll
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.keeper import DECIDER_DAY, Keepers, keeper_of, keeper_strength
+from vcmi_mapgen.core.placement.late import LATE_DAY
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, price
 from vcmi_mapgen.core.placement.prizes import Hold, hold_prize
@@ -104,7 +106,7 @@ def test_a_placed_box_keeps_its_reward_and_takes_the_keeper_beside_it(catalog: C
 
 
 def test_the_keeper_draws_nothing_from_the_target_stream(catalog: Catalog) -> None:
-    ident = catalog.random_artifact("relic")
+    ident = catalog.random_artifact("major")
     spec = PlaceSpec(Purpose.REWARD_PICKUP, ident=ident, cache=True, interactive_only=True)
     plain, kept = _target(catalog, None, 7), _target(catalog, Keepers(Stacks.default(3)), 7)
     assert place_one(plain, spec, 4, 4) and place_one(kept, spec, 4, 4)
@@ -125,7 +127,7 @@ def test_a_held_prize_carries_the_front_strength_of_its_target(catalog: Catalog)
 
 @pytest.mark.parametrize("front", [0, 5])
 def test_a_hold_with_no_keepers_has_front_zero(catalog: Catalog, front: int) -> None:
-    ident = catalog.random_artifact("relic")
+    ident = catalog.random_artifact("major")
     spec = PlaceSpec(Purpose.REWARD_PICKUP, ident=ident, cache=True, interactive_only=True)
     target = _target(catalog, Keepers(Stacks.default(3), front) if front else None, 1)
     hold = hold_prize(target, spec, [(4, 4)])
@@ -145,9 +147,9 @@ def test_a_decider_with_no_front_guard_keeps_the_dated_strength(catalog: Catalog
     keeper = Keepers(stacks).of(catalog, _decider(catalog))
     assert keeper is not None
     head = catalog.creature_strength(keeper.creature)
-    dated = stacks.dated(DECIDER_DAY)
-    assert dated <= keeper.count * head < dated + head
-    assert dated > price(ARTIFACT_POWER["relic"])
+    held = max(stacks.dated(DECIDER_DAY), stacks.holding(LATE_DAY))
+    assert held <= keeper.count * head < held + head
+    assert held > price(ARTIFACT_POWER["relic"])
 
 
 def test_a_decider_keeps_its_share_whatever_stands_in_front(catalog: Catalog) -> None:
@@ -158,10 +160,80 @@ def test_a_decider_keeps_its_share_whatever_stands_in_front(catalog: Catalog) ->
     assert keeper.count * catalog.creature_strength(keeper.creature) >= SPLIT * dated
 
 
-def test_a_relic_that_is_no_decider_keeps_its_own_price(catalog: Catalog) -> None:
-    stacks = Stacks.default(3)
-    keeper = Keepers(stacks).of(catalog, _artifact(catalog, "relic"))
+def _scroll(catalog: Catalog, spell: str) -> PlacedObject:
+    return PlacedObject.at(
+        catalog.spell_scroll(spell), (3, 3), purpose=Purpose.REWARD_PICKUP, payload=Scroll(spell)
+    )
+
+
+def _late(catalog: Catalog) -> list[PlacedObject]:
+    return [_artifact(catalog, "relic"), _scroll(catalog, "titanBolt")]
+
+
+def _strength(catalog: Catalog, keeper: Keeper | None) -> float:
     assert keeper is not None
-    head = catalog.creature_strength(keeper.creature)
-    cost = price(ARTIFACT_POWER["relic"])
+    return catalog.creature_strength(keeper.creature) * keeper.count
+
+
+def test_a_late_prize_with_no_front_guard_keeps_the_holding_strength(catalog: Catalog) -> None:
+    stacks = Stacks.default(3)
+    holding = stacks.strength(stacks.ladder.holding(LATE_DAY))
+    assert holding > price(ARTIFACT_POWER["relic"])
+    for obj in _late(catalog):
+        assert _strength(catalog, Keepers(stacks).of(catalog, obj)) >= holding
+
+
+def test_a_late_prize_behind_a_front_guard_meets_the_holding_strength_together(
+    catalog: Catalog,
+) -> None:
+    stacks = Stacks.default(3)
+    holding = stacks.holding(LATE_DAY)
+    front = holding / 2
+    for obj in _late(catalog):
+        own = _strength(catalog, Keepers(stacks, front).of(catalog, obj))
+        assert math.hypot(front, own) >= holding
+
+
+def test_a_fourth_level_scroll_is_priced_as_a_major_artifact(catalog: Catalog) -> None:
+    stacks = Stacks.default(3)
+    keeper = Keepers(stacks).of(catalog, _scroll(catalog, "armageddon"))
+    cost = price(ARTIFACT_POWER["major"])
+    head = catalog.creature_strength(keeper.creature) if keeper else 0
+    assert keeper is not None
     assert cost <= keeper.count * head < cost + head
+
+
+def test_a_placed_fifth_level_scroll_keeps_its_spell_and_takes_a_keeper(
+    catalog: Catalog,
+) -> None:
+    ident = catalog.spell_scroll("titanBolt")
+    spec = PlaceSpec(Purpose.REWARD_PICKUP, ident=ident, interactive_only=True)
+    target = _target(catalog, Keepers(Stacks.default(3)), 1)
+    assert place_one(target, spec, 4, 4)
+    payload = target.objs[0].payload
+    assert isinstance(payload, Scroll)
+    assert payload.spell == "titanBolt"
+    assert payload.keeper is not None
+    assert keeper_of(target.objs[0]) == payload.keeper
+
+
+def test_a_target_with_no_keepers_refuses_a_late_prize_and_places_a_minor_one(
+    catalog: Catalog,
+) -> None:
+    target = _target(catalog, None, 1)
+    for ident in (catalog.random_artifact("relic"), catalog.spell_scroll("titanBolt")):
+        spec = PlaceSpec(Purpose.REWARD_PICKUP, ident=ident, interactive_only=True)
+        assert not place_one(target, spec, 4, 4)
+    assert not target.objs
+    assert not target.cover.claims
+    minor = PlaceSpec(
+        Purpose.REWARD_PICKUP, ident=catalog.random_artifact("minor"), interactive_only=True
+    )
+    assert place_one(target, minor, 4, 4)
+
+
+def test_an_object_with_a_garrison_reads_it_with_no_keeper(catalog: Catalog) -> None:
+    utopia = PlacedObject.at(catalog.identity_of("avsutop0"), (3, 3), purpose=Purpose.BANK)
+    assert keeper_strength(catalog, utopia) == catalog.garrison("avsutop0") > 80000
+    utopia.payload = Keeper("pikeman", 2)
+    assert keeper_strength(catalog, utopia) == catalog.garrison("avsutop0")

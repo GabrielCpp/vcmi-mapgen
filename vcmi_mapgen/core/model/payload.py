@@ -45,9 +45,10 @@ class Quest:
 
 @dataclass(frozen=True, slots=True)
 class Scroll:
-    """A spell scroll that teaches `spell`."""
+    """A spell scroll that teaches `spell`, with the `keeper` that guards it."""
 
     spell: str
+    keeper: Keeper | None = None
 
 
 @dataclass(frozen=True, slots=True)

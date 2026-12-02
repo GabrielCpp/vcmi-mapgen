@@ -59,6 +59,10 @@ class Stacks:
         prize that decides the game until then."""
         return self.ladder.army.at(day) / RATIO
 
+    def holding(self, day: int) -> float:
+        """The strength of the least guard no seat beats before `day`."""
+        return self.strength(self.ladder.holding(day))
+
     def starting_strength(self, level: int) -> float:
         """The strength a stack of a level has when the match starts."""
         return self.strength(level) / WEEKLY_GROWTH ** (self.ladder.days(level) // DAYS_PER_WEEK)

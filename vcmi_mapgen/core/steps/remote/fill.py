@@ -20,6 +20,7 @@ from vcmi_mapgen.core.model import Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement.fallback import smaller
+from vcmi_mapgen.core.placement.late import late_guard
 from vcmi_mapgen.core.placement.site import LevelField, SiteZone, ZoneFooting, ZoneSite
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.landmarks import (
@@ -138,7 +139,8 @@ def stand_remote(
         footing = ZoneFooting(mine=kind.purpose == Purpose.MINE)
         first = rng.choice(pool)
         for ident in (first, *smaller(site, pool, first)):
-            obj = site.place(kind.purpose, ident, tiles, footing)
+            guard = late_guard(site.catalog, site.stacks, ident)
+            obj = site.place(kind.purpose, ident, tiles, footing, guard)
             if obj is not None:
                 return obj
     for ident in _piles(site, terrain, rng):

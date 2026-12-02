@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Reward, Role
+from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Reward, Role, Scroll
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -124,7 +124,8 @@ def test_map_owners_ranks_each_owner_among_the_sorted_colours(tmp_path: Path) ->
 
 def test_payload_of_reads_what_options_of_wrote() -> None:
     reward = Reward(500, 30, (("pikeman", 4),), Keeper("griffin", 9))
-    for payload in (Guard(7), Keeper("angel", 3), reward, Reward(gold=900)):
+    scrolls = (Scroll("titanBolt", Keeper("angel", 3)), Scroll("titanBolt"))
+    for payload in (Guard(7), Keeper("angel", 3), reward, Reward(gold=900), *scrolls):
         loaded = payload_of(options_of(payload))
         assert loaded == payload
 

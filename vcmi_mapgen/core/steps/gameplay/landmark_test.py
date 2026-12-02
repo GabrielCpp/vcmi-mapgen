@@ -21,6 +21,7 @@ from vcmi_mapgen.core.steps.gameplay.landmark import (
     PatchFooting,
     dragon_order,
     place_dragon,
+    place_landmark,
     place_landmarks,
 )
 
@@ -113,3 +114,22 @@ def test_the_dragon_patch_takes_a_dragon_behind_a_top_guard(catalog: Catalog) ->
     assert (catalog.dwelling_level(dwelling.kind) or 0) > TOP_TIER
     guards = [o for o in site.objs if o.purpose == Purpose.GUARD]
     assert [catalog.creature_level(g.kind) for g in guards] == [TOP_TIER]
+
+
+def test_an_upgrader_stands_behind_a_guard_and_another_stat_building_stands_free(
+    catalog: Catalog,
+) -> None:
+    upgraders = {i.kind for i in catalog.upgraders()}
+    wide = frozenset((x, y) for x in range(2, 14) for y in range(2, 14))
+    patch = Accent(1, Terrain.GRASS, wide)
+    seen: dict[bool, int] = {True: 0, False: 0}
+    for seed in range(120):
+        site = _site(catalog)
+        obj = place_landmark(site, patch, "grass", random.Random(seed))
+        if obj is None or obj.purpose != Purpose.STAT_PERMANENT:
+            continue
+        late = obj.kind in upgraders
+        guards = [o for o in site.objs if o.purpose == Purpose.GUARD]
+        assert bool(guards) == late
+        seen[late] += 1
+    assert seen[True] and seen[False]

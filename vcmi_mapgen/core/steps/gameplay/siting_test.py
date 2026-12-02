@@ -5,9 +5,13 @@ from typing import ClassVar, cast, final, override
 import numpy as np
 from numpy.typing import NDArray
 
+from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
-from vcmi_mapgen.core.placement.site import ZoneSite
+from vcmi_mapgen.core.model.terrain import Terrain
+from vcmi_mapgen.core.placement.late import LATE_DAY
+from vcmi_mapgen.core.placement.site import LevelField, OpenFooting, SiteZone, ZoneSite
+from vcmi_mapgen.core.priors.gameplay import TerrainStats
 from vcmi_mapgen.core.priors.spacing import SpacingFit, SpacingPriors
 from vcmi_mapgen.core.reading.families import dwelling_family, family_purpose
 from vcmi_mapgen.core.reading.repeats import Kind, Spot, kind_key
@@ -25,6 +29,8 @@ from vcmi_mapgen.core.steps.gameplay.siting import (
     owner,
 )
 from vcmi_mapgen.core.steps.gameplay.spacing import SpotWeight
+
+_ST = TerrainStats(0, {}, {}, {}, {}, {}, [], [], [], 0.0, {})
 
 
 def test_the_first_player_to_arrive_owns_a_tile() -> None:
@@ -295,3 +301,25 @@ def test_the_spread_path_lands_away_from_a_copy_more_often_than_a_uniform_draw()
 def _law(kind: Kind) -> SpotWeight:
     fit = SpacingFit("gamma", (3.0, 0.5), 100, 0.3, 1.4, 3.0, 0.0, 0.5)
     return SpotWeight(SpacingPriors({kind_key(kind): fit}), {kind: 2}, {0: 40})
+
+
+def test_an_upgrader_stands_behind_the_holding_guard_whatever_guard_was_drawn(
+    catalog: Catalog,
+) -> None:
+    ts = frozenset((x, y) for x in range(16) for y in range(16))
+    grid = [[int(Terrain.GRASS)] * 16 for _ in range(16)]
+    zone = SiteZone("grass", _ST, ts, frozenset(), frozenset({(0, 0)}), ts, ts)
+    site = ZoneSite(catalog, 1, zone, LevelField.build(0, grid, []), 3)
+    siting = Siting(
+        [site], Picker(catalog, random.Random(0)), lambda d: d, random.Random(0), Reach(0)
+    )
+    fort = next(i for i in catalog.upgraders() if catalog.allowed_on(i.kind, "grass"))
+    how = (False, OpenFooting, 0)
+    obj = siting._try(  # pyright: ignore[reportPrivateUsage]
+        Purpose.STAT_PERMANENT, site, [(0, 0)], Pick(fort, [fort]), how
+    )
+    assert obj is not None
+    holding = site.stacks.ladder.holding(LATE_DAY)
+    guards = [o for o in site.objs if o.purpose == Purpose.GUARD]
+    assert [catalog.creature_level(g.kind) for g in guards] == [holding]
+    assert siting.held == [(Purpose.STAT_PERMANENT, obj, holding)]

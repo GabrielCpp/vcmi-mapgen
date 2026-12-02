@@ -2,12 +2,13 @@
 
 from typing import final
 
-from vcmi_mapgen.core.model import Guard, Keeper, Reward
+from vcmi_mapgen.core.model import Guard, Keeper, Reward, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, front_floor, power, price
 
 KINDS: dict[str, ArtifactTier] = {"avarnd3": "major", "avawolf": "treasure"}
 HEADS = {"pikeman": 80, "griffin": 351}
+SPELLS = {"titanBolt": 5, "armageddon": 4, "haste": 1}
 
 
 @final
@@ -18,8 +19,11 @@ class _Catalog:
     def creature_strength(self, creature: str) -> int:
         return HEADS.get(creature, 0)
 
+    def spell_level(self, spell: str) -> int:
+        return SPELLS.get(spell, 0)
 
-def _power(kind: str, payload: Guard | Keeper | Reward | None = None) -> int:
+
+def _power(kind: str, payload: Guard | Keeper | Reward | Scroll | None = None) -> int:
     return power(_Catalog(), kind, payload)  # pyright: ignore[reportArgumentType]
 
 
@@ -71,3 +75,10 @@ def test_a_front_stack_meets_the_price_of_a_small_prize_and_a_share_of_a_big_one
     assert front_floor(ARTIFACT_POWER["minor"]) == 4000
     assert front_floor(ARTIFACT_POWER["major"]) == SPLIT * 11500
     assert front_floor(ARTIFACT_POWER["relic"]) == SPLIT * 31500
+
+
+def test_a_scroll_has_the_power_of_its_spell_level() -> None:
+    assert _power("avascrl0", Scroll("titanBolt")) == ARTIFACT_POWER["relic"]
+    assert _power("avascrl0", Scroll("armageddon")) == ARTIFACT_POWER["major"]
+    assert _power("avascrl0", Scroll("haste")) == 0
+    assert _power("avascrl0", Scroll("unknown")) == 0
