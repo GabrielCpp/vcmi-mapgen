@@ -7,6 +7,8 @@ from vcmi_mapgen.core.reading.accounts import (
     MINE,
     PICKUP,
     PILE,
+    TOWN,
+    TOWN_GOLD,
     Income,
     plain_gold,
     share,
@@ -91,3 +93,25 @@ def test_incomes_price_a_dealt_pile_by_its_amount_and_a_plain_one_by_the_mean() 
     ]
     plain = town_incomes(catalog, state, [em], LADDER, plain=True)
     assert plain[1].once == 750
+
+
+def test_a_neutral_town_pays_the_seat_that_reaches_it_first() -> None:
+    state = MapState(size=80)
+    state.objs = [_object("avctown", Purpose.TOWN, 6)]
+    maps = [effort_map(grid_route(["." * 80]), [Spot(0, x, 0)], TOLL) for x in (0, 79)]
+    incomes = town_incomes(pile_catalog(), state, maps, LADDER)
+    assert [(i.once, i.daily, i.kind) for i in incomes] == [(0, TOWN_GOLD, TOWN)]
+    first = min(d for d in incomes[0].days if d is not None)
+    assert town_account(incomes, 40, 2) == (TOWN_GOLD * (40 - first), 0)
+
+
+def test_a_home_town_pays_nothing() -> None:
+    home = _object("avctown", Purpose.TOWN, 2)
+    state = MapState(size=16)
+    state.objs = [home, _object("avctown", Purpose.TOWN, 6)]
+    state.player_towns = [home]
+    em = effort_map(grid_route(["." * 16]), [Spot(0, 0, 0)], TOLL)
+    incomes = town_incomes(pile_catalog(), state, [em], LADDER)
+    assert [i.kind for i in incomes] == [TOWN]
+    first = min(d for d in incomes[0].days if d is not None)
+    assert town_account(incomes, 40, 1) == (TOWN_GOLD * (40 - first),)

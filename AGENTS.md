@@ -91,7 +91,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`repeats.py`), and reads each copy's nearest-copy distance as the normalised u that the spacing prior fits. It reads the value each player claims first within 5, 10, 20 and 40
       hero-days, against the best player's (`claimed.py`, where `keeper_days` adds a prize's own guard to a door's toll). It reads the free land far from
       every object worth the walk (`remote.py`). It reads each seat's town account, the gold it can have by days 14, 28 and 40
-      with resources counted as gold (`accounts.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
+      with resources counted as gold and a neutral town as a town hall's pay (`accounts.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
     - `steps/terrain_gen/`: the places terrain model. It grows the place shapes on
       the land, chooses the homes and the roles on them, and paints each place. `palette.py` groups the places of the places model into
       palette regions, one dominant terrain each. A `TerritoryFront` draws the layout, homes and

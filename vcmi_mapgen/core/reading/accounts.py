@@ -1,9 +1,11 @@
 """The town account: the gold each seat can have by a given day, counting resources as gold.
 
-A mine pays its yield each day after the seat reaches it. A resource pile, a chest, a campfire
-and a gold box pay once on the day it is reached. The plan that deals the piles and the report
-that reads the finished map both price through this module, so they price alike. An object
-counts for the seats that reach it first, the same tie rule as `claimed`."""
+A mine pays its yield each day after the seat reaches it. A neutral town pays a town
+hall's gold each day after the seat reaches it, and a seat's own home town counts for nothing.
+A resource pile, a chest, a campfire and a gold box pay once on the day it is reached.
+The plan that deals the piles and the report that reads the finished map both price through
+this module, so they price alike. An object counts
+for the seats that reach it first, the same tie rule as `claimed`."""
 
 from __future__ import annotations
 
@@ -25,6 +27,10 @@ HORIZON = 40
 MINE = "from-mine"
 PILE = "from-pile"
 PICKUP = "from-pickup"
+TOWN = "from-town"
+TOWN_GOLD = 1000
+"""The gold a neutral town pays a day, a town hall's pay, set after three computer games to day
+28 on seeds 3, 7 and 8."""
 GOLD_PER: Mapping[Resource, int] = {
     Resource.WOOD: 250,
     Resource.ORE: 250,
@@ -40,7 +46,7 @@ GOLD_PER: Mapping[Resource, int] = {
 class Income:
     """What one object pays a seat: ``once`` gold on the day it is reached and ``daily`` gold
     each day after, with the days each seat needs to reach it, None for a seat that never
-    does. ``kind`` is MINE, PILE or PICKUP."""
+    does. ``kind`` is MINE, TOWN (a neutral town), PILE or PICKUP."""
 
     once: int
     daily: int
@@ -73,6 +79,8 @@ def _pay(
     if (found := catalog.mine_yield(o_kind)) is not None:
         resource, amount = found
         return (0, amount * GOLD_PER[resource], MINE) if resource in GOLD_PER else None
+    if purpose == Purpose.TOWN:
+        return 0, TOWN_GOLD, TOWN
     if purpose == Purpose.RESOURCE_PILE:
         return _pile_gold(catalog, o_kind, payload, plain), 0, PILE
     if isinstance(payload, Reward) and payload.gold > 0:
@@ -89,11 +97,15 @@ def town_incomes(
     ladder: Ladder,
     plain: bool = False,
 ) -> list[Income]:
-    """One income per mine, resource pile, chest, campfire and gold box some seat of ``maps``
-    reaches. A pile carrying a `Pile` pays that amount unless ``plain`` is set, which prices
-    every pile at the mean the game rolls."""
+    """One income per mine, neutral town, resource pile, chest, campfire and gold box some seat
+    of ``maps`` reaches. A seat's home town, one of ``state.player_towns``, pays nothing. A pile
+    carrying a `Pile` pays that amount unless ``plain`` is set, which prices every pile at the
+    mean the game rolls."""
     out: list[Income] = []
+    homes = {(h.level, h.x, h.y) for h in state.player_towns}
     for o in state.objs:
+        if (o.level, o.x, o.y) in homes:
+            continue
         pay = _pay(catalog, o.kind, o.purpose, o.payload, plain)
         if pay is None:
             continue

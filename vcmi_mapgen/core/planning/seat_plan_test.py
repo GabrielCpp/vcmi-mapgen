@@ -108,6 +108,14 @@ def test_the_plan_prices_the_mines_each_seat_reaches_first() -> None:
     assert plan.seat_at(0, 1, 0) == 0
 
 
+def test_the_plan_counts_a_neutral_town_in_the_mine_rows() -> None:
+    state = MapState(size=80)
+    state.objs = [PlacedObject(2, 0, 0, Purpose.TOWN, "avctown", FOOT)]
+    zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    assert plan.mines[-1][0] > 0 and plan.mines[-1][1] == 0
+
+
 FOOT = CATALOG.identity_of("avtgold0").footprint
 
 

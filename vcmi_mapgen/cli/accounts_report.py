@@ -23,6 +23,7 @@ from vcmi_mapgen.core.reading.accounts import (
     MINE,
     PICKUP,
     PILE,
+    TOWN,
     Income,
     share,
     town_account,
@@ -111,7 +112,7 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
     dealt_incomes = town_incomes(catalog, state, maps, ladder)
     split = {
         name: town_account([i for i in dealt_incomes if i.kind == kind], HORIZON, seats)
-        for name, kind in (("mine", MINE), ("pile", PILE), ("pickup", PICKUP))
+        for name, kind in (("mine", MINE), ("pile", PILE), ("pickup", PICKUP), ("town", TOWN))
     }
     found = town_account([i for i in plain if i.kind == PILE], HORIZON, seats)
     dealt, missed = _missed(catalog, state, maps, ladder, plan)

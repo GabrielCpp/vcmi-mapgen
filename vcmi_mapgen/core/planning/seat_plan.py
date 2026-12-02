@@ -25,6 +25,7 @@ from vcmi_mapgen.core.reading.accounts import (
     ACCOUNT_DAYS,
     HORIZON,
     MINE,
+    TOWN,
     plain_gold,
     town_account,
     town_incomes,
@@ -43,8 +44,9 @@ type Grid = Sequence[Sequence[int]]
 @dataclass(frozen=True, slots=True)
 class SeatPlan:
     """What each seat is dealt, made by the loot step once its guards stand. No later step
-    writes to it. ``mines`` holds one row per day of ACCOUNT_DAYS, each the mine account of
-    every seat, and ``factor`` aims each seat at the mean account over those days."""
+    writes to it. ``mines`` holds one row per day of ACCOUNT_DAYS, each the account of the mines and
+    the neutral towns of every seat, and ``factor`` aims each seat at the mean account over those
+    days."""
 
     first: Mapping[int, Grid] = field(default_factory=dict[int, Grid])
     mines: tuple[tuple[int, ...], ...] = ()
@@ -152,9 +154,9 @@ def seat_plan(
     zones: Iterable[ForecastZone],
 ) -> SeatPlan:
     """The plan for the map as it stands once the loot step's guards stand. The ``mines`` rows count
-    the mines alone, whatever piles and pickups already stand."""
+    the mines and the neutral towns, whatever piles and pickups already stand."""
     first = first_seats(maps, HORIZON)
-    incomes = [i for i in town_incomes(catalog, state, maps, ladder) if i.kind == MINE]
+    incomes = [i for i in town_incomes(catalog, state, maps, ladder) if i.kind in (MINE, TOWN)]
     mines = tuple(town_account(incomes, day, len(maps)) for day in ACCOUNT_DAYS)
     piles = pile_forecast(zones, first, len(maps), plain_gold(catalog, None))
     return SeatPlan(first, mines, piles, pile_factors(mines, piles))

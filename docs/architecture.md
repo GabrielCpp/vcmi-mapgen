@@ -113,7 +113,7 @@ it as the prize's guards, `vcmi.options.payload_of` reads it back, and `claims_o
 ## Seat accounts
 
 `core/reading/accounts.py` gives each seat a town account, the gold it can have by days 14, 28 and
-40 with resources counted as gold. `core/planning/seat_plan.py` makes one `SeatPlan`, which the loot step
+40 with resources counted as gold and a neutral town as a town hall's pay. `core/planning/seat_plan.py` makes one `SeatPlan`, which the loot step
 provides once its guards stand. It forecasts the seat first to each tile within 40 days and sets a factor per seat, from 0.75
 to 3, that `core/placement/pile.py` applies to the amount of each resource pile on that land. The
 amount travels as a `Pile` payload, which `vcmi.options` writes and `vcmi.load` reads back. The
