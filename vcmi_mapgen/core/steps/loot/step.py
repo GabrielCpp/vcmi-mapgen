@@ -37,6 +37,7 @@ from vcmi_mapgen.core.steps.loot import pickups as PK
 from vcmi_mapgen.core.steps.loot import pocket_plan as PP
 from vcmi_mapgen.core.steps.loot import quests as QU
 from vcmi_mapgen.core.steps.loot.army import SeatArmy, place_seat_army
+from vcmi_mapgen.core.steps.loot.home import PayDecision, Reach, pay_home_towns
 from vcmi_mapgen.core.steps.loot.lands import SeatContext, SeatLand
 from vcmi_mapgen.core.steps.loot.pockets import access_tiles, occupied_tiles
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
@@ -206,7 +207,7 @@ class LootStep(PipelineStep):
 
     def _seat_plan(
         self, catalog: Catalog, map_state: MapState, held: Sequence[HeldPrize]
-    ) -> SeatPlan:
+    ) -> tuple[SeatPlan, Reach]:
         view = MapState(
             size=map_state.size,
             terrain=map_state.terrain,
@@ -217,7 +218,8 @@ class LootStep(PipelineStep):
         maps = player_maps(catalog, view, self.priors.effort.toll)
         ladder = Ladder(self.priors.effort.toll, self.priors.army)
         zones = tuple(forecast_zones(self._zone_plan.levels, self.priors.gameplay[0]))
-        return seat_plan(catalog, view, maps, ladder, Forecast(zones, (*self._cutoff, *held)))
+        forecast = Forecast(zones, (*self._cutoff, *held))
+        return seat_plan(catalog, view, maps, ladder, forecast), Reach(maps, ladder)
 
     def _lands(self, map_state: MapState) -> list[SeatLand]:
         by_level = map_state.objs_by_level(self._zone_records)
@@ -243,10 +245,11 @@ class LootStep(PipelineStep):
         map_state: MapState,
         held: Sequence[HeldPrize],
         used_artifacts: set[str],
-    ) -> tuple[QU.SeatHuts, SeatArmy, SeatPlan]:
+    ) -> tuple[QU.SeatHuts, SeatArmy, SeatPlan, tuple[PayDecision, ...]]:
         """Make the seat plan, stand each owed seat's hut, boxes and joining stack, deal the
-        piles by the plan and add the step's objects to the map."""
-        plan = self._seat_plan(catalog, map_state, held)
+        piles by the plan, add the step's objects to the map and set the pay of each seat's home
+        town."""
+        plan, reach = self._seat_plan(catalog, map_state, held)
         self._ctx.provide(plan)
         lands = self._lands(map_state)
         stacks = Stacks.of(self.priors, self.seed)
@@ -260,7 +263,8 @@ class LootStep(PipelineStep):
         pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
         deal_piles(catalog, plan, self.objs, pool, self.seed)
         map_state.add_objs(self.objs)
-        return huts, army, plan
+        pays = pay_home_towns(catalog, map_state, plan, reach, (*self._cutoff, *held))
+        return huts, army, plan, pays
 
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
@@ -288,7 +292,7 @@ class LootStep(PipelineStep):
             quests.extend(fill.quests)
             decisions.extend(fill.decisions)
 
-        huts, army, plan = self._deal(catalog, map_state, held, seerhut_artifacts)
+        huts, army, plan, pays = self._deal(catalog, map_state, held, seerhut_artifacts)
         quests.extend(huts.quests)
         short = tuple(army.short.get(seat, 0) for seat in range(len(plan.army_owed)))
         self._ctx.provide(
@@ -300,5 +304,6 @@ class LootStep(PipelineStep):
                 tuple(huts.no_room),
                 tuple(army.decisions),
                 short,
+                pays,
             )
         )

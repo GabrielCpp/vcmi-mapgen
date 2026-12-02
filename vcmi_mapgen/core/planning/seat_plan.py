@@ -40,6 +40,12 @@ from vcmi_mapgen.core.reading.hero import held_incomes, hero_incomes
 PILE_FILL = 3.6
 """The piles a seat reaches first hold this many times the open-field scatter's density, read on
 seeds 1 to 8 at size 72 with four seats."""
+SCATTER_FILL = 1.0
+"""The piles the scatter step adds on a seat's first tiles, in times the open-field scatter's
+density: the least of 13 maps, seeds 1 to 8 at size 72 with four seats, 1 and 2 at size 108
+with six and 1 to 3 at size 36 with two. Their median is 1.8 and one seat's land held 2.5,
+since the scatter places between a third and all of the piles it aims for. The pay of a home
+town counts the least, so a miss most often pays a short seat more than its gap."""
 LEAN = 0.75
 RICH = 3.0
 HUT_CAP = 16000
@@ -167,6 +173,31 @@ def pile_factors(mines: Sequence[Sequence[int]], piles: Sequence[float]) -> tupl
             gap[seat] += (mean - a) / len(mines)
     return tuple(
         1.0 if p <= 0 else min(RICH, max(LEAN, 1 + g / p)) for g, p in zip(gap, piles, strict=True)
+    )
+
+
+def _reached(mine: NDArray[np.bool_], totals: NDArray[np.float64]) -> tuple[float, ...]:
+    tiles = int(np.count_nonzero(mine))
+    if tiles == 0:
+        return (0.0,) * len(ACCOUNT_DAYS)
+    return tuple(int(np.count_nonzero(mine & (totals <= day))) / tiles for day in ACCOUNT_DAYS)
+
+
+def scatter_forecast(plan: SeatPlan, maps: Sequence[EffortMap]) -> tuple[tuple[float, ...], ...]:
+    """One row per day of ACCOUNT_DAYS: per seat, the gold of the piles the scatter step is
+    forecast to add on the tiles the seat is first on, as the seat's factor deals them. The
+    seat's forecast piles at SCATTER_FILL are spread evenly over those tiles, and a day counts
+    the tiles the seat reaches by it."""
+    seats = len(plan.piles)
+    if not maps or not plan.first:
+        return tuple((0.0,) * seats for _ in ACCOUNT_DAYS)
+    grids = [plan.first[level] for level in maps[0].flat.levels]
+    first = cast("NDArray[np.int64]", np.array(grids).reshape(-1))
+    shares = [_reached(np.equal(first, seat), maps[seat].totals()) for seat in range(seats)]
+    whole = [p / PILE_FILL * SCATTER_FILL * f for p, f in zip(plan.piles, plan.factor, strict=True)]
+    return tuple(
+        tuple(w * share[i] for w, share in zip(whole, shares, strict=True))
+        for i in range(len(ACCOUNT_DAYS))
     )
 
 

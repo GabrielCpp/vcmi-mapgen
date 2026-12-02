@@ -31,6 +31,7 @@ from vcmi_mapgen.core.model.payload import (
     Reward,
     Scroll,
     Town,
+    TownPay,
 )
 
 __all__ = [
@@ -60,6 +61,7 @@ __all__ = [
     "Tile",
     "TileView",
     "Town",
+    "TownPay",
     "Zone",
     "footprint",
 ]

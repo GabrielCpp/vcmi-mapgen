@@ -1,10 +1,20 @@
-from vcmi_mapgen.core.model import Footprint, MapState, Pile, PlacedObject, Reward, Role
+from vcmi_mapgen.core.model import (
+    Footprint,
+    MapState,
+    Pile,
+    PlacedObject,
+    Reward,
+    Role,
+    Town,
+    TownPay,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.placement.pile_test import pile_catalog
 from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
 from vcmi_mapgen.core.reading.accounts import (
     MINE,
+    PAY,
     PICKUP,
     PILE,
     TOWN,
@@ -115,3 +125,18 @@ def test_a_home_town_pays_nothing() -> None:
     assert [i.kind for i in incomes] == [TOWN]
     first = min(d for d in incomes[0].days if d is not None)
     assert town_account(incomes, 40, 1) == (TOWN_GOLD * (40 - first),)
+
+
+def test_a_home_pay_counts_its_resources_for_its_seat_alone_and_plain_leaves_it_out() -> None:
+    """Defect caught: a pay counts for both seats, or the before reading cannot leave it out."""
+    homes = [_object("avctown", Purpose.TOWN, x) for x in (0, 79)]
+    homes[1].payload = Town((TownPay(8, (("wood", 4), ("gold", 100))), TownPay(15, (), (1, 1, 1))))
+    state = MapState(size=80)
+    state.objs = list(homes)
+    state.player_towns = homes
+    maps = [effort_map(grid_route(["." * 80]), [Spot(0, x, 0)], TOLL) for x in (0, 79)]
+    incomes = town_incomes(pile_catalog(), state, maps, LADDER)
+    assert [(i.once, i.daily, i.kind, i.days) for i in incomes] == [(1100, 0, PAY, (None, 8))]
+    assert town_account(incomes, 14, 2) == (0, 1100)
+    assert town_account(incomes, 7, 2) == (0, 0)
+    assert town_incomes(pile_catalog(), state, maps, LADDER, plain=True) == []

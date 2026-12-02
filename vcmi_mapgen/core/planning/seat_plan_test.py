@@ -9,6 +9,7 @@ from vcmi_mapgen.core.planning.seat_plan import (
     LEAN,
     PILE_FILL,
     RICH,
+    SCATTER_FILL,
     Forecast,
     ForecastZone,
     SeatPlan,
@@ -18,6 +19,7 @@ from vcmi_mapgen.core.planning.seat_plan import (
     hero_owed,
     pile_factors,
     pile_forecast,
+    scatter_forecast,
     seat_plan,
 )
 from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
@@ -195,3 +197,18 @@ def test_the_plan_counts_a_dwelling_in_the_army_rows_of_the_seat_that_reaches_it
     plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast(()))
     assert len(plan.army) == 3 and plan.army[-1][0] > 0 and plan.army[-1][1] == 0
     assert plan.army_owed[0] == 0 and plan.army_owed[1] > 0
+
+
+def test_the_scatter_forecast_counts_the_tiles_a_seat_reaches_by_each_day() -> None:
+    """Defect caught: the piles to come are counted whole on day 14, though a guard holds most
+    of the seat's land until later."""
+    route = grid_route(["." * 80], {(20, 0): 5})
+    maps = [effort_map(route, [Spot(0, 0, 0)], TOLL)]
+    plan = SeatPlan(first_seats(maps, 40), piles=(PILE_FILL * 1000,), factor=(2.0,))
+    early, mid, late = scatter_forecast(plan, maps)
+    assert late == (SCATTER_FILL * 2000,)
+    assert 0 < early[0] < mid[0] == late[0]
+
+
+def test_the_scatter_forecast_is_nothing_without_a_plan() -> None:
+    assert scatter_forecast(SeatPlan(), _maps(0, 79)) == ((), (), ())

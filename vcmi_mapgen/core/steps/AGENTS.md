@@ -75,6 +75,7 @@ A step draws each identity from the catalog for its zone's terrain, but a zone m
 tiles of another terrain: the places model paints accents and transitions inside a zone. So
 every solid cell is also checked against its own tile's terrain with
 `core.placement.ground.stands` before the object is kept. A group that fails part way rolls the cover back to its `mark()`. Only `VegetationStep` may raise, when it walls off a pocket.
+The loot step also sets the `Town` pay of each seat's home town, which the gameplay step placed, because the seat plan exists only once the loot guards stand.
 
 The step that places a guarded object also places its monster. No guard stands within
 Chebyshev 2 of another (`core.placement.guards.guard_spaced`), so no later pass deletes

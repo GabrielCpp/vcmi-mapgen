@@ -6,6 +6,7 @@ from typing import cast
 from vcmi_mapgen.cli.accounts_report import (
     ArmyReading,
     HeroReading,
+    HomeReading,
     MapAccounts,
     SeatHut,
     first_seat,
@@ -13,6 +14,7 @@ from vcmi_mapgen.cli.accounts_report import (
     text_lines,
 )
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
+from vcmi_mapgen.core.steps.loot.home import PayDecision
 
 READING = MapAccounts(
     3,
@@ -41,6 +43,11 @@ READING = MapAccounts(
         (1, 0),
     ),
     ArmyReading({14: (0, 1000), 28: (0, 2000), 40: (0, 5000)}, (0, 2900), (0, 100), (0, 2), (0, 1)),
+    HomeReading(
+        (PayDecision(0, 8, (("gold", 50),), (), 50, 0), PayDecision(0, 15, (), (3, 3, 3), 0, 300)),
+        {14: (100, 200), 28: (400, 600), 40: (700, 1000)},
+        {14: (0, 1000), 28: (0, 2000), 40: (0, 4000)},
+    ),
 )
 
 
@@ -97,3 +104,16 @@ def test_the_army_rows_and_the_sum_of_the_three_accounts_are_reported() -> None:
     lines = text_lines(READING)
     assert any("army seat 1 owed 3000 stood 2900 short 100 boxes 2 joiners 1" in x for x in lines)
     assert sum(x.startswith("  sum day") for x in lines) == 3
+
+
+def test_the_home_pays_are_reported_beside_the_floor() -> None:
+    """Defect caught: the report counts the home pay in the accounts but never shows it."""
+    got = cast("dict[str, object]", json.loads(json_line(READING)))
+    assert got["seats"] == 2 and got["floor"] == 0.5
+    assert got["pay_resources"] == {"14": [50, 0], "28": [50, 0], "40": [50, 0]}
+    assert got["pay_creatures"] == {"14": [0, 0], "28": [300, 0], "40": [300, 0]}
+    assert got["sum_unpaid"] == {"14": [100, 5200], "28": [400, 8600], "40": [700, 14000]}
+    assert got["town_unpaid"] == {"14": [100, 200], "28": [400, 600], "40": [700, 1000]}
+    lines = text_lines(READING)
+    assert "  pay seat 0 days 8 15 resources worth 50 creatures strength 300" in lines
+    assert any("before the home pay [100, 5200]" in x and "floor 0.5" in x for x in lines)

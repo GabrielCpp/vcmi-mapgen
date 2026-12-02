@@ -13,17 +13,20 @@ from vcmi_mapgen.core.model import (
     Quest,
     Reward,
     Role,
+    Town,
+    TownPay,
 )
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
-from vcmi_mapgen.core.reading.accounts import town_account
-from vcmi_mapgen.core.reading.army import DWELLING, JOIN, army_incomes
+from vcmi_mapgen.core.reading.accounts import PAY, town_account
+from vcmi_mapgen.core.reading.army import DWELLING, JOIN, army_incomes, level_strengths
 from vcmi_mapgen.core.reading.effort_test import TOLL, seat_maps
 from vcmi_mapgen.core.reading.hero import BOX, EVENT, HUT
 
 LADDER = Ladder(TOLL, ArmyCurve())
 FOOT = Footprint.one(Role.VISIT)
 HEADS = {"pikeman": 80, "griffin": 350}
+BASES = {"rd1": 50, "rd2": 100, "rd3": 200}
 
 
 class ArmyCatalog:
@@ -37,7 +40,10 @@ class ArmyCatalog:
         return 700 if kind == "avdwell" else 0
 
     def dwelling_one(self, kind: str) -> int:
-        return 100 if kind == "avdwell" else 0
+        return BASES.get(kind, 100 if kind == "avdwell" else 0)
+
+    def random_dwelling(self, level: int) -> Identity:
+        return Identity(None, None, f"rd{level}", FOOT)
 
     def garrison(self, _kind: str) -> float:
         return 0.0
@@ -135,3 +141,19 @@ def test_a_guarded_dwelling_pays_later_than_a_free_one() -> None:
 def test_an_object_that_is_no_dwelling_and_pays_no_creature_adds_nothing() -> None:
     other = _object("avmine", 6, None, Purpose.MINE)
     assert army_incomes(CATALOG, _state(other), seat_maps(), LADDER) == []
+
+
+def _home(town: PlacedObject, *pays: TownPay) -> PlacedObject:
+    town.payload = Town(pays)
+    return town
+
+
+def test_a_home_pay_counts_its_creatures_for_its_seat_alone_and_leaves_with_the_bound() -> None:
+    """Defect caught: the pay counts for both seats or cannot be left out of the army."""
+    state = _state()
+    _ = _home(state.player_towns[1], TownPay(8, (("gold", 9),), (4, 2, 1), (1, 2, 3)), TownPay(15))
+    assert level_strengths(CATALOG) == (50, 100, 200)
+    incomes = army_incomes(CATALOG, state, seat_maps(), LADDER)
+    assert [(i.once, i.daily, i.kind, i.days) for i in incomes] == [(600, 0, PAY, (None, 8))]
+    assert _account(state) == (0, 600)
+    assert _account(state, with_bound=False) == (0, 0)

@@ -82,9 +82,23 @@ class Scroll:
 
 
 @dataclass(frozen=True, slots=True)
+class TownPay:
+    """One pay of a seat's home town on `day`: the resources by name with their amounts, the
+    creatures per town level from level 1, and the town levels whose dwelling is built first."""
+
+    day: int
+    resources: tuple[tuple[str, int], ...] = ()
+    creatures: tuple[int, ...] = ()
+    raises: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Town:
     """A starting town: fort, tavern and the first two dwellings built, every core spell
-    possible in its mage guild."""
+    possible in its mage guild. Its `pay` lists the dated pays of the town when it is a
+    seat's home."""
+
+    pay: tuple[TownPay, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

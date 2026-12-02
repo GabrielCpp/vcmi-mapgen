@@ -16,6 +16,7 @@ from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, SlotRanking
 from vcmi_mapgen.core.steps.gated.result import GatedResult
 from vcmi_mapgen.core.steps.grail.result import GrailResult, GrailSite
 from vcmi_mapgen.core.steps.loot.army import ArmyDecision
+from vcmi_mapgen.core.steps.loot.home import PayDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
 from vcmi_mapgen.core.steps.portal.result import PortalResult
 from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
@@ -163,6 +164,19 @@ def _army(a: ArmyDecision) -> Record:
     }
 
 
+def _pay(p: PayDecision) -> Record:
+    return {
+        "section": "pay",
+        "level": 0,
+        "seat": p.seat,
+        "day": p.day,
+        "resources": {kind: n for kind, n in p.resources},
+        "creatures": list(p.creatures),
+        "worth": p.worth,
+        "strength": p.strength,
+    }
+
+
 def _army_short(seat: int, short: int) -> Record:
     return {"section": "army_short", "level": 0, "seat": seat, "strength": short}
 
@@ -291,6 +305,7 @@ def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapSta
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
     candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the seats
     left with no hut, the army boxes and joining stacks and the army strength left unplaced, the
+    pays of the home towns, the
     gift events that pay the seats with no room, the pocket outcomes, the decider deal, the
     gameplay slots and the grail tile, read from what the steps provided. A
     run stopped early holds the records it reached."""
@@ -310,6 +325,7 @@ def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapSta
         *(_gift(g) for g in roads.gifts),
         *(_army(a) for a in loot.army),
         *(_army_short(seat, n) for seat, n in enumerate(loot.army_short) if n > 0),
+        *(_pay(p) for p in loot.pays),
         *(_pocket(standing, d) for d in loot.decisions),
         *(() if sets is None else (_decider(standing, sets.decider),)),
         *(_slot(standing, r) for r in ranking),

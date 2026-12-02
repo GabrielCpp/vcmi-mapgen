@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol, final
+from typing import Protocol, final
 
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.planning.town_pay import fair_floor
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
 from vcmi_mapgen.core.reading.promise import OWN_MINE_RES, PROMISE_DAYS, Promise, promise_from
@@ -21,13 +21,6 @@ from vcmi_mapgen.vcmi.load import load_map, map_owners
 CLAIM_HORIZON = 40
 PLAY_AI = "Nullkiller2"
 RUNNER_GRACE = 600
-FAIR_FLOORS: Final[Mapping[int, float]] = {2: 0.5, 3: 0.5, 4: 0.4}
-MANY_SEATS_FLOOR: Final = 0.33
-
-
-def fair_floor(players: int) -> float:
-    """The least fair share a map of ``players`` seats must reach."""
-    return FAIR_FLOORS.get(players, MANY_SEATS_FLOOR)
 
 
 @dataclass(frozen=True, slots=True)

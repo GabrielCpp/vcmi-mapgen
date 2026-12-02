@@ -10,8 +10,18 @@ from vcmi_mapgen.core.model import (
     Quest,
     Reward,
     Scroll,
+    Town,
+    TownPay,
 )
-from vcmi_mapgen.vcmi.options import RW_TEXT, SEAT_TEXTS, options_of, payload_of
+from vcmi_mapgen.vcmi.formats.vmap.document import PLAYER_COLOURS
+from vcmi_mapgen.vcmi.options import (
+    EVENT_TEXT,
+    RW_TEXT,
+    SEAT_TEXTS,
+    TOWN_OPTIONS,
+    options_of,
+    payload_of,
+)
 
 
 def test_a_guard_exports_its_amount_and_fights() -> None:
@@ -177,3 +187,62 @@ def test_a_joiner_reads_back_and_a_guard_does_not_read_as_one() -> None:
     joiner = Joiner("pikeman", 9)
     assert payload_of(options_of(joiner), "pikeman") == joiner
     assert payload_of(options_of(Guard(9)), "pikeman") == Guard(9)
+
+
+PAY = TownPay(8, (("wood", 3), ("gems", 2)), (4, 5, 6), (1, 2, 3))
+
+
+def test_a_town_without_a_pay_exports_the_town_options_alone() -> None:
+    assert options_of(Town()) == TOWN_OPTIONS
+
+
+def test_a_town_pay_exports_one_timed_event_the_engine_reads() -> None:
+    """Defect caught: the event misses a key the engine reads, or fires a day late."""
+    options = options_of(Town((PAY,)))
+    assert options is not None
+    assert {k: v for k, v in options.items() if k != "events"} == TOWN_OPTIONS
+    assert options["events"] == [
+        {
+            "name": "Town pay, day 8",
+            "message": {
+                "exactStrings": [EVENT_TEXT],
+                "localStrings": None,
+                "message": [0],
+                "numbers": None,
+                "stringsTextID": None,
+            },
+            "players": list(PLAYER_COLOURS),
+            "humanAffected": 1,
+            "computerAffected": 1,
+            "firstOccurrence": 7,
+            "nextOccurrence": 0,
+            "resources": {"wood": 3, "gems": 2},
+            "buildings": [30, 31, 32],
+            "creatures": [4, 5, 6, 0, 0, 0, 0],
+            "deletedObjectsInstances": [],
+        }
+    ]
+
+
+def test_a_pay_with_no_resource_and_no_creature_leaves_those_keys_empty() -> None:
+    options = options_of(Town((TownPay(15, (("gold", 900),)), TownPay(22, (), (1, 0, 0)))))
+    assert options is not None
+    events = options["events"]
+    assert isinstance(events, list)
+    gold, army = events
+    assert isinstance(gold, dict) and isinstance(army, dict)
+    assert (
+        gold["creatures"] == [] and gold["buildings"] == [] and gold["resources"] == {"gold": 900}
+    )
+    assert "resources" not in army
+    assert army["creatures"] == [1, 0, 0, 0, 0, 0, 0]
+
+
+def test_a_town_pay_reads_back_as_the_same_pays() -> None:
+    """Defect caught: the load drops the events and the pays read as nothing."""
+    town = Town((PAY, TownPay(15, (("gold", 900),)), TownPay(22, (), (1, 0, 0))))
+    assert payload_of(options_of(town)) == town
+
+
+def test_a_town_with_no_pay_reads_as_no_payload() -> None:
+    assert payload_of(options_of(Town())) is None

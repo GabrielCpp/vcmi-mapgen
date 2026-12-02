@@ -9,6 +9,7 @@ from vcmi_mapgen.core.grid.pockets import Pockets
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.steps.loot.army import ArmyDecision
+from vcmi_mapgen.core.steps.loot.home import PayDecision
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +67,8 @@ class LootResult:
     the pocket guards keep open for the sets step. ``quests`` and ``decisions`` record each
     seer-hut quest and each pocket the step examined, and ``no_room`` the seats owed a hut
     that found no tiles. ``army`` records each box and joining stack stood for a seat and
-    ``army_short`` the army strength each seat was owed that found no tile."""
+    ``army_short`` the army strength each seat was owed that found no tile. ``pays`` records each
+    pay set on a seat's home town."""
 
     pockets: Pockets = field(default_factory=dict)
     held: tuple[HeldPrize, ...] = ()
@@ -75,3 +77,4 @@ class LootResult:
     no_room: tuple[int, ...] = ()
     army: tuple[ArmyDecision, ...] = ()
     army_short: tuple[int, ...] = ()
+    pays: tuple[PayDecision, ...] = ()

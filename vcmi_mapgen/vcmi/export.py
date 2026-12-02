@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject
+from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject, Town
 from vcmi_mapgen.vcmi.catalog import objects as OB
 from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_ARTIFACTS, FORBIDDEN_SPELLS
 from vcmi_mapgen.vcmi.content.mods import NO_MODS, ModContent
@@ -12,7 +12,7 @@ from vcmi_mapgen.vcmi.footprint import mask_rows
 from vcmi_mapgen.vcmi.formats import json_value as jv
 from vcmi_mapgen.vcmi.formats import vmap as VM
 from vcmi_mapgen.vcmi.install import VcmiInstall
-from vcmi_mapgen.vcmi.options import options_of
+from vcmi_mapgen.vcmi.options import options_of, raw_text
 from vcmi_mapgen.vcmi.players import main_town
 from vcmi_mapgen.vcmi.tiles import TilerTables, tile_strings
 
@@ -50,8 +50,32 @@ def _default_header(install: VcmiInstall | None) -> dict[str, JsonValue]:
     return header
 
 
+def _listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _pay_lines(state: MapState) -> list[str]:
+    """One line per seat whose home town holds a pay: the days it is paid and why."""
+    lines: list[str] = []
+    for seat, home in enumerate(state.player_towns):
+        if not isinstance(home.payload, Town) or not home.payload.pay:
+            continue
+        pays = home.payload.pay
+        rich = any(p.resources for p in pays)
+        armed = any(p.creatures for p in pays)
+        paid = [w for w, held in (("resources", rich), ("creatures", armed)) if held]
+        why = [w for w, held in (("fewer mines", rich), ("a smaller army", armed)) if held]
+        unit = "days" if len(pays) > 1 else "day"
+        lines.append(
+            f"{VM.PLAYER_COLOURS[seat].capitalize()}'s home town is paid {_listed(paid)} on {unit}"
+            + f" {_listed([str(p.day) for p in pays])}, for {_listed(why)} in reach than the"
+            + " richest player."
+        )
+    return lines
+
+
 def _description(
-    doc: VM.VmapDocument, players: int, provenance: Provenance
+    doc: VM.VmapDocument, players: int, provenance: Provenance, state: MapState
 ) -> dict[str, JsonValue]:
     levels = ", two levels" if doc.two_level else ""
     lines = [f"Generated map, {doc.width}x{doc.height}{levels}, {players} players."]
@@ -67,14 +91,7 @@ def _description(
         lines.append(made)
     if provenance.replay:
         lines.append(f"Replay: {provenance.replay}")
-    text = "\n".join(lines)
-    return {
-        "exactStrings": [text],
-        "localStrings": None,
-        "message": [0],
-        "numbers": None,
-        "stringsTextID": None,
-    }
+    return raw_text("\n".join([*lines, *_pay_lines(state)]))
 
 
 def _identity(mods: ModContent, kind: str) -> Identity:
@@ -211,5 +228,7 @@ def build_document(  # noqa: PLR0913, PLR0917
             pl.main_town = None
             pl.can_play = "false"
     wired = sum(pl.can_play != "false" for pl in doc.players)
-    doc.extra["description"] = _description(doc, len(state.player_towns) or wired, provenance)
+    doc.extra["description"] = _description(
+        doc, len(state.player_towns) or wired, provenance, state
+    )
     return doc

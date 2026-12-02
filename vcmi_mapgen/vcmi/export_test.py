@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from vcmi_mapgen.conftest import corpus_tiler, find_install
-from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject
+from vcmi_mapgen.core.model import Identity, JsonValue, MapState, PlacedObject, Town, TownPay
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.content.mods_test import LAIR, fair_content
@@ -143,6 +143,33 @@ def test_the_description_holds_the_generator_the_link_and_the_replay() -> None:
         "Made by vcmi-mapgen 0.1.0 (abc1234), https://example.org/p",
         "Replay: generate --seed 7",
     ]
+
+
+def _paid_description(*pays: tuple[TownPay, ...]) -> list[str]:
+    terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
+    ident = ON.gameplay_pool("grass", "TOWN")[0]
+    towns = [_town(ident, 2 + 3 * i, 4) for i in range(len(pays))]
+    for town, pay in zip(towns, pays, strict=True):
+        town.payload = Town(pay)
+    state = MapState(size=8, terrain={0: terrain}, objs=towns, player_towns=towns)
+    doc = build_document(state, "test", None, corpus_tiler())
+    strings = jv.str_list(jv.as_object(doc.extra["description"]).get("exactStrings"))
+    return strings[0].split("\n")[1:]
+
+
+def test_a_paid_home_town_is_named_in_the_description_with_its_days_and_why() -> None:
+    both = (TownPay(8, (("gold", 9),), (1, 1, 1), (1, 2, 3)), TownPay(15, (("gold", 9),)))
+    only = (TownPay(8, (), (1, 1, 1), (1, 2, 3)), TownPay(29, (), (1, 1, 1)))
+    assert _paid_description((), both, only) == [
+        "Blue's home town is paid resources and creatures on days 8 and 15, for fewer mines and"
+        + " a smaller army in reach than the richest player.",
+        "Tan's home town is paid creatures on days 8 and 29, for a smaller army in reach than"
+        + " the richest player.",
+    ]
+
+
+def test_a_map_with_no_paid_seat_keeps_its_description() -> None:
+    assert _paid_description((), ()) == []
 
 
 def test_the_description_without_provenance_is_the_first_line_only() -> None:

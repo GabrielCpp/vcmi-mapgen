@@ -30,6 +30,7 @@ from vcmi_mapgen.core.model import (
     Reward,
     Scroll,
     Town,
+    TownPay,
 )
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_SPELLS
@@ -177,6 +178,40 @@ SEAT_TEXTS: dict[str, str] = {
 }
 
 
+EVENT_TEXT = "Supplies from the homeland reach the town."
+DWELLING_BUILDING = 29
+EVENT_CREATURE_SLOTS = 7
+
+
+def _event(pay: TownPay) -> dict[str, JsonValue]:
+    """One timed event of a town: it fires on `pay.day`, for every player, as VCMI's
+    `CCastleEvent` reads it. The dwelling of level L is building 29 + L."""
+    event: dict[str, JsonValue] = {
+        "name": f"Town pay, day {pay.day}",
+        "message": raw_text(EVENT_TEXT),
+        "players": list(PLAYER_COLOURS),
+        "humanAffected": 1,
+        "computerAffected": 1,
+        "firstOccurrence": pay.day - 1,
+        "nextOccurrence": 0,
+    }
+    if pay.resources:
+        event["resources"] = {kind: n for kind, n in pay.resources}
+    padded = [*pay.creatures, *([0] * EVENT_CREATURE_SLOTS)][:EVENT_CREATURE_SLOTS]
+    counts: list[JsonValue] = [*padded]
+    event["buildings"] = [DWELLING_BUILDING + level for level in pay.raises]
+    event["creatures"] = counts if pay.creatures else []
+    event["deletedObjectsInstances"] = []
+    return event
+
+
+def _town(town: Town) -> dict[str, JsonValue]:
+    options = dict(TOWN_OPTIONS)
+    if town.pay:
+        options["events"] = [_event(pay) for pay in town.pay]
+    return options
+
+
 def _reward(reward: Reward) -> dict[str, JsonValue]:
     out = dict(RW_REWARD)
     if any(reward.primary):
@@ -216,7 +251,7 @@ def _rewardable(
     }
 
 
-def _raw_text(text: str) -> dict[str, JsonValue]:
+def raw_text(text: str) -> dict[str, JsonValue]:
     """A MetaString that holds one raw string as `message` [0] and its `exactStrings`."""
     return {**RW_TEXT, "message": [0], "exactStrings": [text]}
 
@@ -226,7 +261,7 @@ def _quest(quest: Quest) -> dict[str, JsonValue]:
     texts = {key: dict(RW_TEXT) for key in SEAT_TEXTS}
     if quest.seat is not None:
         limiter["colors"] = [PLAYER_COLOURS[quest.seat]]
-        texts = {key: _raw_text(text) for key, text in SEAT_TEXTS.items()}
+        texts = {key: raw_text(text) for key, text in SEAT_TEXTS.items()}
     return {
         "quest": {**texts, "limiter": limiter},
         "rewardable": _rewardable(_reward(quest.reward)),
@@ -235,7 +270,7 @@ def _quest(quest: Quest) -> dict[str, JsonValue]:
 
 def _gift(gift: Gift) -> dict[str, JsonValue]:
     return {
-        "rewardable": _rewardable(_reward(gift.reward), _raw_text(GIFT_TEXT)),
+        "rewardable": _rewardable(_reward(gift.reward), raw_text(GIFT_TEXT)),
         "availableFor": [PLAYER_COLOURS[gift.seat]],
         "humanActivable": True,
         "aIActivable": True,
@@ -250,7 +285,7 @@ def _seat_options(payload: Quest | Gift) -> dict[str, JsonValue]:
 def _keeper(keeper: Keeper) -> dict[str, JsonValue]:
     """The stack a hero fights to take a pickup and the message that offers the fight. A
     MetaString holds one raw string as `message` [0] and its `exactStrings`."""
-    text = _raw_text(f"Guarded by {keeper.count} {keeper.name or keeper.creature}. Fight for it?")
+    text = raw_text(f"Guarded by {keeper.count} {keeper.name or keeper.creature}. Fight for it?")
     stack: dict[str, JsonValue] = {"type": f"core:{keeper.creature}", "amount": keeper.count}
     return {"guardMessage": text, "guards": [stack]}
 
@@ -294,7 +329,7 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
         case Quest() | Gift():
             return _seat_options(payload)
         case Town():
-            return dict(TOWN_OPTIONS)
+            return _town(payload)
         case Dwelling(town=(x, y, level)):
             return {"sameAsTown": [x, y, level]}
         case None:
@@ -380,12 +415,45 @@ def _gift_of(options: dict[str, JsonValue]) -> Gift | None:
     return Gift(reward, PLAYER_COLOURS.index(colours[0]))
 
 
+def _pay_of(raw: JsonValue) -> TownPay | None:
+    if not isinstance(raw, dict):
+        return None
+    first, resources = raw.get("firstOccurrence"), raw.get("resources")
+    if not isinstance(first, int):
+        return None
+    paid = (
+        tuple((k, v) for k, v in resources.items() if isinstance(v, int))
+        if isinstance(resources, dict)
+        else ()
+    )
+    creatures = raw.get("creatures")
+    counts = (
+        tuple(n for n in creatures[:3] if isinstance(n, int)) if isinstance(creatures, list) else ()
+    )
+    buildings = raw.get("buildings")
+    raises = (
+        tuple(b - DWELLING_BUILDING for b in buildings if isinstance(b, int))
+        if isinstance(buildings, list)
+        else ()
+    )
+    return TownPay(first + 1, paid, counts, raises)
+
+
+def _town_of(options: dict[str, JsonValue]) -> Town:
+    events = options.get("events")
+    pays = [_pay_of(e) for e in events] if isinstance(events, list) else []
+    return Town(tuple(p for p in pays if p is not None))
+
+
 def payload_of(options: dict[str, JsonValue] | None, creature: str = "") -> Payload | None:
     """The payload a pickup, a scroll, a box, a seer hut, a seat gift or a monster carries in its
-    `options`, the inverse of `options_of` for those six. A compliant monster that does not
-    grow reads as a `Joiner` of ``creature``. Any other object reads as None."""
+    `options`, the inverse of `options_of` for those six and for a town with a pay. A compliant
+    monster that does not grow reads as a `Joiner` of ``creature``. Any other object reads as
+    None."""
     if not options:
         return None
+    if "events" in options:
+        return _town_of(options)
     amount = options.get("amount")
     if options.get("character") == "compliant" and options.get("noGrowing") is True:
         return Joiner(creature, amount) if isinstance(amount, int) and amount > 0 else None

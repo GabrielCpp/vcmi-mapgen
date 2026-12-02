@@ -6,17 +6,27 @@ and counts through `Income` and `town_account`, so the plan and the report read 
 pays one week's creatures on the day a seat reaches it and a seventh of that each day after. A
 random dwelling tied to a seat's home town pays that seat one more creature of its top level a
 week. A box, a hut and a joining stack pay once. A hut bound to a seat and a gift event pay that
-seat alone, as in the hero account."""
+seat alone, as in the hero account. The creatures of a home town's dated pays count for the
+owning seat alone, each at the strength of one base creature of its level."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Dwelling, Gift, Joiner, MapState, PlacedObject, Quest, Reward
+from vcmi_mapgen.core.model import (
+    Dwelling,
+    Gift,
+    Joiner,
+    MapState,
+    PlacedObject,
+    Quest,
+    Reward,
+    Town,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.priors.army import Ladder
-from vcmi_mapgen.core.reading.accounts import Income
+from vcmi_mapgen.core.reading.accounts import PAY, Income, home_days
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.ground import purpose_of
 from vcmi_mapgen.core.reading.hero import (
@@ -30,6 +40,7 @@ from vcmi_mapgen.core.reading.hero import (
 )
 
 DWELLING = "from-dwelling"
+PAY_LEVELS = (1, 2, 3)
 JOIN = "from-join"
 WEEK = 7
 
@@ -75,6 +86,30 @@ def _dwelling_incomes(
     return out
 
 
+def level_strengths(catalog: Catalog) -> tuple[int, ...]:
+    """The strength of one unupgraded creature of each of PAY_LEVELS, the mean over the town
+    factions."""
+    return tuple(catalog.dwelling_one(catalog.random_dwelling(n).kind) for n in PAY_LEVELS)
+
+
+def _home_pays(catalog: Catalog, state: MapState, seats: int) -> list[Income]:
+    paid = [
+        (seat, home.payload.pay)
+        for seat, home in enumerate(state.player_towns)
+        if isinstance(home.payload, Town) and home.payload.pay
+    ]
+    if not paid:
+        return []
+    strengths = level_strengths(catalog)
+    out: list[Income] = []
+    for seat, pays in paid:
+        for pay in pays:
+            once = sum(n * s for n, s in zip(pay.creatures, strengths, strict=False))
+            if once > 0:
+                out.append(Income(once, 0, home_days(pay.day, seat, seats), PAY))
+    return out
+
+
 def army_incomes(
     catalog: Catalog,
     state: MapState,
@@ -83,8 +118,9 @@ def army_incomes(
     with_bound: bool = True,
 ) -> list[Income]:
     """One income per dwelling, box, seer hut, gift and joining stack some seat of ``maps``
-    reaches, each of the army strength it gives. A hut bound to a seat and a gift are left out
-    when ``with_bound`` is False."""
+    reaches, each of the army strength it gives, and one income per pay of a home town that holds
+    creatures. A hut bound to a seat, a gift and the home pays are left out when ``with_bound``
+    is False."""
     asked = asked_artifacts(catalog, state)
     out: list[Income] = []
     for o in state.objs:
@@ -100,4 +136,4 @@ def army_incomes(
             out.extend(_dwelling_incomes(catalog, state, o, days))
         elif found[0] > 0:
             out.append(Income(found[0], 0, days, found[1]))
-    return out
+    return [*out, *_home_pays(catalog, state, len(maps))] if with_bound else out

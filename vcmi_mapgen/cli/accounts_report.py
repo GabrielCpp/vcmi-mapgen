@@ -1,5 +1,7 @@
 """Print each seat's town account on a few generated maps: the gold it can have by days 14, 28
-and 40, with the piles plain and as the seat plan dealt them, and what the plan forecast."""
+and 40, with the piles plain and as the seat plan dealt them, and what the plan forecast. The
+accounts after the plan count the pay of each seat's home town, and the report shows them before
+that pay too."""
 
 import contextlib
 import io
@@ -16,12 +18,14 @@ from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.keeper import keeper_strength
 from vcmi_mapgen.core.placement.power import hero_power
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan, seat_gap
+from vcmi_mapgen.core.planning.town_pay import fair_floor
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.accounts import (
     ACCOUNT_DAYS,
     HORIZON,
     MINE,
+    PAY,
     PICKUP,
     PILE,
     TOWN,
@@ -35,6 +39,7 @@ from vcmi_mapgen.core.reading.claimed import seat_days
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
+from vcmi_mapgen.core.steps.loot.home import PayDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult
 from vcmi_mapgen.corpus.priors import load_priors
 
@@ -89,6 +94,16 @@ class ArmyReading:
 
 
 @dataclass(frozen=True, slots=True)
+class HomeReading:
+    """The home towns' pays: each pay set, and the town and army accounts of a finished map with
+    the pays left out."""
+
+    pays: tuple[PayDecision, ...]
+    town_unpaid: Accounts
+    army_unpaid: Accounts
+
+
+@dataclass(frozen=True, slots=True)
 class MapAccounts:
     """One map's reading: the plan, the account of each seat before and after the piles were
     dealt, the day-40 split by income kind, the plain gold of the piles each seat reaches first,
@@ -107,6 +122,11 @@ class MapAccounts:
     missed: int
     hero: HeroReading
     army: ArmyReading
+    home: HomeReading
+
+
+def _unpaid(incomes: Sequence[Income], seats: int) -> Accounts:
+    return _accounts([i for i in incomes if i.kind != PAY], seats)
 
 
 def _accounts(incomes: Sequence[Income], seats: int) -> Accounts:
@@ -243,6 +263,9 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
     }
     found = town_account([i for i in plain if i.kind == PILE], HORIZON, seats)
     dealt, missed = _missed(catalog, state, maps, ladder, plan)
+    loot = pipeline.ctx.get(LootResult, LootResult())
+    fighters = army_incomes(catalog, state, maps, ladder)
+    home = HomeReading(loot.pays, _unpaid(dealt_incomes, seats), _unpaid(fighters, seats))
     return MapAccounts(
         config.seed,
         config.size,
@@ -256,7 +279,8 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
         dealt,
         missed,
         _hero_reading(catalog, state, maps, ladder, plan),
-        _army_reading(catalog, state, maps, ladder, pipeline.ctx.get(LootResult, LootResult())),
+        _army_reading(catalog, state, maps, ladder, loot),
+        home,
     )
 
 
@@ -302,6 +326,41 @@ def _sum(m: MapAccounts) -> Accounts:
     return sum_accounts(m.after, m.hero.after, m.army.after)
 
 
+def _sum_unpaid(m: MapAccounts) -> Accounts:
+    return sum_accounts(m.home.town_unpaid, m.hero.after, m.home.army_unpaid)
+
+
+def paid_by(pays: Sequence[PayDecision], seats: int, day: int) -> tuple[list[int], list[int]]:
+    """Per seat, the gold worth of the resources and the army strength of the creatures its home
+    town has paid by ``day``."""
+    worth = [0] * seats
+    strength = [0] * seats
+    for p in pays:
+        if p.day <= day:
+            worth[p.seat] += p.worth
+            strength[p.seat] += p.strength
+    return worth, strength
+
+
+def _home_json(m: MapAccounts) -> dict[str, object]:
+    home = m.home
+    rows = {day: paid_by(home.pays, m.players, day) for day in ACCOUNT_DAYS}
+    return {
+        "seats": m.players,
+        "floor": fair_floor(m.players),
+        "town_unpaid": {str(d): list(v) for d, v in home.town_unpaid.items()},
+        "army_unpaid": {str(d): list(v) for d, v in home.army_unpaid.items()},
+        "sum_unpaid": {str(d): list(v) for d, v in _sum_unpaid(m).items()},
+        "sum_unpaid_share": _shares(_sum_unpaid(m)),
+        "pay_resources": {str(d): row[0] for d, row in rows.items()},
+        "pay_creatures": {str(d): row[1] for d, row in rows.items()},
+        "pays": [
+            {"seat": p.seat, "day": p.day, "worth": p.worth, "strength": p.strength}
+            for p in home.pays
+        ],
+    }
+
+
 def json_line(m: MapAccounts) -> str:
     """The map's reading as one JSON object on one line."""
     return json.dumps(
@@ -327,6 +386,7 @@ def json_line(m: MapAccounts) -> str:
             "missed": m.missed,
             **_hero_json(m),
             **_army_json(m),
+            **_home_json(m),
         }
     )
 
@@ -397,10 +457,26 @@ def _army_lines(m: MapAccounts) -> list[str]:
             f"  army seat {seat} owed {owed} stood {army.stood[seat]} short {army.short[seat]}"
             + f" boxes {army.boxes[seat]} joiners {army.joiners[seat]}"
         )
-    total = _sum(m)
+    total, unpaid = _sum(m), _sum_unpaid(m)
     for day in ACCOUNT_DAYS:
         lines.append(
             f"  sum day {day:>2} {list(total[day])} share {_share_text(share(total[day]))}"
+            + f" | before the home pay {list(unpaid[day])} share {_share_text(share(unpaid[day]))}"
+            + f" | floor {fair_floor(m.players)}"
+        )
+    return [*lines, *_pay_lines(m)]
+
+
+def _pay_lines(m: MapAccounts) -> list[str]:
+    lines: list[str] = []
+    for seat in range(m.players):
+        mine = [p for p in m.home.pays if p.seat == seat]
+        if not mine:
+            continue
+        days = " ".join(str(p.day) for p in mine)
+        lines.append(
+            f"  pay seat {seat} days {days} resources worth {sum(p.worth for p in mine)}"
+            + f" creatures strength {sum(p.strength for p in mine)}"
         )
     return lines
 
