@@ -36,14 +36,13 @@ from vcmi_mapgen.core.reading.accounts import (
 )
 from vcmi_mapgen.core.reading.army import army_incomes
 from vcmi_mapgen.core.reading.claimed import seat_days
+from vcmi_mapgen.core.reading.development import Accounts, accounts_of, sum_accounts
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
 from vcmi_mapgen.core.steps.loot.home import PayDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult
 from vcmi_mapgen.corpus.priors import load_priors
-
-type Accounts = dict[int, tuple[int, ...]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,11 +125,7 @@ class MapAccounts:
 
 
 def _unpaid(incomes: Sequence[Income], seats: int) -> Accounts:
-    return _accounts([i for i in incomes if i.kind != PAY], seats)
-
-
-def _accounts(incomes: Sequence[Income], seats: int) -> Accounts:
-    return {day: town_account(incomes, day, seats) for day in ACCOUNT_DAYS}
+    return accounts_of([i for i in incomes if i.kind != PAY], seats)
 
 
 def first_seat(days: Sequence[int | None]) -> int | None:
@@ -202,8 +197,8 @@ def _hero_reading(
     every = hero_incomes(catalog, state, maps, ladder)
     bare = hero_incomes(catalog, state, maps, ladder, with_bound=False)
     return HeroReading(
-        _accounts(every, seats),
-        _accounts(bare, seats),
+        accounts_of(every, seats),
+        accounts_of(bare, seats),
         _seat_huts(catalog, state, maps, ladder, plan),
         _seat_gifts(catalog, state, maps, ladder),
         major_first(catalog, state, maps, ladder, ACCOUNT_DAYS[0]),
@@ -227,7 +222,7 @@ def _army_reading(
         boxes[a.seat] += not a.joins
     short = tuple(loot.army_short) + (0,) * (seats - len(loot.army_short))
     return ArmyReading(
-        _accounts(army_incomes(catalog, state, maps, ladder), seats),
+        accounts_of(army_incomes(catalog, state, maps, ladder), seats),
         tuple(stood),
         short,
         tuple(boxes),
@@ -235,14 +230,7 @@ def _army_reading(
     )
 
 
-def sum_accounts(*parts: Accounts) -> Accounts:
-    """The accounts added seat by seat, day by day."""
-    return {
-        day: tuple(map(sum, zip(*(p[day] for p in parts), strict=True))) for day in ACCOUNT_DAYS
-    }
-
-
-def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAccounts:
+def mapaccounts_of(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAccounts:
     """Generate one map in memory and read its accounts."""
     start = time.perf_counter()
     pipeline = Pipeline(catalog, config.size)
@@ -272,8 +260,8 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
         config.players,
         seconds,
         plan,
-        _accounts(plain, seats),
-        _accounts(dealt_incomes, seats),
+        accounts_of(plain, seats),
+        accounts_of(dealt_incomes, seats),
         split,
         found,
         dealt,
@@ -487,6 +475,6 @@ def accounts_report(catalog: Catalog, settings: Settings, options: AccountsOptio
         config = StepConfig(
             seed, options.size, players=options.players, water_mode=options.water_mode
         )
-        found = map_accounts(catalog, priors, config)
+        found = mapaccounts_of(catalog, priors, config)
         for line in [json_line(found)] if options.as_json else text_lines(found):
             print(line)

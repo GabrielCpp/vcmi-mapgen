@@ -14,9 +14,10 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.planning.town_pay import fair_floor
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
+from vcmi_mapgen.core.reading.development import development, weakest_share
 from vcmi_mapgen.core.reading.promise import OWN_MINE_RES, PROMISE_DAYS, Promise, promise_from
 from vcmi_mapgen.vcmi.formats import json_value as jv
-from vcmi_mapgen.vcmi.load import load_map, map_owners
+from vcmi_mapgen.vcmi.load import load_map, map_owners, seat_homes
 
 CLAIM_HORIZON = 40
 PLAY_AI = "Nullkiller2"
@@ -42,8 +43,9 @@ def reading_reason(
     seats: int, players: int, fair_share: float | None, floor: float, worst_days: int | None
 ) -> str:
     """The first failed check of the reading judge, empty when the map passes: the town owners
-    differ from the players asked for, the weakest seat claims under ``floor`` of the
-    strongest, or a seat reaches no sawmill or ore pit within PROMISE_DAYS."""
+    differ from the players asked for, the weakest seat's town, hero and army accounts add to
+    under ``floor`` of the strongest seat's, or a seat reaches no sawmill or ore pit within
+    PROMISE_DAYS."""
     if seats != players:
         return f"{seats} seats, {players} asked"
     if fair_share is None or fair_share < floor:
@@ -65,7 +67,10 @@ def worst_mine_days(promise: Promise) -> int | None:
 
 @final
 class ReadingJudge:
-    """Reads the fairness and the mine promise off the written file."""
+    """Reads the fairness and the mine promise off the written file. The fairness it judges is
+    each seat's development, the sum of its town, hero and army accounts, on the day the
+    weakest seat's share is lowest. The value each seat claims first in CLAIM_HORIZON days is
+    written beside it as a fact and judges nothing."""
 
     name: str = "reading"
 
@@ -77,9 +82,11 @@ class ReadingJudge:
     def judge(self, vmap: Path, recipe: Recipe) -> Verdict:
         state = load_map(str(vmap))
         owners = map_owners(str(vmap))
+        state.player_towns = seat_homes(state, owners)
         maps = owner_maps(self.catalog, state, owners, self.ladder.toll)
         claims = claims_of(self.catalog, state, maps, self.ladder)
-        share = worst_share(claims, CLAIM_HORIZON)
+        claimed = worst_share(claims, CLAIM_HORIZON)
+        share = weakest_share(development(self.catalog, state, maps, self.ladder))
         days = worst_mine_days(promise_from(self.catalog, state.objs, maps, OWN_MINE_RES))
         seats = len(set(owners.values()))
         floor = fair_floor(recipe.players) if self.floor is None else self.floor
@@ -87,6 +94,7 @@ class ReadingJudge:
         facts: dict[str, float | int | str] = {
             "seats": seats,
             "fair_share": -1.0 if share is None else round(share, 3),
+            "claimed_share": -1.0 if claimed is None else round(claimed, 3),
             "worst_mine_days": -1 if days is None else days,
             "fair_floor": floor,
         }

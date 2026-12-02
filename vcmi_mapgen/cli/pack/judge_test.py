@@ -14,6 +14,7 @@ from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
 from vcmi_mapgen.vcmi.formats import json_value as jv
 
 RECIPE = Recipe(36, 3, "none", False)
+CLAIMED = 0.05
 
 
 def test_a_good_map_has_no_reason() -> None:
@@ -50,6 +51,7 @@ def test_the_fair_floor_follows_the_seat_count(players: int, floor: float) -> No
 def reading_verdict(
     monkeypatch: pytest.MonkeyPatch, players: int, share: float, override: float | None
 ) -> Verdict:
+    claimed = CLAIMED
     owners = {i: i for i in range(players)}
 
     def fake_args(*_args: object) -> None:
@@ -57,6 +59,12 @@ def reading_verdict(
 
     def fake_share(*_args: object) -> float:
         return share
+
+    def fake_claimed(*_args: object) -> float:
+        return claimed
+
+    def fake_homes(*_args: object) -> list[object]:
+        return []
 
     def fake_days(_promise: object) -> int:
         return 9
@@ -71,7 +79,10 @@ def reading_verdict(
     monkeypatch.setattr(judge_module, "map_owners", fake_owners)
     monkeypatch.setattr(judge_module, "owner_maps", fake_args)
     monkeypatch.setattr(judge_module, "claims_of", fake_args)
-    monkeypatch.setattr(judge_module, "worst_share", fake_share)
+    monkeypatch.setattr(judge_module, "worst_share", fake_claimed)
+    monkeypatch.setattr(judge_module, "seat_homes", fake_homes)
+    monkeypatch.setattr(judge_module, "development", fake_args)
+    monkeypatch.setattr(judge_module, "weakest_share", fake_share)
     monkeypatch.setattr(judge_module, "promise_from", fake_args)
     monkeypatch.setattr(judge_module, "worst_mine_days", fake_days)
     recipe = Recipe(72, players, "none", False)
@@ -84,6 +95,13 @@ def test_the_table_passes_a_six_seat_map_at_035(monkeypatch: pytest.MonkeyPatch)
     verdict = reading_verdict(monkeypatch, 6, 0.35, None)
     assert verdict.passed
     assert verdict.facts["fair_floor"] == 0.33
+
+
+def test_the_claimed_value_is_a_fact_and_judges_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    verdict = reading_verdict(monkeypatch, 2, 0.9, None)
+    assert verdict.passed
+    assert verdict.facts["fair_share"] == 0.9
+    assert verdict.facts["claimed_share"] == CLAIMED
 
 
 def test_the_table_fails_a_two_seat_map_at_045(monkeypatch: pytest.MonkeyPatch) -> None:

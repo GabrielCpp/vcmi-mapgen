@@ -40,7 +40,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `provenance.py` holds the project link and the generator version that `generate` writes
     into each map's description beside the flags that replay it. `pack/` fills a VCMI map mod:
     `lineup.py` gives each numbered slot of a size its recipe, `select.py` tries seeds on a
-    slot until one passes every judge in `judge.py`, `mod.py` writes the mod folder, and
+    slot until one passes every judge in `judge.py`, where the reading judge holds each seat's development against the fair floor, `mod.py` writes the mod folder, and
     `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.
@@ -93,7 +93,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`repeats.py`), and reads each copy's nearest-copy distance as the normalised u that the spacing prior fits. It reads the value each player claims first within 5, 10, 20 and 40
       hero-days, against the best player's (`claimed.py`, where `keeper_days` adds a prize's own guard to a door's toll). It reads the free land far from
       every object worth the walk (`remote.py`). It reads each seat's town account, the gold it can have by days 14, 28 and 40
-      with resources counted as gold and a neutral town as a town hall's pay (`accounts.py`). It reads each seat's hero account, the experience, skill points, artifacts and spells its first-reached huts, boxes and places give (`hero.py`, where `held_incomes` counts the held prize slots and a `Gift` pays its seat alone). It reads each seat's army account, the strength of the creature boxes, joining stacks and dwellings it reaches first, a dwelling counted at its week of creatures (`army.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
+      with resources counted as gold and a neutral town as a town hall's pay (`accounts.py`). It reads each seat's hero account, the experience, skill points, artifacts and spells its first-reached huts, boxes and places give (`hero.py`, where `held_incomes` counts the held prize slots and a `Gift` pays its seat alone). It reads each seat's army account, the strength of the creature boxes, joining stacks and dwellings it reaches first, a dwelling counted at its week of creatures (`army.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`). It adds each seat's town, hero and army accounts into its development, and reads the weakest seat's share of the strongest on the day that share is lowest (`development.py`), the fairness the pack's reading judge holds against the fair floor.
     - `steps/terrain_gen/`: the places terrain model. It grows the place shapes on
       the land, chooses the homes and the roles on them, and paints each place. `palette.py` groups the places of the places model into
       palette regions, one dominant terrain each. A `TerritoryFront` draws the layout, homes and
@@ -108,8 +108,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     objects and sprites, and the header's list of the mods a map needs. `formats/` reads and writes `.h3m`,
     `.vmap`, LOD and DEF files. `tiles.py` autotiles terrain, `export.py` and `players.py`
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
-    with its roads and its guard, keeper and box payloads, and
-    `config.py` finds the local VCMI install. `export.py` writes the `allowedArtifacts` and
+    with its roads, its guard, keeper and box payloads and the town each random dwelling follows. `map_owners` seats the players in the game's colour order, the order export uses, and `seat_homes` gives the `player_towns` list of those seats. `config.py`
+    finds the local VCMI install. `export.py` writes the `allowedArtifacts` and
     `allowedSpells` header lists that forbid the deciders, so the engine never rolls one.
   - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.
