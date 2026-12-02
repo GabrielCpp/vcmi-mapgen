@@ -13,7 +13,7 @@ from pathlib import Path
 from vcmi_mapgen.cli.generate import GenerateOptions, generate, map_folder, open_catalog
 from vcmi_mapgen.cli.pack.judge import Judge, PlayJudge, ReadingJudge
 from vcmi_mapgen.cli.pack.lineup import Slot, lineup
-from vcmi_mapgen.cli.pack.mod import write_mod
+from vcmi_mapgen.cli.pack.mod import LICENSE_FILE, Credits, write_mod
 from vcmi_mapgen.cli.pack.select import Attempt, SlotRecord, fill, read_record, write_record
 from vcmi_mapgen.cli.provenance import generator_version
 from vcmi_mapgen.cli.settings import Settings
@@ -244,8 +244,9 @@ def pack(install: VcmiInstall, settings: Settings, opts: PackOptions) -> int:
             print(_line(record), flush=True)
     ordered = [records[slot.stem] for slot in slots]
     skipped = [] if opts.arena is not None else ["play"]
-    generator = generator_version(settings.root)
-    mod = write_mod(opts.out / MOD_FOLDER, work, ordered, generator, opts.author, skipped)
+    license_text = (settings.root / LICENSE_FILE).read_text(encoding="utf-8")
+    credits = Credits(generator_version(settings.root), opts.author, license_text)
+    mod = write_mod(opts.out / MOD_FOLDER, work, ordered, credits, skipped)
     print(f"mod: {mod}")
     for line in summary_lines(ordered):
         print(line)

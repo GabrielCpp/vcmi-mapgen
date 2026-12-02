@@ -229,9 +229,15 @@ need the H3 data files skip when no VCMI install is present.
 
 ## License
 
-The code is free software under the GNU General Public License, version 2 or
-any later version. `LICENSE` holds the text. VCMI uses the same license.
+The code and the maps it generates are under the MIT License. `LICENSE` holds
+the text.
 
 The maps under `data/corpus/` are the work of their authors. They are kept here
 as source data and this license does not cover them. The files under
-`vcmi-h3m-format-reference/` come from VCMI and keep VCMI's license.
+`vcmi-h3m-format-reference/` come from VCMI and keep VCMI's license, the GNU
+General Public License, version 2 or any later version.
+`vcmi-h3m-format-reference/LICENSE` holds that text.
+
+Two parts of the code follow VCMI's work. `vcmi_mapgen/vcmi/formats/h3m.py` re-implements
+VCMI's `.h3m` loader, and the tables under `data/catalog/` are drawn from VCMI's
+configuration and from the game's data files. VCMI's license may apply to them.

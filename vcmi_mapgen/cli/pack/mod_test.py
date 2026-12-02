@@ -2,13 +2,14 @@ from pathlib import Path
 
 from vcmi_mapgen.cli.pack.judge import Verdict
 from vcmi_mapgen.cli.pack.lineup import Recipe, Slot
-from vcmi_mapgen.cli.pack.mod import version_of, write_mod
+from vcmi_mapgen.cli.pack.mod import Credits, version_of, write_mod
 from vcmi_mapgen.cli.pack.select import Attempt, SlotRecord
 from vcmi_mapgen.cli.provenance import PROJECT_LINK
 from vcmi_mapgen.core.model import JsonValue
 from vcmi_mapgen.vcmi.formats import json_value as jv
 
 GENERATOR = "vcmi-mapgen 0.1.0 (06f8bc1)"
+CREDITS = Credits(GENERATOR, "someone", "the license text")
 
 
 def kept(work: Path, index: int, seed: int) -> SlotRecord:
@@ -23,13 +24,13 @@ def kept(work: Path, index: int, seed: int) -> SlotRecord:
 def test_the_mod_holds_the_sheet_the_maps_and_the_listing(tmp_path: Path) -> None:
     work = tmp_path / "work"
     records = [kept(work, 0, 1), kept(work, 1, 1002)]
-    folder = write_mod(tmp_path / "mod", work, records, GENERATOR, "someone", ["play"])
+    folder = write_mod(tmp_path / "mod", work, records, CREDITS, ["play"])
     sheet = jv.as_object(jv.loads((folder / "mod.json").read_text()))
     assert sheet["modType"] == "Maps"
     assert sheet["version"] == "0.1.0"
     assert sheet["contact"] == PROJECT_LINK
-    assert sheet["licenseName"] == "Creative Commons Attribution-ShareAlike 4.0"
-    assert sheet["licenseURL"] == "https://creativecommons.org/licenses/by-sa/4.0/"
+    assert sheet["licenseName"] == "MIT"
+    assert sheet["licenseURL"] == "https://opensource.org/license/mit"
     assert sheet["author"] == "someone"
     assert "play" in jv.as_str(sheet["description"])
     maps = folder / "content" / "maps" / "Mapgen"
@@ -42,15 +43,16 @@ def test_the_mod_holds_the_sheet_the_maps_and_the_listing(tmp_path: Path) -> Non
     first: JsonValue = jv.as_list(entries[0]["verdicts"])[0]
     assert jv.as_object(first)["facts"] == {"fair_share": 0.7}
     assert listing["skipped_checks"] == ["play"]
-    assert "Creative Commons" in (folder / "README.md").read_text()
+    assert "MIT License" in (folder / "README.md").read_text()
+    assert (folder / "LICENSE").read_text() == "the license text"
 
 
 def test_an_empty_slot_ships_no_map_and_a_second_write_replaces_the_folder(tmp_path: Path) -> None:
     work = tmp_path / "work"
     empty = SlotRecord(Slot(2, Recipe(36, 2, "none", False)), (), None, "")
-    first = write_mod(tmp_path / "mod", work, [kept(work, 0, 1), empty], GENERATOR, "a", [])
+    first = write_mod(tmp_path / "mod", work, [kept(work, 0, 1), empty], CREDITS, [])
     _ = (first / "stale.txt").write_text("old")
-    again = write_mod(tmp_path / "mod", work, [empty], GENERATOR, "a", [])
+    again = write_mod(tmp_path / "mod", work, [empty], CREDITS, [])
     assert not (again / "stale.txt").exists()
     assert list((again / "content" / "maps" / "Mapgen").iterdir()) == []
 

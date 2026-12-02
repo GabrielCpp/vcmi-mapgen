@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from vcmi_mapgen.cli.pack.lineup import SIZE_LETTERS
@@ -15,10 +16,21 @@ from vcmi_mapgen.core.model import JsonValue
 
 MOD_NAME = "Mapgen Map Pack"
 MAP_FOLDER = Path("content") / "maps" / "Mapgen"
-LICENSE_NAME = "Creative Commons Attribution-ShareAlike 4.0"
-LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+LICENSE_NAME = "MIT"
+LICENSE_URL = "https://opensource.org/license/mit"
+LICENSE_FILE = "LICENSE"
 ENGINE_FLOOR = "1.7.0"
 VERSION_PATTERN = re.compile(r"\d+(?:\.\d+)+")
+
+
+@dataclass(frozen=True, slots=True)
+class Credits:
+    """Who made the pack: the generator's version line, the author the mod names and the text
+    of the license the maps ship under."""
+
+    generator: str
+    author: str
+    license_text: str
 
 
 def version_of(generator: str) -> str:
@@ -45,13 +57,13 @@ def _description(count: int, skipped: Sequence[str]) -> str:
 
 
 def _sheet(
-    kept: Sequence[SlotRecord], generator: str, author: str, skipped: Sequence[str]
+    kept: Sequence[SlotRecord], credits: Credits, skipped: Sequence[str]
 ) -> dict[str, JsonValue]:
-    version = version_of(generator)
+    version = version_of(credits.generator)
     return {
         "name": MOD_NAME,
         "description": _description(len(kept), skipped),
-        "author": author,
+        "author": credits.author,
         "contact": PROJECT_LINK,
         "modType": "Maps",
         "version": version,
@@ -101,8 +113,8 @@ def _readme(kept: Sequence[SlotRecord], generator: str, skipped: Sequence[str]) 
 {len(kept)} maps for VCMI, made by [vcmi-mapgen]({PROJECT_LINK}) with {generator}.
 Every map is free for all. Each one passed {checked}.
 
-The maps are licensed under {LICENSE_NAME} ({LICENSE_URL}).
-The generator is licensed under GPL-2.0-or-later.
+The maps and the generator are under the {LICENSE_NAME} License ({LICENSE_URL}).
+The file `{LICENSE_FILE}` holds the text.
 
 ## Maps
 
@@ -117,16 +129,15 @@ The file `maps.json` lists the seed and the checks of every map.
 """
 
 
-def write_mod(  # noqa: PLR0913, PLR0917
+def write_mod(
     folder: Path,
     work: Path,
     records: Sequence[SlotRecord],
-    generator: str,
-    author: str,
+    credits: Credits,
     skipped: Sequence[str],
 ) -> Path:
     """Empty ``folder`` and write the mod into it: ``mod.json``, each kept map copied from its
-    slot's folder under ``work``, ``maps.json`` and ``README.md``."""
+    slot's folder under ``work``, ``maps.json``, ``README.md`` and the license text."""
     if folder.exists():
         shutil.rmtree(folder)
     maps = folder / MAP_FOLDER
@@ -134,7 +145,8 @@ def write_mod(  # noqa: PLR0913, PLR0917
     kept = _kept(records)
     for record in kept:
         _ = shutil.copy2(work / record.slot.stem / record.vmap, maps / f"{record.slot.stem}.vmap")
-    sheet = _sheet(kept, generator, author, skipped)
+    generator = credits.generator
+    sheet = _sheet(kept, credits, skipped)
     _ = (folder / "mod.json").write_text(json.dumps(sheet, indent=2) + "\n", encoding="utf-8")
     listing: dict[str, JsonValue] = {
         "maps": [_entry(r, generator) for r in kept],
@@ -142,4 +154,5 @@ def write_mod(  # noqa: PLR0913, PLR0917
     }
     _ = (folder / "maps.json").write_text(json.dumps(listing, indent=2) + "\n", encoding="utf-8")
     _ = (folder / "README.md").write_text(_readme(kept, generator, skipped), encoding="utf-8")
+    _ = (folder / LICENSE_FILE).write_text(credits.license_text, encoding="utf-8")
     return folder
