@@ -14,6 +14,18 @@ LEAST_SHARE = 0.5
 DECIDER_DAY = 42
 
 
+def own_need(cost: float, front: float, big: bool) -> float:
+    """The strength an own guard needs so that it and a ``front`` guard together meet ``cost``:
+    the root of what the front guard's square leaves short, at least `SPLIT` of ``cost`` for a
+    ``big`` prize. 0.0 when that is under `LEAST_SHARE` of ``cost`` or ``cost`` is not above 0."""
+    if cost <= 0:
+        return 0.0
+    need = math.sqrt(max(0.0, cost**2 - front**2))
+    if big:
+        need = max(need, SPLIT * cost)
+    return 0.0 if need < LEAST_SHARE * cost else need
+
+
 @dataclass(frozen=True, slots=True)
 class Keepers:
     """Gives a prize its own guard. `front` is the strength of the guard a walking hero meets
@@ -27,19 +39,14 @@ class Keepers:
     stacks: Stacks
     front: float = 0.0
 
-    def of(self, catalog: Catalog, obj: PlacedObject) -> Keeper | None:
-        """The stack to set on `obj`, None when it needs none."""
-        prize = power(catalog, obj.kind, obj.payload)
+    def of(self, catalog: Catalog, obj: PlacedObject, worth: float = 0.0) -> Keeper | None:
+        """The stack to set on `obj`, None when it needs none. A `worth` above the power of
+        `obj` prices it at `worth`, as for an artifact a seer hut asks for."""
+        prize = max(power(catalog, obj.kind, obj.payload), worth)
         held = self._held(catalog, obj)
         cost = max(price(prize), held)
-        if cost <= 0:
-            return None
-        need = math.sqrt(max(0.0, cost**2 - self.front**2))
-        if prize >= BIG or held > 0:
-            need = max(need, SPLIT * cost)
-        if need < LEAST_SHARE * cost:
-            return None
-        return self.stacks.keep(catalog, need, (obj.x, obj.y))
+        need = own_need(cost, self.front, prize >= BIG or held > 0)
+        return self.stacks.keep(catalog, need, (obj.x, obj.y)) if need > 0 else None
 
     def _held(self, catalog: Catalog, obj: PlacedObject) -> float:
         """The strength a decider or a late prize must be held with, 0 for any other."""

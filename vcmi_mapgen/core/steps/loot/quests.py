@@ -4,15 +4,17 @@ for it in another."""
 import random
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
-from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
+from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Quest, Reward, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
-from vcmi_mapgen.core.placement.rewards import creatures_of, seerhut_quest
+from vcmi_mapgen.core.placement.power import power
+from vcmi_mapgen.core.placement.rewards import creatures_of, hut_pay, seerhut_quest
 from vcmi_mapgen.core.placement.stack import Stacks
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.gameplay import GameplayStats
 from vcmi_mapgen.core.steps.loot.result import QuestDecision
@@ -36,6 +38,18 @@ class SeerHutContext:
 
 
 @dataclass(frozen=True, slots=True)
+class _Bound:
+    """The seat a hut serves, what it pays and the plan that says whose land a tile is."""
+
+    seat: int
+    pay: Reward
+    plan: SeatPlan
+
+    def holds(self, level: int, tile: Tile) -> bool:
+        return self.plan.seat_at(level, tile[0], tile[1]) == self.seat
+
+
+@dataclass(frozen=True, slots=True)
 class _QuestEnv:
     catalog: Catalog
     eligible: Sequence[ZoneRecord]
@@ -47,6 +61,12 @@ class _QuestEnv:
     gameplay: GameplayStats
     stacks: Stacks
     level: int = 0
+    bound: _Bound | None = None
+
+    def on_land(self, tiles: AbstractSet[Tile]) -> list[Tile]:
+        """The tiles of ``tiles`` the quest may use, sorted: every one for an unbound hut,
+        the bound seat's own land for a bound one."""
+        return sorted(t for t in tiles if self.bound is None or self.bound.holds(self.level, t))
 
 
 def place_seer_hut_quests(
@@ -132,6 +152,7 @@ def _place_quest(
         return None  # no eligible art zone with a ≥3-tile pocket
 
     mark = env.cover.mark()
+    art_at = len(env.objs)
     art_tile = _place_art(env, rng, art_zr, art_ident)
     if art_tile is None:
         return None
@@ -144,9 +165,22 @@ def _place_quest(
         return None
 
     env.used_artifacts.add(art_ident.subtype)
-    hut = env.objs[-1]
+    return _decision(env, env.objs[-1], env.objs[art_at], (hut_zr.zid, art_zr.zid))
+
+
+def _decision(
+    env: _QuestEnv, hut: PlacedObject, art: PlacedObject, zones: tuple[int, int]
+) -> QuestDecision:
+    """Guard the artifact ``hut`` asks for by what the hut pays, and record the quest."""
+    quest = hut.payload
+    assert isinstance(quest, Quest)
+    pay = power(env.catalog, hut.kind, quest.reward)
+    keeper = Keepers(env.stacks).of(env.catalog, art, pay)
+    if keeper is not None:
+        art.payload = keeper
+    seat = quest.seat
     return QuestDecision(
-        env.level, (hut.x, hut.y), hut_zr.zid, art_tile, art_zr.zid, art_ident.subtype
+        env.level, (hut.x, hut.y), zones[0], (art.x, art.y), zones[1], quest.artifact, seat, pay
     )
 
 
@@ -182,8 +216,7 @@ def _place_art(
     env: _QuestEnv, rng: random.Random, art_zr: ZoneRecord, art_ident: Identity
 ) -> Tile | None:
     st_art = env.gameplay[art_zr.terrain]
-    art_eligible = env.ptiles & (art_zr.reach - env.cover.claims)
-    art_cands = sorted(art_eligible)
+    art_cands = env.on_land(env.ptiles & (art_zr.reach - env.cover.claims))
     rng.shuffle(art_cands)
     target = PlaceTarget(
         env.catalog,
@@ -206,11 +239,140 @@ def _place_hut(
     env: _QuestEnv, rng: random.Random, hut_zr: ZoneRecord, hut_ident: Identity, art_subtype: str
 ) -> bool:
     st_hut = env.gameplay[hut_zr.terrain]
-    hut_cands = sorted(hut_zr.reach - env.cover.claims)
+    hut_cands = env.on_land(hut_zr.reach - env.cover.claims)
     rng.shuffle(hut_cands)
-    quest = seerhut_quest(rng, art_subtype, creatures_of(env.catalog))
+    quest = (
+        seerhut_quest(rng, art_subtype, creatures_of(env.catalog))
+        if env.bound is None
+        else Quest(art_subtype, env.bound.pay, env.bound.seat)
+    )
     target = PlaceTarget(
         env.catalog, env.objs, env.cover, hut_zr.reach, rng, st_hut, bounds=env.bounds
     )
     spec = PlaceSpec(Purpose.QUEST_GATE, None, ident=hut_ident, payload=quest)
     return any(place_one(target, spec, t[0], t[1]) for t in hut_cands)
+
+
+@dataclass(frozen=True, slots=True)
+class SeatLand:
+    """One level a seat's hut may stand on: its zone records and its cover."""
+
+    level: int
+    records: Sequence[ZoneRecord]
+    cover: CoverIndex
+
+
+@dataclass(frozen=True, slots=True)
+class SeatHutContext:
+    gameplay: GameplayStats
+    used_artifacts: set[str]
+    stacks: Stacks
+    bounds: tuple[int, int] | None = None
+
+
+@dataclass(slots=True)
+class SeatHuts:
+    """What `place_seat_huts` made: the objects, one decision per hut and the seats left with no
+    room."""
+
+    objs: list[PlacedObject]
+    quests: list[QuestDecision]
+    no_room: list[int]
+
+
+def _mostly(plan: SeatPlan, level: int, zr: ZoneRecord, seat: int) -> bool:
+    mine = sum(plan.seat_at(level, x, y) == seat for x, y in zr.passable)
+    return bool(zr.passable) and 2 * mine >= len(zr.passable)
+
+
+def _treasure_art(env: _QuestEnv, rng: random.Random, zr: ZoneRecord) -> Identity | None:
+    treasure = set(env.catalog.artifacts("treasure"))
+    barred = {i.subtype for i in env.catalog.deciders()} | env.used_artifacts
+    pool = sorted(
+        (
+            a
+            for a in env.catalog.candidates(Purpose.REWARD_PICKUP, zr.terrain)
+            if a.type in env.catalog.types_with(Trait.ARTIFACT)
+            and a.subtype in treasure
+            and a.subtype not in barred
+        ),
+        key=lambda a: a.kind,
+    )
+    return rng.choice(pool) if pool else None
+
+
+def _seat_pair(
+    env: _QuestEnv, rng: random.Random, zones: Sequence[ZoneRecord]
+) -> QuestDecision | None:
+    """The first artifact and hut of the bound seat that fit on ``zones``' tiles."""
+    for art_zr in zones:
+        art_env = replace(env, ptiles=art_zr.reach)
+        ident = _treasure_art(env, rng, art_zr)
+        if ident is None or ident.subtype is None:
+            continue
+        mark, art_at = env.cover.mark(), len(env.objs)
+        if _place_art(art_env, rng, art_zr, ident) is None:
+            continue
+        for hut_zr in zones:
+            pool = env.catalog.quest_givers(hut_zr.terrain)
+            if pool and _place_hut(env, rng, hut_zr, rng.choice(pool), ident.subtype):
+                env.used_artifacts.add(ident.subtype)
+                return _decision(env, env.objs[-1], env.objs[art_at], (hut_zr.zid, art_zr.zid))
+        del env.objs[art_at:]
+        env.cover.rollback(mark)
+    return None
+
+
+def place_seat_huts(
+    catalog: Catalog,
+    plan: SeatPlan,
+    lands: Sequence[SeatLand],
+    context: SeatHutContext,
+    seed: int,
+) -> SeatHuts:
+    """For each seat the plan owes hero power, in seat order, one hut and the artifact it asks
+    for, both on tiles the plan says the seat reaches first. The artifact is a treasure-class
+    artifact no quest has used. The hut pays `hut_pay` of what the seat is owed and holds the
+    seat's colour. The zones that serve the seat are those where it is first on at least half
+    of the passable tiles, drawn in an order from the seed and the seat, and the hut and its
+    artifact may share one. A seat with no pair of tiles is recorded in ``no_room``."""
+    made = SeatHuts([], [], [])
+    for seat, owed in enumerate(plan.owed):
+        if owed <= 0:
+            continue
+        rng = random.Random(seed ^ 0x5EA7 ^ seat)
+        taken = set(context.used_artifacts)
+        pay = hut_pay(catalog, rng, owed, taken)
+        found = None
+        order = [
+            land for land in lands if any(_mostly(plan, land.level, z, seat) for z in land.records)
+        ]
+        rng.shuffle(order)
+        for land in order:
+            zones = [z for z in land.records if _mostly(plan, land.level, z, seat)]
+            rng.shuffle(zones)
+            env = _QuestEnv(
+                catalog,
+                land.records,
+                frozenset(),
+                taken,
+                made.objs,
+                context.bounds,
+                land.cover,
+                context.gameplay,
+                context.stacks,
+                land.level,
+                _Bound(seat, pay, plan),
+            )
+            start = len(made.objs)
+            found = _seat_pair(env, rng, zones)
+            if found is not None:
+                for o in made.objs[start:]:
+                    o.level = land.level
+                break
+        if found is None:
+            made.no_room.append(seat)
+            continue
+        context.used_artifacts.update(taken)
+        made.quests.append(found)
+    return made

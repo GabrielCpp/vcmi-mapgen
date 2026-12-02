@@ -13,7 +13,8 @@ from vcmi_mapgen.core.placement.prizes import HeldPrize
 @dataclass(frozen=True, slots=True)
 class QuestDecision:
     """One seer-hut quest: the hut and the zone it stands in, the artifact it asks for, where
-    that artifact lies and in which zone."""
+    that artifact lies and in which zone. A hut bound to a `seat` names it, and `pay` is the
+    power of the hut's reward."""
 
     level: int
     hut: Tile
@@ -21,6 +22,8 @@ class QuestDecision:
     artifact_tile: Tile
     artifact_zone: int | None
     artifact: str
+    seat: int | None = None
+    pay: int = 0
 
 
 class PocketOutcome(StrEnum):
@@ -60,9 +63,11 @@ class LootResult:
     """Pocket geometry for PocketOverlay (level -> {tile: normalized depth 0..1}). Disposable
     analysis, not a map fact, so it is not a MapState field. ``held`` lists the prize slots
     the pocket guards keep open for the sets step. ``quests`` and ``decisions`` record each
-    seer-hut quest and each pocket the step examined."""
+    seer-hut quest and each pocket the step examined, and ``no_room`` the seats owed a hut
+    that found no tiles."""
 
     pockets: Pockets = field(default_factory=dict)
     held: tuple[HeldPrize, ...] = ()
     quests: tuple[QuestDecision, ...] = ()
     decisions: tuple[PocketDecision, ...] = ()
+    no_room: tuple[int, ...] = ()

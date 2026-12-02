@@ -166,6 +166,9 @@ class VcmiCatalog:
     def pickup_gold(self, kind: str) -> int:
         return TB.PICKUP_GOLD.get(OB.static_type(kind.lower())[0] or "", 0)
 
+    def hero_gain(self, kind: str) -> int:
+        return TB.HERO_GAIN.get(OB.static_type(kind.lower())[0] or "", 0)
+
     def garrison(self, kind: str) -> float:
         stacks = TB.GARRISON_BY_TYPE.get(OB.static_type(kind)[0] or "", ())
         return float(sum(self.creature_strength(c) * n for c, n in stacks))
@@ -286,6 +289,9 @@ class VcmiCatalog:
 
     def grail(self) -> Identity:
         return OB.identity_of(RO.GRAIL)
+
+    def seat_gift(self) -> Identity:
+        return OB.identity_of(RO.SEAT_GIFT)
 
     def quest_givers(self, terrain: str | int) -> list[Identity]:
         return sorted(

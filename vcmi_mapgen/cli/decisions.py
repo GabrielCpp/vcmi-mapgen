@@ -17,6 +17,7 @@ from vcmi_mapgen.core.steps.gated.result import GatedResult
 from vcmi_mapgen.core.steps.grail.result import GrailResult, GrailSite
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
 from vcmi_mapgen.core.steps.portal.result import PortalResult
+from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
 from vcmi_mapgen.core.steps.sets.result import PlacedDecider, SetsResult
 from vcmi_mapgen.core.steps.terrain_gen.result import Segmentation
 from vcmi_mapgen.core.steps.treasure.result import TreasureResult
@@ -138,6 +139,22 @@ def _quest(standing: _Standing, q: QuestDecision) -> Record:
         "artifact_at": standing.tile(q.level, q.artifact_tile),
         "artifact_zone": q.artifact_zone,
         "artifact": q.artifact,
+        "seat": q.seat,
+        "pay": q.pay,
+    }
+
+
+def _no_room(seat: int) -> Record:
+    return {"section": "hut", "level": 0, "seat": seat, "outcome": "no room"}
+
+
+def _gift(g: SeatGift) -> Record:
+    return {
+        "section": "gift",
+        "level": g.level,
+        "seat": g.seat,
+        "tile": [g.tile[0], g.tile[1]],
+        "pay": g.pay,
     }
 
 
@@ -253,19 +270,24 @@ def _grail(site: GrailSite) -> Record:
 
 def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapState) -> list[Record]:
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
-    candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the
-    pocket outcomes, the decider deal, the gameplay slots and the grail tile, read from what the
-    steps provided. A run stopped early holds the records it reached."""
+    candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the seats
+    left with no hut, the gift events that pay the seats with no room, the pocket outcomes, the
+    decider deal, the gameplay slots and the grail tile, read from what the steps provided. A
+    run stopped early holds the records it reached."""
     standing = _Standing(catalog, map_state)
     loot = ctx.get(LootResult, LootResult())
     gameplay = ctx.get(GameplayResult)
     ranking = () if gameplay is None else gameplay.ranking
     sets = ctx.get(SetsResult)
     grail = ctx.get(GrailResult, GrailResult()).site
+    roads = ctx.get(RoadsResult, RoadsResult())
+    gifted = {g.seat for g in roads.gifts}
     return [
         *_loot_zones(ctx),
         *_treasure(ctx, standing),
         *(_quest(standing, q) for q in loot.quests),
+        *(_no_room(seat) for seat in loot.no_room if seat not in gifted),
+        *(_gift(g) for g in roads.gifts),
         *(_pocket(standing, d) for d in loot.decisions),
         *(() if sets is None else (_decider(standing, sets.decider),)),
         *(_slot(standing, r) for r in ranking),

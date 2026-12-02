@@ -173,6 +173,23 @@ MINE_YIELDS: dict[str, int] = {
     "gold": 1000,
 }
 PICKUP_GOLD: dict[str, int] = {"treasureChest": 1500, "campfire": 2500}
+HERO_GAIN: dict[str, int] = {
+    "learningStone": 1200,
+    "treeOfKnowledge": 3000,
+    "marlettoTower": 1500,
+    "mercenaryCamp": 1500,
+    "starAxis": 1500,
+    "gardenOfRevelation": 1500,
+    "schoolOfMagic": 1000,
+    "schoolOfWar": 1000,
+    "libraryOfEnlightenment": 12000,
+    "arena": 3000,
+    "witchHut": 1500,
+    "shrineOfMagicLevel1": 500,
+    "shrineOfMagicLevel2": 1000,
+    "shrineOfMagicLevel3": 1500,
+    "scholar": 1500,
+}
 UPGRADER_TYPES: frozenset[str] = frozenset({"hillFort"})
 GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
     "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1))

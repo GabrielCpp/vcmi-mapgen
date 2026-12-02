@@ -1,11 +1,19 @@
 """Tests for the seer hut quests."""
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Quest, Tile
+from vcmi_mapgen.core.model import CoverIndex, Keeper, Quest, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.stack import Stacks
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.steps.loot.quests import SeerHutContext, place_seer_hut_quests
+from vcmi_mapgen.core.steps.loot.quests import (
+    SeatHutContext,
+    SeatLand,
+    SeerHutContext,
+    place_seat_huts,
+    place_seer_hut_quests,
+)
 
 
 def _record(zid: int, x0: int) -> ZoneRecord:
@@ -39,3 +47,49 @@ def test_seer_hut_asks_for_the_artifact_placed_for_it(catalog: Catalog, priors: 
     assert used == {art}
     quest = huts[0].payload
     assert isinstance(quest, Quest) and quest.artifact == art
+
+
+def _land(seat_of_right: int) -> tuple[SeatPlan, SeatLand]:
+    records = [_record(0, 0), _record(1, 12)]
+    grid = [[0] * 12 + [seat_of_right] * 12 for _ in range(12)]
+    return SeatPlan({0: grid}, owed=(0, 12000)), SeatLand(0, records, CoverIndex([]))
+
+
+def test_a_bound_hut_and_its_artifact_stand_on_the_seat_own_land(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Defect caught: the seat's hut lands on another seat's land, so the seat that is owed
+    the pay cannot be the first to reach it."""
+    plan, land = _land(1)
+    used: set[str] = set()
+    context = SeatHutContext(priors.gameplay[0], used, Stacks.of(priors, 1), (24, 12))
+    made = place_seat_huts(catalog, plan, [land], context, 7)
+    assert made.no_room == [] and len(made.quests) == 1
+    hut = next(o for o in made.objs if o.purpose == Purpose.QUEST_GATE)
+    art = next(o for o in made.objs if o.purpose == Purpose.REWARD_PICKUP)
+    assert plan.seat_at(0, hut.x, hut.y) == 1 and plan.seat_at(0, art.x, art.y) == 1
+    quest = hut.payload
+    assert isinstance(quest, Quest) and quest.seat == 1
+    assert made.quests[0].seat == 1 and made.quests[0].pay > 0
+    assert quest.artifact in used
+
+
+def test_the_artifact_a_bound_hut_asks_for_is_guarded_by_what_the_hut_pays(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Defect caught: a hut that pays a fortune asks for an artifact that lies unguarded."""
+    plan, land = _land(1)
+    context = SeatHutContext(priors.gameplay[0], set(), Stacks.of(priors, 1), (24, 12))
+    made = place_seat_huts(catalog, plan, [land], context, 7)
+    art = next(o for o in made.objs if o.purpose == Purpose.REWARD_PICKUP)
+    assert isinstance(art.payload, Keeper)
+
+
+def test_a_seat_with_no_land_of_its_own_is_recorded_with_no_room(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Defect caught: a seat first on no tile gets a hut on someone else's land."""
+    plan, land = _land(0)
+    context = SeatHutContext(priors.gameplay[0], set(), Stacks.of(priors, 1), (24, 12))
+    made = place_seat_huts(catalog, plan, [land], context, 7)
+    assert made.no_room == [1] and made.objs == [] and made.quests == []

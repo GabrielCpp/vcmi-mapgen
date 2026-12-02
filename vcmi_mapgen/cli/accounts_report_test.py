@@ -3,7 +3,14 @@
 import json
 from typing import cast
 
-from vcmi_mapgen.cli.accounts_report import MapAccounts, first_seat, json_line, text_lines
+from vcmi_mapgen.cli.accounts_report import (
+    HeroReading,
+    MapAccounts,
+    SeatHut,
+    first_seat,
+    json_line,
+    text_lines,
+)
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 
 READING = MapAccounts(
@@ -18,6 +25,13 @@ READING = MapAccounts(
     (700, 900),
     9,
     2,
+    HeroReading(
+        {14: (0, 4000), 28: (0, 6000), 40: (0, 9000)},
+        {14: (0, 5000), 28: (0, 7000), 40: (0, 10000)},
+        (SeatHut(3000, 12, ""), SeatHut(0, None, "no room")),
+        (SeatHut(0, None, "no gift"), SeatHut(1800, 9, "")),
+        (1, 0),
+    ),
 )
 
 
@@ -50,3 +64,15 @@ def test_the_text_names_each_seat_and_each_day() -> None:
     assert "dealt 9 missed 2" in lines[0]
     assert sum(line.startswith("  seat") for line in lines) == 2
     assert sum(line.startswith("  day") for line in lines) == 4
+
+
+def test_a_seat_with_a_gift_shows_its_pay_day_beside_the_hut() -> None:
+    """Defect caught: the report shows a seat with no hut as unpaid while a gift pays it."""
+    lines = text_lines(READING)
+    assert any("hut seat 1" in line and "gift pays 1800 on day 9" in line for line in lines)
+    assert not any("hut seat 0" in line and "gift" in line for line in lines)
+    got = cast("dict[str, object]", json.loads(json_line(READING)))
+    assert got["gifts"] == [
+        {"pay": 0, "day": None, "reason": "no gift"},
+        {"pay": 1800, "day": 9, "reason": ""},
+    ]

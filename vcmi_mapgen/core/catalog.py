@@ -166,6 +166,10 @@ class Catalog(Protocol):
         """The gold a pickup pays on the mean when the game rolls it, 0 for any other kind."""
         ...
 
+    def hero_gain(self, kind: str) -> int:
+        """The hero power one visit of a place gives, in army strength, 0 for any other kind."""
+        ...
+
     def garrison(self, kind: str) -> float:
         """The army strength of the guard a place keeps inside itself, 0.0 when it keeps none.
         `kind` is the object kind a placed object carries."""
@@ -272,6 +276,10 @@ class Catalog(Protocol):
 
     def grail(self) -> Identity:
         """The marker that names the tile the grail lies under."""
+        ...
+
+    def seat_gift(self) -> Identity:
+        """The unseen walk-on marker that pays one seat."""
         ...
 
     def quest_givers(self, terrain: str | int) -> list[Identity]:

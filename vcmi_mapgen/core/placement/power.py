@@ -14,11 +14,33 @@ ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
 }
 SCROLL_POWER: Mapping[int, int] = {4: ARTIFACT_POWER["major"], 5: ARTIFACT_POWER["relic"]}
 EXPERIENCE_WEIGHT = 1.2
+POINT_POWER = 1500
+SPELL_POWER = 500
 FREE_BELOW = 1000
 STEEP_FROM = 7500
 GUARDED_FROM = 2000
 BIG = 10000
 SPLIT = 0.71
+
+
+def hero_power(catalog: Catalog, reward: Reward) -> int:
+    """The power of what a reward does for the hero: 1.2 times its experience, `POINT_POWER`
+    for each primary skill point, the class power of its artifact and `SPELL_POWER` for each
+    level of each spell it teaches."""
+    spells = sum(catalog.spell_level(s) for s in reward.spells)
+    return round(
+        EXPERIENCE_WEIGHT * reward.experience
+        + POINT_POWER * sum(reward.primary)
+        + artifact_power(catalog, reward.artifact)
+        + SPELL_POWER * spells
+    )
+
+
+def artifact_power(catalog: Catalog, name: str) -> int:
+    """The class power of the named artifact, 0 for "" and for a name with no class."""
+    found = catalog.artifact(name) if name else None
+    tier = None if found is None else catalog.artifact_tier(found.kind)
+    return 0 if tier is None else ARTIFACT_POWER[tier]
 
 
 def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
@@ -30,7 +52,7 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
         return ARTIFACT_POWER[tier]
     if isinstance(payload, Reward):
         stacks = sum(catalog.creature_strength(c) * n for c, n in payload.creatures)
-        return round(payload.gold + EXPERIENCE_WEIGHT * payload.experience + stacks)
+        return round(payload.gold + stacks) + hero_power(catalog, payload)
     if isinstance(payload, Scroll):
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
     return 0

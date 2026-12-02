@@ -34,20 +34,35 @@ class Keeper:
 @dataclass(frozen=True, slots=True)
 class Reward:
     """A one-off payout: gold, experience, or `creatures` as (creature, count) stacks, with
-    the `keeper` that guards the box."""
+    the `keeper` that guards the box. `primary` adds attack, defence, spell power and knowledge,
+    `artifact` names one artifact it hands over and `spells` the spells it teaches."""
 
     gold: int = 0
     experience: int = 0
     creatures: tuple[tuple[str, int], ...] = ()
     keeper: Keeper | None = None
+    primary: tuple[int, int, int, int] = (0, 0, 0, 0)
+    artifact: str = ""
+    spells: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class Quest:
-    """Bring `artifact` and receive `reward`."""
+    """Bring `artifact` and receive `reward`. A quest with a `seat` asks only the hero of that
+    seat, counted from 0 in the order of the players' towns."""
 
     artifact: str
     reward: Reward
+    seat: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Gift:
+    """A map event that pays ``reward`` once to the hero of ``seat`` alone, counted from 0 in
+    the order of the players' towns."""
+
+    reward: Reward
+    seat: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,4 +86,4 @@ class Dwelling:
     town: tuple[int, int, int]
 
 
-type Payload = Guard | Pile | Keeper | Reward | Quest | Scroll | Town | Dwelling
+type Payload = Guard | Pile | Keeper | Reward | Quest | Gift | Scroll | Town | Dwelling

@@ -1,7 +1,17 @@
 import os
 from pathlib import Path
 
-from vcmi_mapgen.core.model import Footprint, Guard, Keeper, Pile, Reward, Role, Scroll
+from vcmi_mapgen.core.model import (
+    Footprint,
+    Gift,
+    Guard,
+    JsonValue,
+    Keeper,
+    Pile,
+    Reward,
+    Role,
+    Scroll,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -125,12 +135,13 @@ def test_map_owners_ranks_each_owner_among_the_sorted_colours(tmp_path: Path) ->
 def test_payload_of_reads_what_options_of_wrote() -> None:
     reward = Reward(500, 30, (("pikeman", 4),), Keeper("griffin", 9))
     scrolls = (Scroll("titanBolt", Keeper("angel", 3)), Scroll("titanBolt"))
-    for payload in (Guard(7), Keeper("angel", 3), reward, Reward(gold=900), *scrolls):
+    gift = Gift(Reward(experience=1500, primary=(0, 0, 1, 0)), 1)
+    for payload in (Guard(7), Keeper("angel", 3), reward, Reward(gold=900), gift, *scrolls):
         loaded = payload_of(options_of(payload))
         assert loaded == payload
 
 
-def test_payload_of_leaves_a_guard_with_no_count_and_a_quest_alone() -> None:
+def test_payload_of_leaves_a_guard_with_no_count_and_an_empty_quest_alone() -> None:
     assert payload_of(options_of(Guard())) is None
     assert payload_of({"quest": {}, "rewardable": {}}) is None
     assert payload_of(None) is None
@@ -165,3 +176,42 @@ def test_load_map_reads_an_amount_as_a_pile_on_a_pile_and_a_guard_on_a_monster(
     by_x = {o.x: o for o in state.objs}
     assert by_x[4].purpose == Purpose.RESOURCE_PILE and by_x[4].payload == Pile(12)
     assert by_x[8].payload == Guard(12)
+
+
+def test_load_map_reads_a_generated_event_as_a_gift_and_a_corpus_event_as_it_did(
+    tmp_path: Path,
+) -> None:
+    """Defect caught: a gift event loads as a box open to every seat, or a corpus event with no
+    colour list loads as a gift."""
+    gift = Gift(Reward(experience=1500), 2)
+    plain = Reward(experience=900)
+    opened = options_of(gift)
+    assert opened is not None
+    _ = opened.pop("availableFor")
+
+    def put(x: int, options: dict[str, JsonValue] | None) -> VmapObject:
+        return VmapObject(
+            instance_name=f"e_{x}",
+            type="event",
+            subtype="",
+            level=0,
+            x=x,
+            y=3,
+            animation="avzevnt0",
+            mask=["A"],
+            options=options,
+        )
+
+    doc = VmapDocument(
+        name="fixture",
+        width=12,
+        height=5,
+        two_level=False,
+        terrain=[[["gr0_"] * 12] * 5],
+        objects=[put(3, options_of(gift)), put(6, opened), put(9, options_of(plain))],
+        players=[PlayerSlot(id="red")],
+    )
+    state = load_map(write(doc, os.path.join(tmp_path, "fixture.vmap")))
+    by_x = {o.x: o.payload for o in state.objs}
+    assert by_x[3] == gift
+    assert by_x[6] == Reward(experience=1500) and by_x[9] == plain

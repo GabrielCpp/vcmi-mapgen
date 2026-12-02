@@ -114,6 +114,10 @@ class FakeCatalog:
         self.asked.append(("pickup_gold", kind))
         return 0
 
+    def hero_gain(self, kind: str) -> int:
+        self.asked.append(("hero_gain", kind))
+        return 0
+
     def garrison(self, kind: str) -> float:
         self.asked.append(("garrison", kind))
         return 0.0
@@ -194,6 +198,9 @@ class FakeCatalog:
 
     def grail(self) -> Identity:
         return self._role("grail")
+
+    def seat_gift(self) -> Identity:
+        return self._role("seat_gift")
 
     def quest_givers(self, terrain: str | int) -> list[Identity]:
         self.asked.append(("quest_givers", str(terrain)))

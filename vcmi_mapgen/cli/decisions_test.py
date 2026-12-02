@@ -17,6 +17,7 @@ from vcmi_mapgen.core.steps.loot.result import (
     PocketOutcome,
     QuestDecision,
 )
+from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
 from vcmi_mapgen.core.steps.sets.result import PlacedDecider, SeatDecider, SetsResult
 from vcmi_mapgen.core.steps.vegetation.result import LootZones
 
@@ -39,11 +40,11 @@ def _registry(catalog: Catalog) -> tuple[ProviderRegistry, MapState, str | None,
         ward_tier="relic",
         ward_held=True,
     )
-    quest = QuestDecision(0, (4, 5), 1, (4, 5), 2, "x")
+    quest = QuestDecision(0, (4, 5), 1, (4, 5), 2, "x", 2, 9000)
     stood = Stood(0, 4, 5, "F", 0, "snug", False, 0, True, False, (4, 5), 0, 0)
     ranking = SlotRanking(0, "F", None, None, None, 0, (), (), (), 0, stood)
     ctx = ProviderRegistry()
-    ctx.provide(LootResult(held=(held,), quests=(quest,), decisions=(pocket,)))
+    ctx.provide(LootResult(held=(held,), quests=(quest,), decisions=(pocket,), no_room=(3,)))
     ctx.provide(LootZones(candidates={0: frozenset({1})}))
     ctx.provide(GameplayResult({}, {}, {}, ranking=(ranking,)))
     return ctx, map_state, dealt.type, fallback.type
@@ -71,8 +72,27 @@ def test_every_line_is_one_record_led_by_its_section_and_level(
     lines = write_decisions(tmp_path, catalog, ctx, map_state).read_text().splitlines()
     records = [cast(dict[str, object], json.loads(line)) for line in lines]
     assert [list(r)[:2] for r in records] == [["section", "level"]] * len(records)
-    assert {r["section"] for r in records} == {"loot_candidates", "quest", "pocket", "gameplay"}
+    assert {r["section"] for r in records} == {
+        "loot_candidates",
+        "quest",
+        "hut",
+        "pocket",
+        "gameplay",
+    }
     assert all("[4,5]" in line for line in lines if '"section":"pocket"' in line)
+
+
+def test_a_bound_hut_shows_its_seat_and_pay_and_a_seat_without_room_shows_a_line(
+    catalog: Catalog,
+) -> None:
+    """Defect caught: the decisions hide which seat a hut serves, what it pays and which seat
+    got no hut."""
+    ctx, map_state, _, _ = _registry(catalog)
+    records = decisions_records(catalog, ctx, map_state)
+    quest = next(r for r in records if r["section"] == "quest")
+    assert (quest["seat"], quest["pay"]) == (2, 9000)
+    hut = next(r for r in records if r["section"] == "hut")
+    assert (hut["seat"], hut["outcome"]) == (3, "no room")
 
 
 def test_a_run_stopped_early_still_writes_its_records(catalog: Catalog, tmp_path: Path) -> None:
@@ -99,3 +119,24 @@ def test_an_empty_decider_deal_says_why(catalog: Catalog) -> None:
     [record] = [r for r in decisions_records(catalog, ctx, map_state) if r["section"] == "decider"]
     assert record["kind"] is None and record["seats"] == []
     assert record["why"] == "seat 2 has no far slot"
+
+
+def test_a_seat_that_got_a_gift_shows_a_gift_record_and_no_no_room_line(
+    catalog: Catalog,
+) -> None:
+    """Defect caught: the decisions say a seat has no hut and no pay while a gift stands on its
+    road."""
+    ctx, map_state, _, _ = _registry(catalog)
+    ctx.provide(RoadsResult((SeatGift(3, 0, (6, 7), 2400),)))
+    records = decisions_records(catalog, ctx, map_state)
+    gift = next(r for r in records if r["section"] == "gift")
+    assert (gift["seat"], gift["tile"], gift["level"], gift["pay"]) == (3, [6, 7], 0, 2400)
+    assert not any(r["section"] == "hut" for r in records)
+
+
+def test_a_seat_the_roads_left_without_a_gift_keeps_its_no_room_line(catalog: Catalog) -> None:
+    ctx, map_state, _, _ = _registry(catalog)
+    ctx.provide(RoadsResult((), (3,)))
+    records = decisions_records(catalog, ctx, map_state)
+    assert [r["seat"] for r in records if r["section"] == "hut"] == [3]
+    assert not any(r["section"] == "gift" for r in records)

@@ -2,9 +2,19 @@
 
 from typing import final
 
-from vcmi_mapgen.core.model import Guard, Keeper, Reward, Scroll
+from vcmi_mapgen.core.model import Footprint, Guard, Identity, Keeper, Reward, Role, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
-from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, front_floor, power, price
+from vcmi_mapgen.core.placement.power import (
+    ARTIFACT_POWER,
+    BIG,
+    POINT_POWER,
+    SPELL_POWER,
+    SPLIT,
+    front_floor,
+    hero_power,
+    power,
+    price,
+)
 
 KINDS: dict[str, ArtifactTier] = {"avarnd3": "major", "avawolf": "treasure"}
 HEADS = {"pikeman": 80, "griffin": 351}
@@ -13,6 +23,11 @@ SPELLS = {"titanBolt": 5, "armageddon": 4, "haste": 1}
 
 @final
 class _Catalog:
+    def artifact(self, name: str) -> Identity | None:
+        if name != "angelicAlliance":
+            return None
+        return Identity("artifact", name, "avarnd3", Footprint.one(Role.VISIT))
+
     def artifact_tier(self, kind: str) -> ArtifactTier | None:
         return KINDS.get(kind.lower())
 
@@ -82,3 +97,19 @@ def test_a_scroll_has_the_power_of_its_spell_level() -> None:
     assert _power("avascrl0", Scroll("armageddon")) == ARTIFACT_POWER["major"]
     assert _power("avascrl0", Scroll("haste")) == 0
     assert _power("avascrl0", Scroll("unknown")) == 0
+
+
+def test_a_reward_prices_its_points_experience_artifact_and_spell_levels() -> None:
+    reward = Reward(experience=1000, primary=(1, 0, 1, 0), artifact="angelicAlliance")
+    assert hero_power(_Catalog(), reward) == round(1200 + 2 * POINT_POWER + ARTIFACT_POWER["major"])  # pyright: ignore[reportArgumentType]
+    taught = Reward(spells=("titanBolt", "haste", "unknown"))
+    assert hero_power(_Catalog(), taught) == 6 * SPELL_POWER  # pyright: ignore[reportArgumentType]
+
+
+def test_an_artifact_the_catalog_does_not_know_adds_no_power() -> None:
+    assert hero_power(_Catalog(), Reward(artifact="nothing")) == 0  # pyright: ignore[reportArgumentType]
+
+
+def test_a_hut_has_the_power_of_what_it_pays_besides_its_gold_and_stacks() -> None:
+    reward = Reward(gold=2000, primary=(0, 0, 0, 2))
+    assert _power("avaseer", reward) == 2000 + 2 * POINT_POWER

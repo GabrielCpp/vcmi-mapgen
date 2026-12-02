@@ -39,7 +39,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     them: `extract_vmap.py`, `corpus_match.py`, `mine_stats.py`, `audit.py` and
     `readings.py`, which prints the map-math 8 readings beside the corpus spread, with each player's value claimed first, `effort_report.py`, which prints each gated place's hero-days,
     band and top prize, `accounts_report.py`, which prints each seat's gold by days 14, 28 and 40
-    before and after the seat plan dealt the piles, and `patch_report.py`, which prints how the corpus and
+    before and after the seat plan dealt the piles, with each seat's hero account, bound hut and major artifacts first by day 14, and `patch_report.py`, which prints how the corpus and
     generated maps dress their small enclosed patches. `inspect_map.py` prints one tile,
     the objects near a tile, or the cheapest hero route between two tiles or two players,
     on a `.vmap`, a corpus map or a seed generated in memory. `crop.py` cuts a map PNG
@@ -59,6 +59,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
       for the values it publishes. `sets/decider.py` deals one decider (flight, dimension
       door, the Armageddon's Blade) to every seat behind the same guard, or to none.
+      `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without).
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
       `doors/way_out.py` weakens the door from a short land to neutral land, by up to two levels.
@@ -78,7 +79,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`content.py`), and the guard level in front of each prize in a cut-off place
       (`guarding.py`). `seat_plan.py` makes the `SeatPlan`, which the loot step provides once its guards stand: the seat
       forecast first to each tile within 40 days, each seat's forecast gold, and the factor on
-      its piles, held between 0.75 and 3, with `deal_piles` to apply it.
+      its piles, held between 0.75 and 3, with `deal_piles` to apply it. It also holds each seat's hero account by those days, with the prize slots the places hold counted at their fallback artifact (its `Forecast` carries the zones and those slots), and the hero power its bound seer hut owes, which `place_seat_huts` in the loot step pays on the seat's own land.
     - `reading/`: the place reader both sides share. It infers places from a corpus or a
       generated map (`ground.py`, `places.py`), and measures them: borders, palettes
       (`palette.py`), content by role and hop (`content.py`), object value and guard
@@ -100,7 +101,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`repeats.py`), and reads each copy's nearest-copy distance as the normalised u that the spacing prior fits. It reads the value each player claims first within 5, 10, 20 and 40
       hero-days, against the best player's (`claimed.py`, where `keeper_days` adds a prize's own guard to a door's toll). It reads the free land far from
       every object worth the walk (`remote.py`). It reads each seat's town account, the gold it can have by days 14, 28 and 40
-      with resources counted as gold and a neutral town as a town hall's pay (`accounts.py`). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
+      with resources counted as gold and a neutral town as a town hall's pay (`accounts.py`). It reads each seat's hero account, the experience, skill points, artifacts and spells its first-reached huts, boxes and places give (`hero.py`, where `held_incomes` counts the held prize slots and a `Gift` pays its seat alone). It reads the lanes and rooms of the walkable land: the share of tiles outside every open 2x2 square, the share inside an open 3x3, the count, median size and largest share of the core rooms, and the largest blocked component's share (`rooms.py`). It reads the route winding: the median walk between two walkable tiles over their straight-line distance (`winding.py`).
     - `steps/terrain_gen/`: the places terrain model. It grows the place shapes on
       the land, chooses the homes and the roles on them, and paints each place. `palette.py` groups the places of the places model into
       palette regions, one dominant terrain each. A `TerritoryFront` draws the layout, homes and
@@ -173,7 +174,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
   `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `deciders`, `upgraders`, `garrison`,
-  `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`.
+  `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`, `seat_gift`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and

@@ -11,7 +11,7 @@ from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
-from vcmi_mapgen.core.planning.pricing import CutoffPlace
+from vcmi_mapgen.core.planning.pricing import held_of
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.places import owners_of
@@ -31,16 +31,6 @@ from vcmi_mapgen.core.steps.sets.result import PlacedDecider, PlacedSet, SeatDec
 from vcmi_mapgen.core.steps.sets.slots import Slot, price_slots
 from vcmi_mapgen.core.steps.sets.stand import Board, stand_all, stand_decider
 from vcmi_mapgen.core.steps.treasure.result import TreasureResult
-
-
-def _held(*places: dict[int, dict[int, CutoffPlace]]) -> list[HeldPrize]:
-    return [
-        h
-        for by_level in places
-        for level in by_level.values()
-        for p in level.values()
-        for h in p.held
-    ]
 
 
 def _placed(deal: DeciderDeal, stood: list[PlacedObject]) -> PlacedDecider:
@@ -87,7 +77,7 @@ class SetsStep(PipelineStep):
         self._zones = ctx.require(ZoneIndex)
         treasure = ctx.get(TreasureResult, TreasureResult()).places
         portal = ctx.get(PortalResult, PortalResult()).places
-        self._held = [*_held(treasure, portal), *ctx.get(LootResult, LootResult()).held]
+        self._held = [*held_of(treasure, portal), *ctx.get(LootResult, LootResult()).held]
 
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:

@@ -18,7 +18,14 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.guarding import prize_guard
-from vcmi_mapgen.core.planning.seat_plan import SeatPlan, deal_piles, forecast_zones, seat_plan
+from vcmi_mapgen.core.planning.pricing import held_of
+from vcmi_mapgen.core.planning.seat_plan import (
+    Forecast,
+    SeatPlan,
+    deal_piles,
+    forecast_zones,
+    seat_plan,
+)
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex, ZoneRecord
 from vcmi_mapgen.core.planning.zone_plan import ZonePlan
 from vcmi_mapgen.core.priors.army import Ladder
@@ -31,6 +38,8 @@ from vcmi_mapgen.core.steps.loot import pocket_plan as PP
 from vcmi_mapgen.core.steps.loot import quests as QU
 from vcmi_mapgen.core.steps.loot.pockets import access_tiles, occupied_tiles
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
+from vcmi_mapgen.core.steps.portal.result import PortalResult
+from vcmi_mapgen.core.steps.treasure.result import TreasureResult
 
 
 def _precompute_pockets(
@@ -100,6 +109,7 @@ class LootStep(PipelineStep):
         self._ways = PromisedWays()
         self._sea: dict[int, frozenset[Tile]] = {}
         self._zone_plan = ZonePlan({}, ())
+        self._cutoff: list[HeldPrize] = []
 
     @override
     def inject(self, ctx: ProviderRegistry) -> None:
@@ -112,6 +122,9 @@ class LootStep(PipelineStep):
         self._player_zids = ctx.require(TownsIndex).player_zids
         self._plan = ctx.get(ContentPlan, ContentPlan())
         self._zone_plan = ctx.require(ZonePlan)
+        treasure = ctx.get(TreasureResult, TreasureResult()).places
+        portal = ctx.get(PortalResult, PortalResult()).places
+        self._cutoff = held_of(treasure, portal)
 
     def _place_level_loot(
         self,
@@ -189,7 +202,9 @@ class LootStep(PipelineStep):
             [*qobjs, *cobjs], fill.n_pockets, fill.depth, fill.held, fill.decisions, quests
         )
 
-    def _seat_plan(self, catalog: Catalog, map_state: MapState) -> SeatPlan:
+    def _seat_plan(
+        self, catalog: Catalog, map_state: MapState, held: Sequence[HeldPrize]
+    ) -> SeatPlan:
         view = MapState(
             size=map_state.size,
             terrain=map_state.terrain,
@@ -199,8 +214,57 @@ class LootStep(PipelineStep):
         )
         maps = player_maps(catalog, view, self.priors.effort.toll)
         ladder = Ladder(self.priors.effort.toll, self.priors.army)
-        zones = forecast_zones(self._zone_plan.levels, self.priors.gameplay[0])
-        return seat_plan(catalog, view, maps, ladder, zones)
+        zones = tuple(forecast_zones(self._zone_plan.levels, self.priors.gameplay[0]))
+        return seat_plan(catalog, view, maps, ladder, Forecast(zones, (*self._cutoff, *held)))
+
+    def _seat_huts(
+        self,
+        catalog: Catalog,
+        map_state: MapState,
+        plan: SeatPlan,
+        used_artifacts: set[str],
+    ) -> QU.SeatHuts:
+        by_level = map_state.objs_by_level(self._zone_records)
+        lands = [
+            QU.SeatLand(
+                level,
+                records,
+                CoverIndex(
+                    [*by_level.get(level, ()), *self._objs_on(level)],
+                    self._claims.get(level, ()),
+                    kept_rules(map_state, level, self._ways.on(level)),
+                ),
+            )
+            for level, records in sorted(self._zone_records.items())
+        ]
+        context = QU.SeatHutContext(
+            self.priors.gameplay[0],
+            used_artifacts,
+            Stacks.of(self.priors, self.seed),
+            (self.size, self.size),
+        )
+        return QU.place_seat_huts(catalog, plan, lands, context, self.seed)
+
+    def _objs_on(self, level: int) -> list[PlacedObject]:
+        return [o for o in self.objs if o.level == level]
+
+    def _deal(
+        self,
+        catalog: Catalog,
+        map_state: MapState,
+        held: Sequence[HeldPrize],
+        used_artifacts: set[str],
+    ) -> QU.SeatHuts:
+        """Make the seat plan, stand each owed seat's hut, deal the piles by the plan and add
+        the step's objects to the map."""
+        plan = self._seat_plan(catalog, map_state, held)
+        self._ctx.provide(plan)
+        huts = self._seat_huts(catalog, map_state, plan, used_artifacts)
+        self.objs.extend(huts.objs)
+        pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
+        deal_piles(catalog, plan, self.objs, pool, self.seed)
+        map_state.add_objs(self.objs)
+        return huts
 
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
@@ -228,11 +292,10 @@ class LootStep(PipelineStep):
             quests.extend(fill.quests)
             decisions.extend(fill.decisions)
 
-        plan = self._seat_plan(catalog, map_state)
-        self._ctx.provide(plan)
-        pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
-        deal_piles(catalog, plan, self.objs, pool, self.seed)
-        map_state.add_objs(self.objs)
+        huts = self._deal(catalog, map_state, held, seerhut_artifacts)
+        quests.extend(huts.quests)
         self._ctx.provide(
-            LootResult(pockets_by_level, tuple(held), tuple(quests), tuple(decisions))
+            LootResult(
+                pockets_by_level, tuple(held), tuple(quests), tuple(decisions), tuple(huts.no_room)
+            )
         )

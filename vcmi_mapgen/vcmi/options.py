@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from vcmi_mapgen.core.model import (
     Dwelling,
+    Gift,
     Guard,
     JsonValue,
     Keeper,
@@ -31,6 +32,7 @@ from vcmi_mapgen.core.model import (
 )
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_SPELLS
+from vcmi_mapgen.vcmi.formats.vmap.document import PLAYER_COLOURS
 
 CORE_SPELLS: list[JsonValue] = [
     "core:" + name
@@ -162,8 +164,26 @@ RW_REWARD: dict[str, JsonValue] = {
 }
 
 
+GIFT_TEXT = "A seer of your banner waits by the road and teaches your hero."
+
+SEAT_TEXTS: dict[str, str] = {
+    "firstVisitText": (
+        "A seer waits for a hero of your banner. Bring the artifact that lies on your own land,"
+        + " and you will be taught."
+    ),
+    "nextVisitText": "The seer still waits for the artifact that lies on your land.",
+    "completedText": "The seer takes the artifact and keeps the promise. Do you accept?",
+}
+
+
 def _reward(reward: Reward) -> dict[str, JsonValue]:
     out = dict(RW_REWARD)
+    if any(reward.primary):
+        out["primary"] = list(reward.primary)
+    if reward.artifact:
+        out["artifacts"] = [f"core:{reward.artifact}"]
+    if reward.spells:
+        out["spells"] = [f"core:{spell}" for spell in reward.spells]
     if reward.gold:
         out["resources"] = {Resource.GOLD: reward.gold}
     if reward.experience:
@@ -175,12 +195,14 @@ def _reward(reward: Reward) -> dict[str, JsonValue]:
     return out
 
 
-def _rewardable(reward: dict[str, JsonValue]) -> dict[str, JsonValue]:
+def _rewardable(
+    reward: dict[str, JsonValue], message: dict[str, JsonValue] | None = None
+) -> dict[str, JsonValue]:
     return {
         "info": [
             {
                 "limiter": dict(RW_LIMITER),
-                "message": dict(RW_TEXT),
+                "message": dict(RW_TEXT) if message is None else message,
                 "reward": reward,
                 "visitType": 1,
             }
@@ -193,29 +215,41 @@ def _rewardable(reward: dict[str, JsonValue]) -> dict[str, JsonValue]:
     }
 
 
+def _raw_text(text: str) -> dict[str, JsonValue]:
+    """A MetaString that holds one raw string as `message` [0] and its `exactStrings`."""
+    return {**RW_TEXT, "message": [0], "exactStrings": [text]}
+
+
 def _quest(quest: Quest) -> dict[str, JsonValue]:
     limiter: dict[str, JsonValue] = {**RW_LIMITER, "artifacts": [f"core:{quest.artifact}"]}
+    texts = {key: dict(RW_TEXT) for key in SEAT_TEXTS}
+    if quest.seat is not None:
+        limiter["colors"] = [PLAYER_COLOURS[quest.seat]]
+        texts = {key: _raw_text(text) for key, text in SEAT_TEXTS.items()}
     return {
-        "quest": {
-            "completedText": dict(RW_TEXT),
-            "firstVisitText": dict(RW_TEXT),
-            "limiter": limiter,
-            "nextVisitText": dict(RW_TEXT),
-        },
+        "quest": {**texts, "limiter": limiter},
         "rewardable": _rewardable(_reward(quest.reward)),
     }
+
+
+def _gift(gift: Gift) -> dict[str, JsonValue]:
+    return {
+        "rewardable": _rewardable(_reward(gift.reward), _raw_text(GIFT_TEXT)),
+        "availableFor": [PLAYER_COLOURS[gift.seat]],
+        "humanActivable": True,
+        "aIActivable": True,
+        "removeAfterVisit": True,
+    }
+
+
+def _seat_options(payload: Quest | Gift) -> dict[str, JsonValue]:
+    return _quest(payload) if isinstance(payload, Quest) else _gift(payload)
 
 
 def _keeper(keeper: Keeper) -> dict[str, JsonValue]:
     """The stack a hero fights to take a pickup and the message that offers the fight. A
     MetaString holds one raw string as `message` [0] and its `exactStrings`."""
-    text: dict[str, JsonValue] = {
-        **RW_TEXT,
-        "message": [0],
-        "exactStrings": [
-            f"Guarded by {keeper.count} {keeper.name or keeper.creature}. Fight for it?"
-        ],
-    }
+    text = _raw_text(f"Guarded by {keeper.count} {keeper.name or keeper.creature}. Fight for it?")
     stack: dict[str, JsonValue] = {"type": f"core:{keeper.creature}", "amount": keeper.count}
     return {"guardMessage": text, "guards": [stack]}
 
@@ -240,8 +274,8 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
         case Reward(keeper=keeper):
             guarded = _keeper(keeper) if keeper is not None else {"guardMessage": dict(RW_TEXT)}
             return {**guarded, "rewardable": _rewardable(_reward(payload))}
-        case Quest():
-            return _quest(payload)
+        case Quest() | Gift():
+            return _seat_options(payload)
         case Scroll(spell=spell, keeper=keeper):
             guarded = _keeper(keeper) if keeper is not None else {}
             return {"spell": spell, **guarded}
@@ -291,14 +325,56 @@ def _reward_of(options: dict[str, JsonValue], keeper: Keeper | None) -> Reward |
         experience if isinstance(experience, int) else 0,
         tuple(stacks),
         keeper,
+        _primary_of(reward.get("primary")),
+        next(iter(_names(reward.get("artifacts"))), ""),
+        tuple(_names(reward.get("spells"))),
     )
 
 
-def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
-    """The payload a pickup, a scroll, a box or a monster carries in its `options`, the inverse
-    of `options_of` for those four. Any other object reads as None."""
-    if not options or "quest" in options:
+def _names(raw: JsonValue) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    return [s.removeprefix("core:") for s in raw if isinstance(s, str)]
+
+
+def _primary_of(raw: JsonValue) -> tuple[int, int, int, int]:
+    if isinstance(raw, list) and len(raw) == 4 and all(isinstance(n, int) for n in raw):
+        a, d, p, k = (int(n) for n in raw if isinstance(n, int))
+        return a, d, p, k
+    return 0, 0, 0, 0
+
+
+def _quest_of(options: dict[str, JsonValue]) -> Quest | None:
+    block = options.get("quest")
+    limiter = block.get("limiter") if isinstance(block, dict) else None
+    if not isinstance(limiter, dict):
         return None
+    artifacts = _names(limiter.get("artifacts"))
+    reward = _reward_of(options, None)
+    if not artifacts or reward is None:
+        return None
+    colours = _names(limiter.get("colors"))
+    seat = PLAYER_COLOURS.index(colours[0]) if colours and colours[0] in PLAYER_COLOURS else None
+    return Quest(artifacts[0], reward, seat)
+
+
+def _gift_of(options: dict[str, JsonValue]) -> Gift | None:
+    colours = _names(options.get("availableFor"))
+    reward = _reward_of(options, None)
+    if len(colours) != 1 or colours[0] not in PLAYER_COLOURS or reward is None:
+        return None
+    return Gift(reward, PLAYER_COLOURS.index(colours[0]))
+
+
+def payload_of(options: dict[str, JsonValue] | None) -> Payload | None:
+    """The payload a pickup, a scroll, a box, a seer hut, a seat gift or a monster carries in its
+    `options`, the inverse of `options_of` for those six. Any other object reads as None."""
+    if not options:
+        return None
+    if "quest" in options:
+        return _quest_of(options)
+    if "availableFor" in options and (gift := _gift_of(options)) is not None:
+        return gift
     keeper = _keeper_of(options)
     spell = options.get("spell")
     if isinstance(spell, str):

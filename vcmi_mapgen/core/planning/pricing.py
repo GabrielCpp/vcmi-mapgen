@@ -53,6 +53,17 @@ class CutoffPlace:
     held: tuple[HeldPrize, ...] = ()
 
 
+def held_of(*places: Mapping[int, Mapping[int, CutoffPlace]]) -> list[HeldPrize]:
+    """The prize slots every place of ``places`` holds back, in level and zone order."""
+    return [
+        h
+        for by_level in places
+        for level in by_level.values()
+        for p in level.values()
+        for h in p.held
+    ]
+
+
 def homes(map_state: MapState) -> list[Spot]:
     """The visit tiles of every player's starting town."""
     return [s for spots in town_homes(map_state) for s in spots]

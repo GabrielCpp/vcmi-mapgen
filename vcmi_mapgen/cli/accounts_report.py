@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import MapState, Pile
+from vcmi_mapgen.core.model import Gift, MapState, Pile, Quest
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.keeper import keeper_strength
-from vcmi_mapgen.core.planning.seat_plan import SeatPlan
+from vcmi_mapgen.core.placement.power import hero_power
+from vcmi_mapgen.core.planning.seat_plan import SeatPlan, hero_gap
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.accounts import (
@@ -31,6 +32,7 @@ from vcmi_mapgen.core.reading.accounts import (
 )
 from vcmi_mapgen.core.reading.claimed import seat_days
 from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
 from vcmi_mapgen.corpus.priors import load_priors
 
@@ -50,6 +52,29 @@ class AccountsOptions:
 
 
 @dataclass(frozen=True, slots=True)
+class SeatHut:
+    """What the seer hut or the gift event bound to one seat pays: its pay in hero power and the
+    day it lands, or the ``reason`` the seat has none."""
+
+    pay: int
+    day: int | None
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class HeroReading:
+    """The hero accounts of a finished map: each seat's account, the same with every bound hut
+    and gift left out, each seat's hut and gift, and the major artifacts each seat reaches first
+    by day 14."""
+
+    after: Accounts
+    before_huts: Accounts
+    huts: tuple[SeatHut, ...]
+    gifts: tuple[SeatHut, ...]
+    major14: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MapAccounts:
     """One map's reading: the plan, the account of each seat before and after the piles were
     dealt, the day-40 split by income kind, the plain gold of the piles each seat reaches first,
@@ -66,6 +91,7 @@ class MapAccounts:
     found_piles_plain: tuple[int, ...]
     dealt: int
     missed: int
+    hero: HeroReading
 
 
 def _accounts(incomes: Sequence[Income], seats: int) -> Accounts:
@@ -93,6 +119,60 @@ def _missed(
         if first_seat(days) != plan.seat_at(o.level, o.x, o.y):
             missed += 1
     return dealt, missed
+
+
+def _seat_huts(
+    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder, plan: SeatPlan
+) -> tuple[SeatHut, ...]:
+    asked = asked_artifacts(catalog, state)
+    bound = {
+        o.payload.seat: o
+        for o in state.objs
+        if isinstance(o.payload, Quest) and o.payload.seat is not None
+    }
+    gaps = hero_gap(plan.hero)
+    out: list[SeatHut] = []
+    for seat in range(len(maps)):
+        hut = bound.get(seat)
+        if hut is None or not isinstance(hut.payload, Quest):
+            gap = gaps[seat] if seat < len(gaps) else 0.0
+            reason = "over the mean" if gap <= 0 else "under one point"
+            owed = plan.owed[seat] if seat < len(plan.owed) else 0
+            out.append(SeatHut(0, None, "no room" if owed > 0 else reason))
+            continue
+        days = hut_days(catalog, maps, ladder, hut, asked.get(hut.payload.artifact))
+        out.append(SeatHut(hero_power(catalog, hut.payload.reward), days[seat], ""))
+    return tuple(out)
+
+
+def _seat_gifts(
+    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder
+) -> tuple[SeatHut, ...]:
+    bound = {o.payload.seat: o for o in state.objs if isinstance(o.payload, Gift)}
+    out: list[SeatHut] = []
+    for seat in range(len(maps)):
+        gift = bound.get(seat)
+        if gift is None or not isinstance(gift.payload, Gift):
+            out.append(SeatHut(0, None, "no gift"))
+            continue
+        day = seat_days(maps, gift, ladder, keeper_strength(catalog, gift))[seat]
+        out.append(SeatHut(hero_power(catalog, gift.payload.reward), day, ""))
+    return tuple(out)
+
+
+def _hero_reading(
+    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder, plan: SeatPlan
+) -> HeroReading:
+    seats = len(maps)
+    every = hero_incomes(catalog, state, maps, ladder)
+    bare = hero_incomes(catalog, state, maps, ladder, with_bound=False)
+    return HeroReading(
+        _accounts(every, seats),
+        _accounts(bare, seats),
+        _seat_huts(catalog, state, maps, ladder, plan),
+        _seat_gifts(catalog, state, maps, ladder),
+        major_first(catalog, state, maps, ladder, ACCOUNT_DAYS[0]),
+    )
 
 
 def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAccounts:
@@ -128,11 +208,27 @@ def map_accounts(catalog: Catalog, priors: Priors, config: StepConfig) -> MapAcc
         found,
         dealt,
         missed,
+        _hero_reading(catalog, state, maps, ladder, plan),
     )
 
 
 def _shares(accounts: Accounts) -> dict[str, float | None]:
     return {str(day): share(per_seat) for day, per_seat in accounts.items()}
+
+
+def _hero_json(m: MapAccounts) -> dict[str, object]:
+    hero = m.hero
+    return {
+        "hero": {str(d): list(v) for d, v in hero.after.items()},
+        "hero_share": _shares(hero.after),
+        "hero_before_huts": {str(d): list(v) for d, v in hero.before_huts.items()},
+        "hero_before_huts_share": _shares(hero.before_huts),
+        "hero_plan": {str(d): list(row) for d, row in zip(ACCOUNT_DAYS, m.plan.hero, strict=False)},
+        "owed": list(m.plan.owed),
+        "huts": [{"pay": h.pay, "day": h.day, "reason": h.reason} for h in hero.huts],
+        "gifts": [{"pay": g.pay, "day": g.day, "reason": g.reason} for g in hero.gifts],
+        "major14": list(hero.major14),
+    }
 
 
 def json_line(m: MapAccounts) -> str:
@@ -158,6 +254,7 @@ def json_line(m: MapAccounts) -> str:
             "found_piles_plain": list(m.found_piles_plain),
             "dealt": m.dealt,
             "missed": m.missed,
+            **_hero_json(m),
         }
     )
 
@@ -185,6 +282,31 @@ def text_lines(m: MapAccounts) -> list[str]:
             + f" | after {list(m.after[day])} share {_share_text(share(m.after[day]))}"
         )
     lines.append("  day 40 split " + " ".join(f"{k} {list(v)}" for k, v in m.split40.items()))
+    return [*lines, *_hero_lines(m)]
+
+
+def _hut_text(hut: SeatHut) -> str:
+    return hut.reason if hut.day is None else f"pays {hut.pay} on day {hut.day}"
+
+
+def _hero_lines(m: MapAccounts) -> list[str]:
+    hero = m.hero
+    lines: list[str] = []
+    for i, day in enumerate(ACCOUNT_DAYS):
+        plan = list(m.plan.hero[i]) if i < len(m.plan.hero) else []
+        lines.append(
+            f"  hero day {day:>2} {list(hero.after[day])}"
+            + f" share {_share_text(share(hero.after[day]))}"
+            + f" | before huts {list(hero.before_huts[day])}"
+            + f" share {_share_text(share(hero.before_huts[day]))} | plan {plan}"
+        )
+    for seat, hut in enumerate(hero.huts):
+        owed = m.plan.owed[seat] if seat < len(m.plan.owed) else 0
+        gift = hero.gifts[seat] if seat < len(hero.gifts) else SeatHut(0, None, "no gift")
+        shown = gift.day is not None or hut.reason == "no room"
+        beside = f" | gift {_hut_text(gift)}" if shown else ""
+        lines.append(f"  hut seat {seat} owed {owed} {_hut_text(hut)}{beside}")
+    lines.append(f"  major artifacts first by day {ACCOUNT_DAYS[0]} {list(hero.major14)}")
     return lines
 
 

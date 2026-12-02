@@ -1,7 +1,7 @@
 """Tests for the game-time options a payload exports."""
 
-from vcmi_mapgen.core.model import Guard, Keeper, Pile, Reward, Scroll
-from vcmi_mapgen.vcmi.options import RW_TEXT, options_of
+from vcmi_mapgen.core.model import Gift, Guard, JsonValue, Keeper, Pile, Quest, Reward, Scroll
+from vcmi_mapgen.vcmi.options import RW_TEXT, SEAT_TEXTS, options_of, payload_of
 
 
 def test_a_guard_exports_its_amount_and_fights() -> None:
@@ -63,3 +63,93 @@ def test_a_scroll_with_a_keeper_exports_its_spell_and_the_guards() -> None:
 
 def test_a_scroll_without_a_keeper_exports_only_its_spell() -> None:
     assert options_of(Scroll("titanBolt")) == {"spell": "titanBolt"}
+
+
+def _info(options: dict[str, JsonValue] | None) -> dict[str, JsonValue]:
+    assert options is not None
+    block = options["rewardable"]
+    assert isinstance(block, dict)
+    info = block["info"]
+    assert isinstance(info, list)
+    entry = info[0]
+    assert isinstance(entry, dict)
+    reward = entry["reward"]
+    assert isinstance(reward, dict)
+    return reward
+
+
+def _quest_block(options: dict[str, JsonValue] | None) -> dict[str, JsonValue]:
+    assert options is not None
+    block = options["quest"]
+    assert isinstance(block, dict)
+    return block
+
+
+def test_a_reward_exports_its_primary_points_artifact_and_spells() -> None:
+    reward = Reward(primary=(1, 0, 2, 0), artifact="ringOfLife", spells=("haste", "slow"))
+    out = _info(options_of(reward))
+    assert out["primary"] == [1, 0, 2, 0]
+    assert out["artifacts"] == ["core:ringOfLife"]
+    assert out["spells"] == ["core:haste", "core:slow"]
+
+
+def test_a_reward_without_them_exports_no_artifact_and_no_spell() -> None:
+    out = _info(options_of(Reward(gold=500)))
+    assert out["primary"] == [0, 0, 0, 0]
+    assert "artifacts" not in out
+    assert "spells" not in out
+
+
+def test_a_hut_bound_to_a_seat_exports_its_colour_and_its_own_texts() -> None:
+    block = _quest_block(options_of(Quest("ringOfLife", Reward(experience=500), 2)))
+    limiter = block["limiter"]
+    assert isinstance(limiter, dict)
+    assert limiter["colors"] == ["tan"]
+    for key, text in SEAT_TEXTS.items():
+        assert block[key] == {**RW_TEXT, "message": [0], "exactStrings": [text]}
+
+
+def test_an_unbound_hut_exports_no_colour_and_empty_texts() -> None:
+    block = _quest_block(options_of(Quest("ringOfLife", Reward(experience=500))))
+    limiter = block["limiter"]
+    assert isinstance(limiter, dict)
+    assert "colors" not in limiter
+    for key in SEAT_TEXTS:
+        assert block[key] == dict(RW_TEXT)
+
+
+def test_a_hut_reads_back_with_its_reward_and_seat() -> None:
+    reward = Reward(experience=2500, primary=(0, 1, 0, 1), artifact="ringOfLife", spells=("haste",))
+    for quest in (Quest("capeOfVelocity", reward, 3), Quest("capeOfVelocity", Reward(gold=900))):
+        assert payload_of(options_of(quest)) == quest
+
+
+def test_a_reward_reads_back_with_its_new_fields() -> None:
+    reward = Reward(500, 30, (("pikeman", 4),), None, (1, 1, 0, 0), "ringOfLife", ("haste",))
+    assert payload_of(options_of(reward)) == reward
+
+
+def test_a_gift_exports_its_colour_and_the_event_keys_beside_its_reward() -> None:
+    out = options_of(Gift(Reward(experience=1500, primary=(1, 0, 0, 0)), 2))
+    assert out is not None
+    assert out["availableFor"] == ["tan"]
+    assert (out["humanActivable"], out["aIActivable"], out["removeAfterVisit"]) == (True,) * 3
+    assert "rewardable" in out and "guards" not in out
+
+
+def test_a_gift_reads_back_as_a_gift_with_its_reward_and_seat() -> None:
+    """Defect caught: the load reads a generated event as a plain box that pays every seat."""
+    for seat in (0, 3):
+        gift = Gift(Reward(experience=2500, primary=(0, 1, 0, 1)), seat)
+        assert payload_of(options_of(gift)) == gift
+
+
+def test_an_event_that_is_not_for_one_colour_reads_as_a_box() -> None:
+    """Defect caught: a corpus event open to every player reads as a gift."""
+    reward = Reward(experience=500)
+    out = options_of(Gift(reward, 1))
+    assert out is not None
+    open_to_all = {k: v for k, v in out.items() if k != "availableFor"}
+    assert payload_of(open_to_all) == reward
+    two: dict[str, JsonValue] = {**out, "availableFor": ["red", "blue"]}
+    assert payload_of(two) == reward

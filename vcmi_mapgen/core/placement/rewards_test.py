@@ -1,14 +1,22 @@
 """Tests for the one reward builder and the payloads built on it."""
 
 import random
+from typing import cast
 
+import pytest
+
+from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Reward
+from vcmi_mapgen.core.placement.late import is_late
+from vcmi_mapgen.core.placement.power import hero_power
 from vcmi_mapgen.core.placement.rewards import (
     PANDORA_TIER,
     SEERHUT_TIER,
     draw_reward,
+    hut_pay,
     pandora_reward,
     seerhut_quest,
+    teach_pay,
 )
 from vcmi_mapgen.core.priors.effort import RewardTier
 
@@ -66,3 +74,83 @@ def test_payloads_share_one_rewardable_shape() -> None:
     quest = seerhut_quest(random.Random(1), "shieldOfTheDwarvenLords", CREATURES)
     assert quest.artifact == "shieldOfTheDwarvenLords"
     assert isinstance(pandora, Reward) and isinstance(quest.reward, Reward)
+
+
+def _tier(catalog: Catalog, name: str) -> str | None:
+    found = catalog.artifact(name)
+    return None if found is None else catalog.artifact_tier(found.kind)
+
+
+@pytest.mark.parametrize(
+    ("owed", "major", "minor", "points"),
+    [(16000, 1, 0, 4), (11500, 1, 0, 1), (6500, 0, 1, 1), (6000, 0, 0, 4), (1500, 0, 0, 1)],
+)
+def test_a_hut_pays_an_artifact_then_points_then_experience(
+    catalog: Catalog, owed: int, major: int, minor: int, points: int
+) -> None:
+    pay = hut_pay(catalog, random.Random(3), owed, set())
+    tier = _tier(catalog, pay.artifact)
+    assert (tier == "major", tier == "minor") == (bool(major), bool(minor))
+    assert sum(pay.primary) == min(points, 4)
+    assert hero_power(catalog, pay) <= owed + 300
+
+
+def test_a_hut_pays_experience_in_steps_of_five_hundred_up_to_five_thousand(
+    catalog: Catalog,
+) -> None:
+    for owed in range(1500, 16001, 250):
+        pay = hut_pay(catalog, random.Random(owed), owed, set())
+        assert pay.experience % 500 == 0
+        assert pay.experience <= 5000
+        assert hero_power(catalog, pay) <= owed + 300
+
+
+def test_a_hut_owed_under_a_point_pays_no_point_and_the_experience_it_can() -> None:
+    pay = hut_pay(cast("Catalog", cast("object", None)), random.Random(1), 1000, set())
+    assert pay == Reward(experience=1000, primary=(0, 0, 0, 0))
+
+
+def test_a_hut_artifact_is_never_a_decider_a_late_prize_or_a_used_name(catalog: Catalog) -> None:
+    deciders = {i.subtype for i in catalog.deciders()}
+    taken: set[str] = set()
+    for seed in range(60):
+        pay = hut_pay(catalog, random.Random(seed), 16000, taken)
+        assert pay.artifact
+        found = catalog.artifact(pay.artifact)
+        assert found is not None
+        assert pay.artifact not in deciders
+        assert not is_late(catalog, found.kind, None)
+        assert pay.artifact in taken
+    assert len(taken) == 60
+
+
+def test_a_hut_pay_is_seed_deterministic_and_takes_its_name_into_used(catalog: Catalog) -> None:
+    first: set[str] = set()
+    second: set[str] = set()
+    assert hut_pay(catalog, random.Random(9), 14000, first) == hut_pay(
+        catalog, random.Random(9), 14000, second
+    )
+    assert first == second != set()
+
+
+def test_a_hut_with_every_artifact_of_its_class_used_pays_without_one(catalog: Catalog) -> None:
+    used = set(catalog.artifacts("major")) | set(catalog.artifacts("minor"))
+    pay = hut_pay(catalog, random.Random(2), 16000, used)
+    assert pay.artifact == ""
+    assert hero_power(catalog, pay) <= 16300
+
+
+def test_a_teach_pay_never_hands_over_an_artifact_and_stays_within_what_is_owed(
+    catalog: Catalog,
+) -> None:
+    """Defect caught: a gift pays an artifact, which a seat with no room for its hut may not
+    carry."""
+    for owed in range(0, 16001, 250):
+        pay = teach_pay(random.Random(owed), owed)
+        assert pay.artifact == "" and not pay.spells and pay.gold == 0
+        assert sum(pay.primary) <= 4 and pay.experience <= 5000 and pay.experience % 500 == 0
+        assert hero_power(catalog, pay) <= owed + 300
+
+
+def test_a_teach_pay_is_seed_deterministic() -> None:
+    assert teach_pay(random.Random(4), 6000) == teach_pay(random.Random(4), 6000)

@@ -117,5 +117,9 @@ it as the prize's guards, `vcmi.options.payload_of` reads it back, and `claims_o
 40 with resources counted as gold and a neutral town as a town hall's pay. `core/planning/seat_plan.py` makes one `SeatPlan`, which the loot step
 provides once its guards stand. It forecasts the seat first to each tile within 40 days and sets a factor per seat, from 0.75
 to 3, that `core/placement/pile.py` applies to the amount of each resource pile on that land. The
-amount travels as a `Pile` payload, which `vcmi.options` writes and `vcmi.load` reads back. The
+amount travels as a `Pile` payload, which `vcmi.options` writes and `vcmi.load` reads back. `core/reading/hero.py` gives each seat a hero account the same way: the experience, primary
+skill points, artifacts and spells of the huts, boxes and places it reaches first, priced in army
+strength by `hero_power`. The plan holds it in `SeatPlan.hero` and sets `SeatPlan.owed`, what a seat
+under the mean account is owed. `place_seat_huts` in the loot step puts one seer hut of that seat's
+colour on its own land, with a treasure artifact it asks for and a `Reward` from `hut_pay`. The plan counts the held prize slots at their fallback artifact (`Forecast.held`, `held_incomes`). A seat that found no room for its hut gets a `Gift` instead: the roads step stands one map event, unseen and open to that seat alone, on the first road tile out of its home that it owns, paying `teach_pay` (skill points and experience, no artifact) of what the seat is owed. `Catalog.seat_gift` names the marker and `vcmi.options` writes its colour list. The
 `accounts` subcommand prints the accounts before and after the plan.

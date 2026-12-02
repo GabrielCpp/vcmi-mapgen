@@ -2,6 +2,7 @@ from typing import cast
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Footprint, Guard, Identity, Pile, PlacedObject, Role
+from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.placement.pile import deal_pile
@@ -41,6 +42,16 @@ class PileCatalog:
 
     def pickup_gold(self, kind: str) -> int:
         return PICKUPS.get(kind, 0)
+
+    def hero_gain(self, kind: str) -> int:
+        del kind
+        return 0
+
+    def artifact_tier(self, kind: str) -> ArtifactTier | None:
+        return "major" if kind == "avmajor" else None
+
+    def upgraders(self) -> list[Identity]:
+        return []
 
     def random_resource(self) -> Identity:
         return Identity("randomResource", None, "avtrndm0", FOOT)

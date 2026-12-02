@@ -1,14 +1,19 @@
-from vcmi_mapgen.core.model import Guard, MapState, PlacedObject
+from vcmi_mapgen.core.model import Guard, Identity, MapState, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.pile_test import pile_catalog
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
+from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.planning.seat_plan import (
+    HUT_CAP,
     LEAN,
     PILE_FILL,
     RICH,
+    Forecast,
     ForecastZone,
     SeatPlan,
     deal_piles,
     first_seats,
+    hero_owed,
     pile_factors,
     pile_forecast,
     seat_plan,
@@ -102,7 +107,7 @@ def test_the_plan_prices_the_mines_each_seat_reaches_first() -> None:
         PlacedObject(2, 0, 0, Purpose.MINE, "avmgold0", CATALOG.identity_of("avmgold0").footprint)
     ]
     zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
-    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast((zone,)))
     assert plan.mines[-1][0] > 0 and plan.mines[-1][1] == 0 and len(plan.mines) == 3
     assert plan.factor[1] > 1.0 and plan.factor[0] < 1.0
     assert plan.seat_at(0, 1, 0) == 0
@@ -112,7 +117,7 @@ def test_the_plan_counts_a_neutral_town_in_the_mine_rows() -> None:
     state = MapState(size=80)
     state.objs = [PlacedObject(2, 0, 0, Purpose.TOWN, "avctown", FOOT)]
     zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
-    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast((zone,)))
     assert plan.mines[-1][0] > 0 and plan.mines[-1][1] == 0
 
 
@@ -126,7 +131,7 @@ def test_a_pile_standing_in_the_state_does_not_enter_the_mine_rows() -> None:
         PlacedObject(3, 0, 0, Purpose.RESOURCE_PILE, "avtgold0", FOOT),
     ]
     zone = ForecastZone(0, frozenset((x, 0) for x in range(80)), 0.01)
-    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, [zone])
+    plan = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast((zone,)))
     assert plan.mines[-1] == (1000 * 39, 0)
 
 
@@ -145,3 +150,27 @@ def test_deal_piles_deals_the_seat_land_and_leaves_the_rest() -> None:
     assert mine.payload is not None and mine.kind != random.kind
     assert neutral.payload is None and neutral.kind == random.kind
     assert held.payload == Guard(3)
+
+
+def test_a_seat_owes_its_gap_to_the_mean_hero_account_and_one_over_it_owes_nothing() -> None:
+    rows = [[0, 6000, 12000]] * 3
+    assert hero_owed(rows) == (6000, 0, 0)
+
+
+def test_a_seat_under_one_point_of_the_mean_owes_nothing() -> None:
+    assert hero_owed([[0, 2000]]) == (0, 0)
+    assert hero_owed([[0, 3000]]) == (1500, 0)
+
+
+def test_what_a_seat_owes_is_capped_at_the_hut_cap() -> None:
+    assert hero_owed([[0, 100000]]) == (HUT_CAP, 0)
+    assert hero_owed([]) == ()
+
+
+def test_a_held_slot_raises_the_hero_row_of_the_seat_that_reaches_it_first() -> None:
+    state = MapState(size=80)
+    slot = HeldPrize(0, (10, 0), "grass", Identity("artifact", "n", "avmajor", FOOT))
+    plain = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast(()))
+    held = seat_plan(CATALOG, state, _maps(0, 79), LADDER, Forecast((), (slot,)))
+    assert plain.hero[-1] == (0, 0)
+    assert held.hero[-1] == (ARTIFACT_POWER["major"], 0)

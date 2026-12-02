@@ -8,7 +8,14 @@ import pytest
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward, Scroll
 from vcmi_mapgen.core.model.purpose import Purpose
-from vcmi_mapgen.core.placement.keeper import DECIDER_DAY, Keepers, keeper_of, keeper_strength
+from vcmi_mapgen.core.placement.keeper import (
+    DECIDER_DAY,
+    LEAST_SHARE,
+    Keepers,
+    keeper_of,
+    keeper_strength,
+    own_need,
+)
 from vcmi_mapgen.core.placement.late import LATE_DAY
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, price
@@ -237,3 +244,40 @@ def test_an_object_with_a_garrison_reads_it_with_no_keeper(catalog: Catalog) -> 
     assert keeper_strength(catalog, utopia) == catalog.garrison("avsutop0") > 80000
     utopia.payload = Keeper("pikeman", 2)
     assert keeper_strength(catalog, utopia) == catalog.garrison("avsutop0")
+
+
+def test_a_worth_over_the_power_prices_the_prize_at_the_worth(catalog: Catalog) -> None:
+    obj = _artifact(catalog, "treasure")
+    stacks = Stacks.default(3)
+    assert Keepers(stacks).of(catalog, obj) is None
+    keeper = Keepers(stacks).of(catalog, obj, worth=12000.0)
+    assert keeper is not None
+    assert keeper.count * catalog.creature_strength(keeper.creature) >= SPLIT * price(12000.0)
+
+
+def test_a_worth_under_the_power_changes_nothing(catalog: Catalog) -> None:
+    obj = _artifact(catalog, "major")
+    stacks = Stacks.default(3)
+    assert Keepers(stacks).of(catalog, obj, worth=100.0) == Keepers(stacks).of(catalog, obj)
+
+
+def test_a_front_guard_that_covers_the_price_needs_no_own_guard() -> None:
+    assert own_need(5000.0, 5000.0, False) == 0.0
+    assert own_need(5000.0, 9000.0, False) == 0.0
+
+
+def test_a_big_prize_keeps_its_split_of_the_price_whatever_the_front() -> None:
+    assert own_need(10000.0, 10000.0, True) == SPLIT * 10000.0
+    assert own_need(10000.0, 0.0, True) == 10000.0
+
+
+def test_an_own_guard_under_the_least_share_is_not_written() -> None:
+    cost = 10000.0
+    front = cost * math.sqrt(1 - (LEAST_SHARE * 0.9) ** 2)
+    assert own_need(cost, front, False) == 0.0
+    assert own_need(0.0, 0.0, True) == 0.0
+    assert own_need(-5.0, 0.0, False) == 0.0
+
+
+def test_the_own_guard_and_the_front_guard_make_up_the_price_together() -> None:
+    assert own_need(5000.0, 3000.0, False) == pytest.approx(4000.0)
