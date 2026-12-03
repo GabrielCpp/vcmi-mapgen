@@ -28,7 +28,10 @@ from vcmi_mapgen.core.reading.supply import SUPPLY
 CONTEXT_VISITABLES: tuple[PlacementContext, ...] = (
     PlacementContext.OPEN_VISITABLE,
     PlacementContext.CONTESTED_VISITABLE,
+    PlacementContext.MARITIME_SUPPORT,
 )
+
+MARITIME_RATE_BOOST = 4.5
 
 RANKS: tuple[str, ...] = (
     Purpose.TOWN,
@@ -102,6 +105,8 @@ class ContextRateRule:
         for (area, st), terrain in zip(self.grounds, self.terrains, strict=True):
             if st.tiles > 0:
                 total += area * context_count(self.catalog, self.context, terrain, st) / st.tiles
+        if self.context is PlacementContext.MARITIME_SUPPORT:
+            total *= MARITIME_RATE_BOOST
         return total
 
     def draw(self, rng: random.Random, mean: float, _scale: float, /) -> int:

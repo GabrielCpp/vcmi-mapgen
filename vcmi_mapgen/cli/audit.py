@@ -32,6 +32,7 @@ ACTIVE_CONTEXTS: frozenset[PlacementContext] = frozenset(
         PlacementContext.CORE_VISITABLE,
         PlacementContext.OPEN_VISITABLE,
         PlacementContext.CONTESTED_VISITABLE,
+        PlacementContext.MARITIME_SUPPORT,
         PlacementContext.KEY_BARRIER,
         PlacementContext.QUEST_GIVER,
         PlacementContext.TWO_WAY_PORTAL,

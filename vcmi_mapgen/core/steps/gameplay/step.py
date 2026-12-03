@@ -35,6 +35,7 @@ from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.placement.start_room import StartRoomRule, Walk
 from vcmi_mapgen.core.placement.ways import WayRule, home_ways
 from vcmi_mapgen.core.planning import zone_plan as ZPL
+from vcmi_mapgen.core.planning.conditions import read_conditions
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.pricing import effort_with
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -318,6 +319,8 @@ class GameplayStep(PipelineStep):
         homes = self._view(indexes, map_state).player_towns
         measure = MapMeasure(land_area(map_state), len(homes))
         enemies = self._enemies(len(homes))
+        conditions = read_conditions(map_state, self._plan)
+        self._ctx.provide(conditions)
         demand = Demand(
             measure,
             self.priors.mines,
@@ -327,6 +330,7 @@ class GameplayStep(PipelineStep):
             self.priors.families,
             self.priors.spacing,
             level_land(map_state),
+            conditions,
         )
         rng = random.Random(self.seed ^ PLACER_SALT)
         toll = self.priors.effort.toll

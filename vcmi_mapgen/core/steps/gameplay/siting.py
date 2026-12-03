@@ -232,6 +232,7 @@ class Siting:
     maps: Sequence[EffortMap] = ()
     gold: GoldSpot | None = None
     homes: Sequence[PlacedObject] = ()
+    coastal_zids: frozenset[tuple[int, int]] = frozenset()
     caps: dict[int, int] | None = None
     capped: frozenset[str] = frozenset()
     overflow: int = 0
@@ -385,6 +386,10 @@ class Siting:
         self._kind = None
         if self.gold is not None and slot.family in CONTESTED_FAMILIES:
             return self._stand_gold(slot, purpose, guard)
+        if self.gold is not None and slot.family == PlacementContext.MARITIME_SUPPORT:
+            stood = self._stand_gold(slot, purpose, guard)
+            if stood is not None:
+                return stood
         if self._weighted(slot, purpose):
             return self._stand_spread(slot, purpose, guard)
         groups = self._pool = self._groups(slot, purpose, guard)
@@ -406,7 +411,7 @@ class Siting:
         self._kind = slot.kind
         picks: dict[tuple[ZoneSite, str, int], Pick | None] = {}
         for loose in (False, True):
-            groups = self._pool = self._groups(slot, purpose, guard, loose)
+            groups = self._pool = self._groups(slot, purpose, guard, loose, contested=True)
             stood = self._stand(slot.family, groups, picks)
             if stood is not None:
                 return stood
@@ -563,7 +568,15 @@ class Siting:
         room = {c: openness(site, c, NEIGHBOURHOOD) for c in centres}
         return sorted(centres, key=lambda c: -room[c])
 
-    def _groups(self, slot: Slot, purpose: str, guard: int, loose: bool = False) -> list[Group]:
+    def _groups(
+        self,
+        slot: Slot,
+        purpose: str,
+        guard: int,
+        loose: bool = False,
+        *,
+        contested: bool = False,
+    ) -> list[Group]:
         """The tiles under a guard of level ``guard``, those that widen the gap least first,
         grouped by tier and site, at most CENTRES per group. A tier is the spread change, or the
         bands off for an object of no player, then the guard level and the arrival rank. A gold
@@ -590,7 +603,7 @@ class Siting:
         spaced = False
         ok = np.ones(n, dtype=np.bool_)
         days = cast(Codes, tiles.days[0])
-        if self.gold is not None and slot.family in CONTESTED_FAMILIES:
+        if self.gold is not None and (contested or slot.family in CONTESTED_FAMILIES):
             held = self.gold.guards(tiles.days, guard, self._top())
             priced = tiles.days[np.maximum(held, 0), np.arange(n)]
             ok, target = replace(self.gold, guard=0).rank(priced, loose)
@@ -723,9 +736,12 @@ class Siting:
     def _open(self, slot: Slot, purpose: str, tiles: Tiles) -> NDArray[np.bool_]:
         """Per tile, whether its site offers the slot's kind and, while capping, is not full."""
         capping = self._capping(purpose, slot.family)
+        coastal_only = slot.family == PlacementContext.MARITIME_SUPPORT
         site_ok = np.ones(len(self.sites), dtype=np.bool_)
         for i, site in enumerate(self.sites):
-            if capping and self._full(site):
+            if (coastal_only and (site.lf.level, site.zid) not in self.coastal_zids) or (
+                capping and self._full(site)
+            ):
                 site_ok[i] = False
             elif slot.kind is not None:
                 site_ok[i] = self._offers_kind(slot, i, site)

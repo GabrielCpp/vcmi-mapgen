@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model import PlacedObject
 from vcmi_mapgen.core.model.purpose import VISIT_PURPOSES, Purpose
+from vcmi_mapgen.core.placement.context import MapConditions
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
 from vcmi_mapgen.core.placement.intensity import spread_factor
 from vcmi_mapgen.core.placement.site import ZoneSite
@@ -77,6 +78,7 @@ class Demand:
     families: FamilyCurves = field(default_factory=FamilyCurves)
     spacing: SpacingPriors = field(default_factory=SpacingPriors)
     land: Mapping[int, int] = field(default_factory=dict[int, int])
+    conditions: MapConditions = field(default_factory=MapConditions)
 
     @property
     def players(self) -> int:
@@ -152,6 +154,12 @@ class Placement:
         grounds = [(len(s.ts), s.st) for s in self.sites]
         terrains = [s.zone.terrain for s in self.sites]
         corpus = self.effort.families
+        contexts: list[PlacementContext] = [
+            PlacementContext.OPEN_VISITABLE,
+            PlacementContext.CONTESTED_VISITABLE,
+        ]
+        if demand.conditions.has_navigable_sea and demand.conditions.coastal_zids:
+            contexts.append(PlacementContext.MARITIME_SUPPORT)
         count = MapCount(
             grounds,
             demand.measure,
@@ -159,7 +167,7 @@ class Placement:
             corpus,
             catalog,
             terrains,
-            CONTEXT_VISITABLES,
+            tuple(contexts),
         )
         groups = group_rules(demand.mines, demand.towns, count, demand.families)
         quota = family_quota(groups, corpus, demand.abundance, len(homes), self.rng)
@@ -213,6 +221,7 @@ class Placement:
         siting = Siting(
             self.sites, picker, self.effort.band, self.rng, reach, self.effort.toll, draws
         )
+        siting.coastal_zids = self.demand.conditions.coastal_zids
         siting.homes = plan.homes
         if self.demand.players:
             siting.gold = GoldSpot.of(self.demand.enemies, self.effort.toll)
