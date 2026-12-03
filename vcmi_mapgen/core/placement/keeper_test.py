@@ -15,7 +15,7 @@ from vcmi_mapgen.core.placement.keeper import (
     keeper_strength,
     own_need,
 )
-from vcmi_mapgen.core.placement.late import LATE_DAY
+from vcmi_mapgen.core.placement.late import LATE_DAY, is_late
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, price
 from vcmi_mapgen.core.placement.prizes import Hold, hold_prize
@@ -147,8 +147,27 @@ def _scroll(catalog: Catalog, spell: str) -> PlacedObject:
     )
 
 
+FLIGHT_ARTIFACTS = ("angelWings", "tomeOfAirMagic", "spellbindersHat")
+FLIGHT_SPELLS = ("fly", "dimensionDoor")
+
+
+def _flight(catalog: Catalog) -> list[PlacedObject]:
+    pool = catalog.candidates(Purpose.REWARD_PICKUP, "grass")
+    named = [i for i in pool if i.subtype in FLIGHT_ARTIFACTS]
+    arts = [PlacedObject.at(i, (3, 3), purpose=Purpose.REWARD_PICKUP) for i in named]
+    return arts + [_scroll(catalog, spell) for spell in FLIGHT_SPELLS]
+
+
 def _late(catalog: Catalog) -> list[PlacedObject]:
-    return [_artifact(catalog, "relic"), _scroll(catalog, "titanBolt")]
+    return [_artifact(catalog, "relic"), _scroll(catalog, "titanBolt"), *_flight(catalog)]
+
+
+def test_every_source_of_flight_the_map_places_is_a_late_prize(catalog: Catalog) -> None:
+    """Defect caught: a scroll of fly or the angel wings stood as an early prize, so one seat
+    crossed every border guard in its first weeks."""
+    flight = _flight(catalog)
+    assert len(flight) == len(FLIGHT_ARTIFACTS) + len(FLIGHT_SPELLS)
+    assert all(is_late(catalog, o.kind, o.payload) for o in flight)
 
 
 def _strength(catalog: Catalog, keeper: Keeper | None) -> float:
@@ -164,15 +183,17 @@ def test_a_late_prize_with_no_front_guard_keeps_the_holding_strength(catalog: Ca
         assert _strength(catalog, Keepers(stacks).of(catalog, obj)) >= holding
 
 
-def test_a_late_prize_behind_a_front_guard_meets_the_holding_strength_together(
-    catalog: Catalog,
+@pytest.mark.parametrize("share", [0.5, 1.0, 2.0])
+def test_a_late_prize_keeps_the_holding_strength_whatever_stands_in_front(
+    catalog: Catalog, share: float
 ) -> None:
+    """Defect caught: a relic behind a strong front guard kept under the holding strength on
+    itself, so a hero who flew past the front guard held it before `LATE_DAY`."""
     stacks = Stacks.default(3)
     holding = stacks.holding(LATE_DAY)
-    front = holding / 2
     for obj in _late(catalog):
-        own = _strength(catalog, Keepers(stacks, front).of(catalog, obj))
-        assert math.hypot(front, own) >= holding
+        own = _strength(catalog, Keepers(stacks, share * holding).of(catalog, obj))
+        assert own >= holding
 
 
 def test_a_fourth_level_scroll_is_priced_as_a_major_artifact(catalog: Catalog) -> None:

@@ -30,9 +30,9 @@ class Keepers:
     """Gives a prize its own guard. `front` is the strength of the guard a walking hero meets
     before the prize, 0 when none stands. The guards meet as the root of the sum of their
     squares, so the own guard makes up what the front guard leaves short of the price. A
-    big prize keeps at least `SPLIT` of its price in its own guard. A late prize is always big
-    and costs at least the guard that holds it until `LATE_DAY`. An own guard under half the
-    price is not written."""
+    big prize keeps at least `SPLIT` of its price in its own guard. A late prize keeps on
+    itself the whole guard that holds it until `LATE_DAY`, whatever stands in front, because a
+    hero who flies passes the front guard. An own guard under half the price is not written."""
 
     stacks: Stacks
     front: float = 0.0
@@ -43,7 +43,7 @@ class Keepers:
         prize = max(power(catalog, obj.kind, obj.payload), worth)
         held = self._held(catalog, obj)
         cost = max(price(prize), held)
-        need = own_need(cost, self.front, prize >= BIG or held > 0)
+        need = max(own_need(cost, self.front, prize >= BIG), held)
         return self.stacks.keep(catalog, need, (obj.x, obj.y)) if need > 0 else None
 
     def _held(self, catalog: Catalog, obj: PlacedObject) -> float:

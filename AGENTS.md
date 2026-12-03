@@ -61,7 +61,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       guards, sites, `place_one` and scatter. `stack.py` turns a guard level into the named
       creature and starting count of each guard the generator posts. `power.py` prices a prize in
       army strength, and `keeper.py` gives a prize its own `Keeper` guard when the front guard
-      leaves the price short. `late.py` names the prizes no seat may hold before day 40: a relic,
+      leaves the price short, and a late prize keeps its whole day-40 guard on itself. `late.py` names the prizes no seat may hold before day 40: a relic,
       a scroll of a fifth-level spell and a place that upgrades an army. `pile.py` fixes the resource
       of one resource pile and sets its amount, as a `Pile` payload. `rewards.py` also makes the `ArmyPay` of a seat. A dwelling's guard stands at least at `front_floor(dwelling_power(...))`, the price of its week of creatures.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
