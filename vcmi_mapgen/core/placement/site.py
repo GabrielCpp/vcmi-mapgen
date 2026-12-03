@@ -667,7 +667,7 @@ class ZoneSite:
         return front_floor(dwelling_power(self.catalog, obj.kind))
 
     def add_guard(self, level: int, tile: Tile, floor: float = 0.0) -> PlacedObject:
-        stack = self.stacks.post(self.catalog, level, tile, floor)
+        stack = self.stacks.post(self.catalog, level, tile, floor, allow_random=True)
         guard = PlacedObject.at(
             stack.ident,
             tile,

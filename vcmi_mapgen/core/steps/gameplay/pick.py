@@ -113,7 +113,10 @@ class Picker:
     def _pool(self, family: str, terrain: str, st: TerrainStats) -> list[Identity]:
         ctx = _context_of(family)
         if ctx is not None:
-            return self.catalog.by_context(ctx, terrain)
+            pool = self.catalog.by_context(ctx, terrain)
+            if ctx is PlacementContext.GUARDED_PICKUP:
+                return [i for i in pool if any(r.blocks for _dx, _dy, r in i.footprint.cells)]
+            return pool
         purpose = family_purpose(family)
         if purpose == Purpose.MINE:
             res = family.partition(":")[2]

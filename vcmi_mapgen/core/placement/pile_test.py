@@ -53,6 +53,9 @@ class PileCatalog:
     def upgraders(self) -> list[Identity]:
         return []
 
+    def can_roll_late(self, _kind: str) -> bool:
+        return False
+
     def random_resource(self) -> Identity:
         return Identity("randomResource", None, "avtrndm0", FOOT)
 

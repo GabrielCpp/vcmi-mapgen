@@ -58,6 +58,8 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
         return round(payload.gold + stacks) + hero_power(catalog, payload)
     if isinstance(payload, Scroll):
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
+    if payload is None and catalog.can_roll_late(kind):
+        return catalog.hero_gain(kind)
     return 0
 
 

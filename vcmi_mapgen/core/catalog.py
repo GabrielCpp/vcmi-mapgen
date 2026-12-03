@@ -196,6 +196,10 @@ class Catalog(Protocol):
         """The places that upgrade the army of a visiting hero, sorted by kind."""
         ...
 
+    def can_roll_late(self, kind: str) -> bool:
+        """Whether ``kind`` can grant a late-tier reward (relic, upgrader, untiered relic roll)."""
+        ...
+
     def pile_resource(self, kind: str) -> Resource | None:
         """The resource a fixed resource pile gives. None for the random pile and for any kind
         that is not a pile."""

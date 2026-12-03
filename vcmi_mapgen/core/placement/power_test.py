@@ -37,6 +37,12 @@ class _Catalog:
     def spell_level(self, spell: str) -> int:
         return SPELLS.get(spell, 0)
 
+    def can_roll_late(self, _kind: str) -> bool:
+        return False
+
+    def hero_gain(self, _kind: str) -> int:
+        return 0
+
 
 def _power(kind: str, payload: Guard | Keeper | Reward | Scroll | None = None) -> int:
     return power(_Catalog(), kind, payload)  # pyright: ignore[reportArgumentType]

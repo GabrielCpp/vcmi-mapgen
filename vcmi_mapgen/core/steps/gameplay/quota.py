@@ -29,6 +29,7 @@ CONTEXT_VISITABLES: tuple[PlacementContext, ...] = (
     PlacementContext.OPEN_VISITABLE,
     PlacementContext.CONTESTED_VISITABLE,
     PlacementContext.MARITIME_SUPPORT,
+    PlacementContext.GUARDED_PICKUP,
 )
 
 MARITIME_RATE_BOOST = 4.5
@@ -104,7 +105,15 @@ class ContextRateRule:
         total = 0.0
         for (area, st), terrain in zip(self.grounds, self.terrains, strict=True):
             if st.tiles > 0:
-                total += area * context_count(self.catalog, self.context, terrain, st) / st.tiles
+                if self.context is PlacementContext.GUARDED_PICKUP:
+                    count = sum(
+                        st.anim_w.get(str(Purpose.REWARD_PICKUP), {}).get(i.kind.lower(), 0)
+                        for i in self.catalog.by_context(self.context, terrain)
+                        if any(r.blocks for _dx, _dy, r in i.footprint.cells)
+                    )
+                else:
+                    count = context_count(self.catalog, self.context, terrain, st)
+                total += area * count / st.tiles
         if self.context is PlacementContext.MARITIME_SUPPORT:
             total *= MARITIME_RATE_BOOST
         return total

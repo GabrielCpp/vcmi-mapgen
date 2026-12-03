@@ -16,6 +16,7 @@ COUNT_MIN = 5
 COUNT_MAX = 100
 TOWN_LEVELS = 7
 DAYS_PER_WEEK = 7
+RANDOM_MONSTER_SHARE = 0.35
 
 
 type Pick = tuple[str, int]
@@ -73,11 +74,21 @@ class Stacks:
         0 when no guard stands."""
         return 0.0 if level <= 0 else max(self.strength(level), floor)
 
-    def post(self, catalog: Catalog, level: int, tile: Tile, floor: float = 0.0) -> Stack:
+    def post(
+        self,
+        catalog: Catalog,
+        level: int,
+        tile: Tile,
+        floor: float = 0.0,
+        *,
+        allow_random: bool = False,
+    ) -> Stack:
         """The stack that guards `tile` at `level`: one of the creatures whose count falls in
         the usual range, or the one nearest to it. A `floor` above the level's strength lifts
         the stack to the level of that strength, its count rounded up so the stack never
-        stands under the floor. A level with no creature keeps the catalog's random monster."""
+        stands under the floor. When `allow_random` is True and `floor` is zero on a tier
+        1..7 guard, a match-start random monster of that tier is mixed in at
+        `RANDOM_MONSTER_SHARE`. A level with no creature keeps the catalog's random monster."""
         tier = self.level_for(level, floor)
         raised = floor > self.strength(level)
         if raised:
@@ -86,6 +97,13 @@ class Stacks:
         else:
             start = self.starting_strength(level)
         rng = random.Random(f"{self.seed}/stack/{level}/{tile[0]}/{tile[1]}")
+        if (
+            allow_random
+            and floor == 0.0
+            and 1 <= tier <= TOWN_LEVELS
+            and rng.random() < RANDOM_MONSTER_SHARE
+        ):
+            return Stack(catalog.guard(tier), Guard())
         pick = _pick(catalog, tier, start, rng, up=raised)
         if pick is None:
             return Stack(catalog.guard(tier), Guard())

@@ -157,6 +157,7 @@ class Placement:
         contexts: list[PlacementContext] = [
             PlacementContext.OPEN_VISITABLE,
             PlacementContext.CONTESTED_VISITABLE,
+            PlacementContext.GUARDED_PICKUP,
         ]
         if demand.conditions.has_navigable_sea and demand.conditions.coastal_zids:
             contexts.append(PlacementContext.MARITIME_SUPPORT)

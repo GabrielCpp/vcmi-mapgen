@@ -10,7 +10,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from typing import final
 
-from vcmi_mapgen.core.catalog import Catalog, Trait
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext, Trait
 from vcmi_mapgen.core.grid.pockets import dedupe_pockets, pocket_depths, sealed_by
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.artifact import ArtifactTier
@@ -21,7 +21,7 @@ from vcmi_mapgen.core.placement.identity import solo_visit_pool
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, front_floor
-from vcmi_mapgen.core.placement.prizes import HeldPrize, hold_prize
+from vcmi_mapgen.core.placement.prizes import UNTIERED_RELIC_SHARE, HeldPrize, hold_prize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import ART_TIER_BY_GUARD_LEVEL, PrizeGuard, ward_tier
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
@@ -473,10 +473,28 @@ class _PocketCachePass:
         floor = front_floor(ARTIFACT_POWER[ward_tier(level)])
         return floor, self.stacks.ahead(level, floor)
 
+    def _ward_ident(self, terrain: str, tier: ArtifactTier, rng: random.Random) -> Identity:
+        if tier == "relic" and rng.random() < UNTIERED_RELIC_SHARE:
+            untiered = next(
+                (
+                    i
+                    for i in self.catalog.by_context(PlacementContext.GUARDED_PICKUP, terrain)
+                    if self.catalog.artifact_tier(i.kind) is None
+                    and self.catalog.can_roll_late(i.kind)
+                    and not any(role.blocks for _dx, _dy, role in i.footprint.cells)
+                ),
+                None,
+            )
+            if untiered is not None:
+                return untiered
+        return self.catalog.random_artifact(tier)
+
     def _place_ward(
         self, target: PlaceTarget, draw: _PocketDraw, t: Tile, tier: ArtifactTier
     ) -> bool:
-        art = _cache_spec(Purpose.REWARD_PICKUP, draw.pool_art, self.catalog.random_artifact(tier))
+        art = _cache_spec(
+            Purpose.REWARD_PICKUP, draw.pool_art, self._ward_ident(draw.terrain, tier, draw.rng)
+        )
         if self._hold(target, art, t, draw.terrain):
             return True
         box = draw.rng.choice(draw.pool_box) if draw.pool_box else None
@@ -664,13 +682,15 @@ class _PocketCachePass:
         # empty under the tile it was recorded as pocket depth for.
         if art_spot:
             self._ward = (art_spot[0], tier)
-            self._place_artifact(art_spot[0], self.catalog.random_artifact(tier), draw, front)
+            self._place_artifact(
+                art_spot[0], self._ward_ident(draw.terrain, tier, draw.rng), draw, front
+            )
 
         # Use global_place so fill and artifact never stack on top of gameplay objects.
         self._pocket_fill(fill_spots, draw, self.global_place, front)
 
     def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw, floor: float) -> bool:
-        stack = self.stacks.post(self.catalog, lvl, guard_tile, floor)
+        stack = self.stacks.post(self.catalog, lvl, guard_tile, floor, allow_random=True)
         if not place_one(
             self._target(self.global_place, draw),
             PlaceSpec(

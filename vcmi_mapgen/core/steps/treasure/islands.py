@@ -138,7 +138,7 @@ def guard_island(
         ring = _ring(t, island.reach, blocked)[:PRIZES_PER_GUARD]
         if not ring or t in blocked or not guard_spaced(t, guarding.tiles):
             continue
-        stack = stacks.post(target.catalog, guard.level(rng, zid), t)
+        stack = stacks.post(target.catalog, guard.level(rng, zid), t, allow_random=True)
         spec = PlaceSpec(
             Purpose.GUARD, None, ident=stack.ident, payload=stack.guard, interactive_only=True
         )

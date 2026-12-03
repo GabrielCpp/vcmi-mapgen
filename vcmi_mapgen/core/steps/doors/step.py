@@ -143,7 +143,7 @@ class DoorsStep(PipelineStep):
             if tile is None:
                 self.log.append(f"door guard: L{level} door {door.tiles[0]} takes no guard")
                 continue
-            stack = stacks.post(catalog, strength, tile)
+            stack = stacks.post(catalog, strength, tile, allow_random=True)
             obj = post.add(stack, tile)
             guard = DoorGuard(level, door.zones, tile, strength, obj, eased=drawn - strength)
             posted.append((guard, cap))
@@ -159,7 +159,9 @@ def _guard_obj(stack: Stack, tile: Tile, level: int) -> PlacedObject:
 def _raise(catalog: Catalog, stacks: Stacks, guard: DoorGuard, level: int) -> DoorGuard:
     if level == guard.guard_level:
         return guard
-    obj = _guard_obj(stacks.post(catalog, level, guard.tile), guard.tile, guard.level)
+    obj = _guard_obj(
+        stacks.post(catalog, level, guard.tile, allow_random=True), guard.tile, guard.level
+    )
     return replace(guard, guard_level=level, obj=obj, raised=level - guard.guard_level)
 
 

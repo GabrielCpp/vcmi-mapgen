@@ -13,8 +13,9 @@ from vcmi_mapgen.core.planning.seat_plan import SeatPlan, deal_piles
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.planning.zone_plan import ZonePlan
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.steps.gameplay.result import GameplayResult
+from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, PromisedWays
 from vcmi_mapgen.core.steps.scatter.piles import PileLevel, scatter_level
+from vcmi_mapgen.core.steps.scatter.wild import WildContext, scatter_open_and_wild
 from vcmi_mapgen.core.steps.terrain_gen.result import Segmentation
 
 
@@ -44,6 +45,7 @@ class ScatterStep(PipelineStep):
         self._gameplay: GameplayResult = GameplayResult({}, {}, {})
         self._segmentation: Segmentation = Segmentation({}, {})
         self._seats: SeatPlan = SeatPlan()
+        self._ways: PromisedWays = PromisedWays()
 
     @override
     def inject(self, ctx: ProviderRegistry) -> None:
@@ -52,10 +54,12 @@ class ScatterStep(PipelineStep):
         self._gameplay = ctx.require(GameplayResult)
         self._segmentation = ctx.require(Segmentation)
         self._seats = ctx.get(SeatPlan, SeatPlan())
+        self._ways = ctx.get(PromisedWays, PromisedWays())
 
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
         by_level = map_state.objs_by_level(self._zones.zone_records)
+        extras: list[PlacedObject] = []
         for level, zone_records in self._zones.zone_records.items():
             lv = PileLevel(
                 level,
@@ -70,7 +74,20 @@ class ScatterStep(PipelineStep):
             self.objs.extend(piles.objs)
             for line in piles.log:
                 print(line)
+            extras.extend(
+                scatter_open_and_wild(
+                    catalog,
+                    WildContext(
+                        lv,
+                        map_state,
+                        [*by_level[level], *piles.objs],
+                        self._ways.on(level),
+                        self.seed,
+                    ),
+                )
+            )
 
         pool = catalog.candidates(Purpose.RESOURCE_PILE, Terrain.GRASS)
         deal_piles(catalog, self._seats, self.objs, pool, self.seed)
+        self.objs.extend(extras)
         map_state.add_objs(self.objs)

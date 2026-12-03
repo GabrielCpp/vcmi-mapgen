@@ -12,7 +12,7 @@ LATE_SPELL_LEVEL = 5
 
 def is_late(catalog: Catalog, kind: str, payload: Payload | None) -> bool:
     """Whether an object of `kind` with `payload` is a late prize."""
-    if catalog.artifact_tier(kind) == "relic":
+    if catalog.artifact_tier(kind) == "relic" or catalog.can_roll_late(kind):
         return True
     if isinstance(payload, Scroll) and catalog.spell_level(payload.spell) == LATE_SPELL_LEVEL:
         return True

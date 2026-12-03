@@ -103,3 +103,42 @@ def test_invariant_i4_overlays_and_ponds_non_blocking_and_placed(
     assert sea_mods >= 1
     assert holes >= 1
     assert ponds >= 1
+
+
+@needs_stats
+def test_invariant_i9_random_monsters_and_late_roll_pickups(
+    catalog: Catalog, settings: Settings
+) -> None:
+    """Invariant I9: tier-only guards mix randomMonsterLevel1..7 with fixed monsters,
+    warriorTomb/randomArtifact are classified late and held until day 40 even for flyers,
+    and open multi-tile pickups (corpse/wagon/leanTo) appear on maps."""
+    if not gameplay_mined():
+        pytest.skip("gameplay stats not mined")
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    assert catalog.can_roll_late("avarand")
+    assert catalog.can_roll_late("avxtomb0")
+    assert not catalog.can_roll_late("avxskds0")
+    assert not catalog.can_roll_late("avtwagn0")
+    assert not catalog.can_roll_late("avmlean0")
+    tier_guards = 0
+    fixed_guards = 0
+    open_multi = 0
+    for seed in (1, 2, 3):
+        pipe = Pipeline(catalog, 48)
+        for _name, step in build_steps(priors, StepConfig(seed=seed, size=48, players=2)):
+            _ = pipe.add_step(step)
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = pipe.run()
+        for o in state.objs:
+            ctx = catalog.context_of(o.kind)
+            if ctx is PlacementContext.TIER_GUARD:
+                tier_guards += 1
+            elif ctx is PlacementContext.EXACT_FLOOR_GUARD:
+                fixed_guards += 1
+            elif ctx is PlacementContext.OPEN_PICKUP and any(
+                role.blocks for _dx, _dy, role in o.footprint.cells
+            ):
+                open_multi += 1
+    assert tier_guards >= 1
+    assert fixed_guards >= 1
+    assert open_multi >= 1

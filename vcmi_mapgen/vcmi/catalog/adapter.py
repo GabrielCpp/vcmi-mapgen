@@ -196,6 +196,12 @@ class VcmiCatalog:
     def _is_upgrader(self, animation: str) -> bool:
         return OB.static_type(animation)[0] in TB.UPGRADER_TYPES
 
+    def can_roll_late(self, kind: str) -> bool:
+        if self.artifact_tier(kind) == "relic":
+            return True
+        type_name = OB.static_type(kind.lower())[0]
+        return type_name in TB.LATE_ROLL_TYPES or type_name in TB.UPGRADER_TYPES
+
     def pile_resource(self, kind: str) -> Resource | None:
         type_name, _cls, sub = OB.static_type(kind.lower())
         name = TB.RESOURCE.get(sub) if type_name == RO.PILE_TYPE and sub is not None else None

@@ -22,6 +22,9 @@ class _Catalog:
     def upgraders(self) -> list[Identity]:
         return [FORT]
 
+    def can_roll_late(self, kind: str) -> bool:
+        return kind in {"relicKind", "fortAnim"}
+
 
 def _late(kind: str, payload: Scroll | Guard | None = None) -> bool:
     return is_late(_Catalog(), kind, payload)  # pyright: ignore[reportArgumentType]

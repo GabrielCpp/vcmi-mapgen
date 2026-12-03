@@ -457,7 +457,7 @@ class _PortalRescue:
             return None
         near_node, near_fit, gtile, _gident, glevel = near
 
-        stack = self.stacks.post(self.catalog, glevel, gtile)
+        stack = self.stacks.post(self.catalog, glevel, gtile, allow_random=True)
         guard = PlacedObject.at(
             stack.ident, gtile, level=lvl, purpose=Purpose.GUARD, payload=stack.guard
         )

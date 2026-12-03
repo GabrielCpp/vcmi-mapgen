@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Self
 
-from vcmi_mapgen.core.catalog import Catalog, Trait
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext, Trait
 from vcmi_mapgen.core.model import Identity, Tile
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
@@ -18,6 +18,7 @@ from vcmi_mapgen.core.placement.rewards import Creatures, creatures_of, draw_rew
 from vcmi_mapgen.core.priors.effort import Basket, Offer, RewardTier
 
 SCROLL_LEVELS = (4, 5)
+UNTIERED_RELIC_SHARE = 0.35
 RARE_RESOURCES = frozenset(
     {Resource.MERCURY, Resource.SULFUR, Resource.CRYSTAL, Resource.GEMS, Resource.GOLD}
 )
@@ -35,6 +36,7 @@ class PrizePools:
     pool_rare: list[Identity]
     boxes: list[Identity]
     creatures: Creatures
+    untiered_art: Identity | None = None
 
     @classmethod
     def of(cls, catalog: Catalog, terrain: str) -> Self:
@@ -50,6 +52,16 @@ class PrizePools:
         chest_kind_pools[Trait.SCROLL] = [
             catalog.spell_scroll(n) for lvl in SCROLL_LEVELS for n in catalog.spells(lvl)
         ]
+        untiered = next(
+            (
+                i
+                for i in catalog.by_context(PlacementContext.GUARDED_PICKUP, terrain)
+                if catalog.artifact_tier(i.kind) is None
+                and catalog.can_roll_late(i.kind)
+                and not any(role.blocks for _dx, _dy, role in i.footprint.cells)
+            ),
+            None,
+        )
         return cls(
             pool_art=pool_art,
             pool_res=pool_res,
@@ -58,6 +70,7 @@ class PrizePools:
             pool_rare=[i for i in pool_res if i.subtype in RARE_RESOURCES],
             boxes=[i for i in pool_art if i.type in catalog.types_with(Trait.REWARD_BOX)],
             creatures=creatures_of(catalog),
+            untiered_art=untiered,
         )
 
     def chest_kinds(self) -> list[str]:
@@ -65,18 +78,25 @@ class PrizePools:
 
 
 def basket_artifact(
-    rng: random.Random, arts: Mapping[ArtifactTier, Identity], basket: Basket
+    rng: random.Random,
+    arts: Mapping[ArtifactTier, Identity],
+    basket: Basket,
+    untiered: Identity | None = None,
 ) -> Identity | None:
-    """The random artifact of a class drawn by the basket's weights."""
+    """The random artifact of a class drawn by the basket's weights. When a relic roll lands
+    and ``untiered`` is given, an untiered random artifact mixes in at `UNTIERED_RELIC_SHARE`."""
     tiers: list[ArtifactTier] = [t for t in TIERS if basket.get(t, 0) > 0 and t in arts]
     if not tiers:
         return None
-    return arts[rng.choices(tiers, weights=[basket[t] for t in tiers], k=1)[0]]
+    tier = rng.choices(tiers, weights=[basket[t] for t in tiers], k=1)[0]
+    if tier == "relic" and untiered is not None and rng.random() < UNTIERED_RELIC_SHARE:
+        return untiered
+    return arts[tier]
 
 
 def artifact_spec(rng: random.Random, pools: PrizePools, basket: Basket) -> PlaceSpec | None:
     """A basket artifact, None when the basket weighs no class the catalog has."""
-    ident = basket_artifact(rng, pools.arts, basket)
+    ident = basket_artifact(rng, pools.arts, basket, pools.untiered_art)
     if ident is None:
         return None
     return PlaceSpec(
