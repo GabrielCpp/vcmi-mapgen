@@ -11,7 +11,6 @@ from vcmi_mapgen.core.placement.power import BIG, SPLIT, power, price
 from vcmi_mapgen.core.placement.stack import Stacks
 
 LEAST_SHARE = 0.5
-DECIDER_DAY = 42
 
 
 def own_need(cost: float, front: float, big: bool) -> float:
@@ -31,10 +30,9 @@ class Keepers:
     """Gives a prize its own guard. `front` is the strength of the guard a walking hero meets
     before the prize, 0 when none stands. The guards meet as the root of the sum of their
     squares, so the own guard makes up what the front guard leaves short of the price. A
-    big prize keeps at least `SPLIT` of its price in its own guard. A decider is always big and
-    costs at least the strength of the guard that holds it until day `DECIDER_DAY`. A late
-    prize is always big too and costs at least the guard that holds it until `LATE_DAY`. An own
-    guard under half the price is not written."""
+    big prize keeps at least `SPLIT` of its price in its own guard. A late prize is always big
+    and costs at least the guard that holds it until `LATE_DAY`. An own guard under half the
+    price is not written."""
 
     stacks: Stacks
     front: float = 0.0
@@ -49,13 +47,10 @@ class Keepers:
         return self.stacks.keep(catalog, need, (obj.x, obj.y)) if need > 0 else None
 
     def _held(self, catalog: Catalog, obj: PlacedObject) -> float:
-        """The strength a decider or a late prize must be held with, 0 for any other."""
-        held = 0.0
-        if obj.kind in {i.kind for i in catalog.deciders()}:
-            held = self.stacks.dated(DECIDER_DAY)
+        """The strength a late prize must be held with, 0 for any other."""
         if is_late(catalog, obj.kind, obj.payload):
-            held = max(held, self.stacks.holding(LATE_DAY))
-        return held
+            return self.stacks.holding(LATE_DAY)
+        return 0.0
 
 
 def keeper_of(obj: PlacedObject) -> Keeper | None:

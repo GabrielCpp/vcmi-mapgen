@@ -40,7 +40,6 @@ class VcmiCatalog:
         self._specs: dict[str, ObjectSpec | None] = {}
         self._stacks: dict[str, str] | None = None
         self._artifact_kinds: dict[str, ArtifactTier] | None = None
-        self._deciders: list[Identity] | None = None
         self._upgraders: list[Identity] | None = None
 
     def _kept[T: Identity | str](self, items: list[T]) -> list[T]:
@@ -177,12 +176,6 @@ class VcmiCatalog:
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         names = [a for a in OB.artifacts_by_tier(tier) if a not in TB.FORBIDDEN_ARTIFACTS]
         return self._kept(names)
-
-    def deciders(self) -> list[Identity]:
-        if self._deciders is None:
-            found = (self.artifact(n) for n in sorted(TB.DEALABLE_DECIDERS))
-            self._deciders = [i for i in found if i is not None]
-        return self._deciders
 
     def artifact_sets(self) -> list[ArtifactSet]:
         sets = OB.artifact_set_table()

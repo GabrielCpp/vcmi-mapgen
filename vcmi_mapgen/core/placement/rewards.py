@@ -85,11 +85,10 @@ def seerhut_quest(rng: random.Random, artifact: str, creatures: Creatures) -> Qu
 def _hut_artifact(
     catalog: Catalog, rng: random.Random, tier: ArtifactTier, used: AbstractSet[str]
 ) -> str | None:
-    barred = {i.subtype for i in catalog.deciders()} | set(used)
     names = [
         n
         for n in sorted(catalog.artifacts(tier))
-        if n not in barred
+        if n not in used
         and (ident := catalog.artifact(n)) is not None
         and not is_late(catalog, ident.kind, None)
     ]
@@ -99,7 +98,7 @@ def _hut_artifact(
 def hut_pay(catalog: Catalog, rng: random.Random, owed: int, used: set[str]) -> Reward:
     """The reward of a hut bound to a seat that is owed ``owed`` hero power. It is a major
     artifact when ``owed`` is `POINT_POWER` over a major's power, else a minor one when what is
-    left is `POINT_POWER` over a minor's, never a decider, a late prize or a name in ``used``,
+    left is `POINT_POWER` over a minor's, never a late prize or a name in ``used``,
     and the name joins ``used``. Then up to `HUT_MAX_POINTS` skill points, each in a skill
     drawn by ``rng``, then the rest as experience in steps of `HUT_EXPERIENCE_STEP`. The
     power of the reward stays within 300 of ``owed``."""

@@ -19,7 +19,7 @@
   covers header players, teams, victory, defeat, every object, and terrain as VCMI tile
   strings. Its `extra` catch-all lets an unmodelled key round-trip losslessly. `vcmi/export.py`
   puts the `allowedArtifacts` and `allowedSpells` lists in it, each with a `noneOf` list that
-  forbids the deciders the engine could roll.
+  forbids the artifacts and spells of flight the engine could roll.
 - A VCMI tile string carries the terrain, then an optional road field and an optional
   river field, each a type prefix, a frame and a mirror. `vcmi.tiles.tile_string` writes
   it and `decode_tile_string` reads it back into a `Cell`. `MapState.roads` round-trips

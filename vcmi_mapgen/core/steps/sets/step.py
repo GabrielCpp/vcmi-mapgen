@@ -6,7 +6,7 @@ import random
 from typing import final, override
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject
+from vcmi_mapgen.core.model import CoverIndex, MapState
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.placement.stack import Stacks
@@ -14,7 +14,6 @@ from vcmi_mapgen.core.placement.ways import kept_rules
 from vcmi_mapgen.core.planning.pricing import held_of
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.reading.places import owners_of
 from vcmi_mapgen.core.steps.gameplay.result import PromisedWays
 from vcmi_mapgen.core.steps.loot.result import LootResult
 from vcmi_mapgen.core.steps.portal.result import PortalResult
@@ -26,19 +25,10 @@ from vcmi_mapgen.core.steps.sets.deal import (
     tiers_of,
     top_slots,
 )
-from vcmi_mapgen.core.steps.sets.decider import DeciderDeal, deal_decider
-from vcmi_mapgen.core.steps.sets.result import PlacedDecider, PlacedSet, SeatDecider, SetsResult
-from vcmi_mapgen.core.steps.sets.slots import Slot, price_slots
-from vcmi_mapgen.core.steps.sets.stand import Board, stand_all, stand_decider
+from vcmi_mapgen.core.steps.sets.result import PlacedSet, SetsResult
+from vcmi_mapgen.core.steps.sets.slots import price_slots
+from vcmi_mapgen.core.steps.sets.stand import Board, stand_all
 from vcmi_mapgen.core.steps.treasure.result import TreasureResult
-
-
-def _placed(deal: DeciderDeal, stood: list[PlacedObject]) -> PlacedDecider:
-    seats = tuple(
-        SeatDecider(seat, o, slot.effort, slot.held.front)
-        for (seat, slot), o in zip(deal.seats, stood, strict=True)
-    )
-    return PlacedDecider(str(deal.ident.subtype) if deal.ident else "", seats)
 
 
 @final
@@ -84,36 +74,21 @@ class SetsStep(PipelineStep):
         rng = random.Random(self.seed ^ 0x5E75)
         slots = price_slots(catalog, map_state, self._held, self.priors.effort)
         board = self._board(map_state)
-        decider, dealt = self._decide(catalog, map_state, board, slots)
-        free = [s for s in slots if s not in dealt]
-        held = [h for h in self._held if h not in {s.held for s in dealt}]
         water = any(t.is_water for g in map_state.terrain.values() for row in g for t in row)
         quota = set_quota(len(map_state.terrain), self.size)
         dealer = Dealer(dealable(catalog, water), tiers_of(catalog), quota)
-        stood = stand_all(catalog, board, deal_sets(dealer, free, rng), held, rng)
-        map_state.add_objs([*(s.prize for s in decider.seats), *stood.objs()])
+        stood = stand_all(catalog, board, deal_sets(dealer, slots, rng), self._held, rng)
+        map_state.add_objs(stood.objs())
         filled = sum(o is not None for o in stood.fallbacks)
         empty = len(stood.fallbacks) - filled
         names = [d.name for d, _ in stood.sets]
         found = f"slots={len(slots)} top={len(top_slots(slots))} filled={filled} empty={empty}"
-        print(f"  sets: {len(names)}/{quota} {names} decider={decider.name or '-'} {found}")
+        print(f"  sets: {len(names)}/{quota} {names} {found}")
         placed = [
             PlacedSet(d.name, tuple(parts), tuple(s.band for s, _ in d.parts))
             for d, parts in stood.sets
         ]
-        self._ctx.provide(SetsResult(placed, filled, empty, decider))
-
-    def _decide(
-        self, catalog: Catalog, map_state: MapState, board: Board, slots: list[Slot]
-    ) -> tuple[PlacedDecider, tuple[Slot, ...]]:
-        owners = owners_of(map_state)
-        by_home = [owners[t.x, t.y, t.level] for t in map_state.player_towns]
-        rng = random.Random(f"{self.seed}/decider")
-        deal = deal_decider(slots, by_home, catalog.deciders(), rng)
-        stood = stand_decider(catalog, board, deal, rng)
-        if deal.ident is None or stood is None:
-            return PlacedDecider(why=deal.why or "a decider failed to stand"), ()
-        return _placed(deal, stood), deal.slots()
+        self._ctx.provide(SetsResult(placed, filled, empty))
 
     def _board(self, map_state: MapState) -> Board:
         by_level = map_state.objs_by_level(map_state.terrain)

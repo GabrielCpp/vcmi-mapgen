@@ -44,13 +44,12 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.
-    - `catalog.py`: the `Catalog` port, the only way the core learns about objects. Its
-      `deciders()` names the artifacts dealt to every seat or to none.
+    - `catalog.py`: the `Catalog` port, the only way the core learns about objects.
     - `model/`: `MapState`, the map's tile grid and object list, its `CoverIndex` that
       owns claims, plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
-      for the values it publishes. `sets/decider.py` deals one decider, the angel wings,
-      to every seat behind the same guard, or to none. The Armageddon's Blade stands on no map.
+      for the values it publishes. A named artifact stands at most once on a map,
+      and the angel wings and the Armageddon's Blade stand on none.
       `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without).
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
@@ -110,7 +109,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
     with its roads, its guard, keeper and box payloads and the town each random dwelling follows. `map_owners` seats the players in the game's colour order, the order export uses, and `seat_homes` gives the `player_towns` list of those seats. `config.py`
     finds the local VCMI install. `export.py` writes the `allowedArtifacts` and
-    `allowedSpells` header lists that forbid the deciders, so the engine never rolls one.
+    `allowedSpells` header lists that forbid the artifacts and spells of flight, so the engine never rolls one.
   - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.
   - `renderers/`: `PngRenderer` with real H3 sprites (`png.py`, `sprites.py`), the
@@ -165,7 +164,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
 - **`Catalog` (`core/catalog.py`) is the only way the core learns about objects.**
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
-  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `deciders`, `upgraders`, `garrison`,
+  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `upgraders`, `garrison`,
   `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`, `seat_gift`,
   `dwelling_week`, `dwelling_one`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,

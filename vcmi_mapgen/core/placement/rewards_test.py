@@ -114,15 +114,13 @@ def test_a_hut_owed_under_a_point_pays_no_point_and_the_experience_it_can() -> N
     assert pay == Reward(experience=1000, primary=(0, 0, 0, 0))
 
 
-def test_a_hut_artifact_is_never_a_decider_a_late_prize_or_a_used_name(catalog: Catalog) -> None:
-    deciders = {i.subtype for i in catalog.deciders()}
+def test_a_hut_artifact_is_never_a_late_prize_or_a_used_name(catalog: Catalog) -> None:
     taken: set[str] = set()
     for seed in range(60):
         pay = hut_pay(catalog, random.Random(seed), 16000, taken)
         assert pay.artifact
         found = catalog.artifact(pay.artifact)
         assert found is not None
-        assert pay.artifact not in deciders
         assert not is_late(catalog, found.kind, None)
         assert pay.artifact in taken
     assert len(taken) == 60

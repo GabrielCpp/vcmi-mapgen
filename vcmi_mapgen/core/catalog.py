@@ -179,10 +179,6 @@ class Catalog(Protocol):
         """The artifacts of one rarity tier, sorted."""
         ...
 
-    def deciders(self) -> Sequence[Identity]:
-        """The artifacts dealt to every seat or to none, sorted by name."""
-        ...
-
     def artifact_sets(self) -> list[ArtifactSet]:
         """The combined artifacts whose parts all carry a rarity tier, by name."""
         ...

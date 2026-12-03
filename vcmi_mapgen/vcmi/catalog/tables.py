@@ -154,7 +154,6 @@ FORBIDDEN_ARTIFACTS: frozenset[str] = frozenset(
     {"angelWings", "armageddonsBlade", "tomeOfAirMagic", "spellbindersHat"}
 )
 FORBIDDEN_SPELLS: frozenset[str] = frozenset({"fly", "dimensionDoor"})
-DEALABLE_DECIDERS: frozenset[str] = frozenset({"angelWings"})
 PILE_AMOUNTS: dict[str, tuple[int, ...]] = {
     "wood": (6, 7, 8, 9, 10),
     "ore": (6, 7, 8, 9, 10),

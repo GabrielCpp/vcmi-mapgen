@@ -86,10 +86,6 @@ class FakeCatalog:
         self.asked.append(("artifacts", tier))
         return []
 
-    def deciders(self) -> list[Identity]:
-        self.asked.append(("deciders",))
-        return []
-
     def spell_level(self, spell: str) -> int:
         self.asked.append(("spell_level", spell))
         return 0

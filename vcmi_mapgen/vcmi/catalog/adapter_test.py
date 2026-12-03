@@ -1,5 +1,3 @@
-import pytest
-
 from vcmi_mapgen.conftest import find_install
 from vcmi_mapgen.core.model import Role
 from vcmi_mapgen.core.model.artifact import TIERS
@@ -167,16 +165,6 @@ def test_no_general_answer_offers_a_forbidden_artifact_or_spell() -> None:
     for terrain in ("grass", "dirt", "sand", "lava"):
         pool = catalog.candidates(Purpose.REWARD_PICKUP, terrain)
         assert not {i.subtype for i in pool if i.type == "artifact"} & TB.FORBIDDEN_ARTIFACTS
-
-
-def test_the_deciders_deal_the_wings_and_never_the_blade() -> None:
-    deciders = VcmiCatalog().deciders()
-    if not deciders:
-        pytest.skip("no VCMI install")
-    assert [i.subtype for i in deciders] == ["angelWings"]
-    assert "armageddonsBlade" in TB.FORBIDDEN_ARTIFACTS
-    banned = VcmiCatalog(EnabledSet(banned=frozenset({"angelWings"}))).deciders()
-    assert banned == []
 
 
 def test_a_spell_reads_its_level_even_when_forbidden() -> None:

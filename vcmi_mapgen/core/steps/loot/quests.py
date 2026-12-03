@@ -274,14 +274,13 @@ class SeatHuts:
 
 def _treasure_art(env: _QuestEnv, rng: random.Random, zr: ZoneRecord) -> Identity | None:
     treasure = set(env.catalog.artifacts("treasure"))
-    barred = {i.subtype for i in env.catalog.deciders()} | env.used_artifacts
     pool = sorted(
         (
             a
             for a in env.catalog.candidates(Purpose.REWARD_PICKUP, zr.terrain)
             if a.type in env.catalog.types_with(Trait.ARTIFACT)
             and a.subtype in treasure
-            and a.subtype not in barred
+            and a.subtype not in env.used_artifacts
         ),
         key=lambda a: a.kind,
     )

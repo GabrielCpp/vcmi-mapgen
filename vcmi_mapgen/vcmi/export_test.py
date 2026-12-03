@@ -181,7 +181,7 @@ def test_the_description_drops_the_empty_provenance_parts() -> None:
     assert _description_of(Provenance(link="l"))[1:] == ["l"]
 
 
-def test_the_header_forbids_the_deciders_the_engine_would_roll() -> None:
+def test_the_header_forbids_the_flight_the_engine_would_roll() -> None:
     terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
     state = MapState(
         size=8, terrain={0: terrain}, objs=[_town(ON.gameplay_pool("grass", "TOWN")[0], 4, 4)]

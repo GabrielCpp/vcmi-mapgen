@@ -62,9 +62,6 @@ class PileCatalog:
     def candidates(self, _purpose: str, _terrain: str | int) -> list[Identity]:
         return [Identity("resource", None, k, FOOT) for k in FIXED]
 
-    def deciders(self) -> list[Identity]:
-        return []
-
     def creature_strength(self, _creature: str) -> int:
         return 0
 
