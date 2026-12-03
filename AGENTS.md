@@ -48,8 +48,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `model/`: `MapState`, the map's tile grid and object list, its `CoverIndex` that
       owns claims, plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
-      for the values it publishes. A named artifact stands at most once on a map,
-      and the angel wings and the Armageddon's Blade stand on none.
+      for the values it publishes. A named artifact stands at most once on a map.
       `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without).
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
@@ -108,8 +107,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `.vmap`, LOD and DEF files. `tiles.py` autotiles terrain, `export.py` and `players.py`
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
     with its roads, its guard, keeper and box payloads and the town each random dwelling follows. `map_owners` seats the players in the game's colour order, the order export uses, and `seat_homes` gives the `player_towns` list of those seats. `config.py`
-    finds the local VCMI install. `export.py` writes the `allowedArtifacts` and
-    `allowedSpells` header lists that forbid the artifacts and spells of flight, so the engine never rolls one.
+    finds the local VCMI install. No artifact and no spell is banned by default, and `export.py` writes no `allowedArtifacts` or `allowedSpells` header list, so the game rolls from all of them. `--ban` keeps a name off the objects the generator places.
   - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.
   - `renderers/`: `PngRenderer` with real H3 sprites (`png.py`, `sprites.py`), the

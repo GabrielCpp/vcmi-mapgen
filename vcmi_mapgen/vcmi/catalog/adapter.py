@@ -93,11 +93,7 @@ class VcmiCatalog:
         base = DC.pool(purpose, terrain)
         if self.mods.objects:
             base = [*base, *self.mods.pool(purpose, _name(terrain))]
-        return self._kept(self._undecided(base))
-
-    def _undecided(self, pool: list[Identity]) -> list[Identity]:
-        types = RO.TRAIT_TYPES[Trait.ARTIFACT]
-        return [i for i in pool if i.type not in types or i.subtype not in TB.FORBIDDEN_ARTIFACTS]
+        return self._kept(base)
 
     def decor(
         self, terrain: str | int, *, blocking: bool | None = None, max_cells: int | None = None
@@ -134,7 +130,7 @@ class VcmiCatalog:
         return RO.TRAIT_TYPES[trait]
 
     def spells(self, level: int) -> list[str]:
-        return self._kept([s for s in OB.spells_by_level(level) if s not in TB.FORBIDDEN_SPELLS])
+        return self._kept(OB.spells_by_level(level))
 
     def spell_level(self, spell: str) -> int:
         return OB.spell_level(spell) or 0
@@ -174,8 +170,7 @@ class VcmiCatalog:
         return float(sum(self.creature_strength(c) * n for c, n in stacks))
 
     def artifacts(self, tier: ArtifactTier) -> list[str]:
-        names = [a for a in OB.artifacts_by_tier(tier) if a not in TB.FORBIDDEN_ARTIFACTS]
-        return self._kept(names)
+        return self._kept(OB.artifacts_by_tier(tier))
 
     def artifact_sets(self) -> list[ArtifactSet]:
         sets = OB.artifact_set_table()

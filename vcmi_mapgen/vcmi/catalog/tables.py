@@ -150,10 +150,6 @@ def artifact_sets() -> dict[str, SetTable]:
     return _load_json(DATA_DIR / "artifact_sets.json", dict[str, SetTable])
 
 
-FORBIDDEN_ARTIFACTS: frozenset[str] = frozenset(
-    {"angelWings", "armageddonsBlade", "tomeOfAirMagic", "spellbindersHat"}
-)
-FORBIDDEN_SPELLS: frozenset[str] = frozenset({"fly", "dimensionDoor"})
 PILE_AMOUNTS: dict[str, tuple[int, ...]] = {
     "wood": (6, 7, 8, 9, 10),
     "ore": (6, 7, 8, 9, 10),
@@ -192,7 +188,8 @@ HERO_GAIN: dict[str, int] = {
 }
 UPGRADER_TYPES: frozenset[str] = frozenset({"hillFort"})
 GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
-    "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1))
+    "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1)),
+    "pyramid": (("goldGolem", 40), ("diamondGolem", 20)),
 }
 
 

@@ -1,6 +1,5 @@
 from vcmi_mapgen.conftest import find_install
 from vcmi_mapgen.core.model import Role
-from vcmi_mapgen.core.model.artifact import TIERS
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -155,24 +154,30 @@ def test_a_creature_has_its_plural_name_or_its_id() -> None:
     assert catalog.creature_name("nobody") == "nobody"
 
 
-def test_no_general_answer_offers_a_forbidden_artifact_or_spell() -> None:
+FLIGHT_ARTIFACTS = {"angelWings", "armageddonsBlade", "tomeOfAirMagic", "spellbindersHat"}
+
+
+def test_no_artifact_and_no_spell_is_banned_by_default() -> None:
+    """Defect caught: the catalog kept the artifacts and spells of flight off every map."""
     catalog = VcmiCatalog()
-    for tier in TIERS:
-        assert not set(catalog.artifacts(tier)) & TB.FORBIDDEN_ARTIFACTS
-    for level in range(1, 6):
-        assert not set(catalog.spells(level)) & TB.FORBIDDEN_SPELLS
-    assert "townPortal" in catalog.spells(4)
-    for terrain in ("grass", "dirt", "sand", "lava"):
-        pool = catalog.candidates(Purpose.REWARD_PICKUP, terrain)
-        assert not {i.subtype for i in pool if i.type == "artifact"} & TB.FORBIDDEN_ARTIFACTS
+    assert set(catalog.artifacts("relic")) >= FLIGHT_ARTIFACTS
+    assert {"fly", "dimensionDoor"} <= set(catalog.spells(5))
+    pool = catalog.candidates(Purpose.REWARD_PICKUP, "grass")
+    assert {i.subtype for i in pool if i.type == "artifact"} >= FLIGHT_ARTIFACTS
 
 
-def test_a_spell_reads_its_level_even_when_forbidden() -> None:
+def test_a_banned_name_leaves_the_artifacts_and_the_spells() -> None:
+    catalog = VcmiCatalog(EnabledSet(banned=frozenset({"angelWings", "fly"})))
+    assert "angelWings" not in catalog.artifacts("relic")
+    assert "fly" not in catalog.spells(5)
+    assert "dimensionDoor" in catalog.spells(5)
+
+
+def test_a_spell_reads_its_level() -> None:
     catalog = VcmiCatalog()
     assert catalog.spell_level("titanBolt") == 5
     assert catalog.spell_level("armageddon") == 4
     assert catalog.spell_level("fly") == 5
-    assert "fly" not in catalog.spells(5)
     assert catalog.spell_level("notASpell") == 0
 
 
@@ -189,6 +194,12 @@ def test_a_utopia_keeps_a_garrison_and_a_sawmill_none() -> None:
     assert catalog.garrison("avsutop0") > 80000
     assert catalog.garrison("AVSUTOP0") > 80000
     assert catalog.garrison("avmsawg0") == 0.0
+
+
+def test_a_pyramid_keeps_its_golems() -> None:
+    catalog = VcmiCatalog()
+    golems = 40 * catalog.creature_strength("goldGolem")
+    assert catalog.garrison("avxprmd0") > golems > 0
     assert catalog.garrison("nothing") == 0.0
 
 

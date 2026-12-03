@@ -12,8 +12,8 @@ the one subtype "object" and carries its spell in `options.spell`.
 `CORE_SPELLS` is every base-game learnable spell (config/spells/{adventure,other,
 offensive,timed}.json, indices 0-69). A town's mage guild picks from it, and VCMI reads an
 absent list as "no spells available". Creature abilities (config/spells/ability.json) are
-excluded, matching real VCMI RMG output. Fly and dimension door are left out too, because no
-map gives flight."""
+excluded, matching real VCMI RMG output. Fly and dimension door are in the list, so a guild
+rolls them as the game does."""
 
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from vcmi_mapgen.core.model import (
     TownPay,
 )
 from vcmi_mapgen.core.model.resource import Resource
-from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_SPELLS
 from vcmi_mapgen.vcmi.formats.vmap.document import PLAYER_COLOURS
 
 FOLLOWS = "sameAsTown"
@@ -111,7 +110,6 @@ CORE_SPELLS: list[JsonValue] = [
         "forgetfulness",
         "blind",
     )
-    if name not in FORBIDDEN_SPELLS
 ]
 
 

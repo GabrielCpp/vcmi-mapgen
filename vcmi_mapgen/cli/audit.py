@@ -9,7 +9,6 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model.purpose import PICKUP_PURPOSES, VISIT_PURPOSES, Purpose
 from vcmi_mapgen.corpus.gameplay import load_gameplay
 from vcmi_mapgen.corpus.mine.gameplay import land_names
-from vcmi_mapgen.vcmi.catalog.tables import FORBIDDEN_ARTIFACTS
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +55,7 @@ def audit_variety(catalog: Catalog, pp_dir: Path, level: int = 0) -> list[AuditG
     """Corpus-variety audit: every (purpose, animation) with a nonzero corpus count on land
     must (a) resolve through the catalog and (b) be reachable through a generator pool —
     i.e. its purpose is placed and the animation sits in `gameplay_pool` for at least one
-    land terrain (or it is an editor RANDOM class, placed by convention). A forbidden artifact
-    is no gap: the deal or no one places it. Returns a list of
+    land terrain (or it is an editor RANDOM class, placed by convention). Returns a list of
     `AuditGap`s (empty = the generated maps can reach the corpus's full visitable variety).
     `level` selects which level's corpus stats table to audit (0 = surface, 1 = underground:
     both must stay green since `--subterrain` places gameplay from the level-1 table too)."""
@@ -83,8 +81,6 @@ def _gap(
 ) -> AuditGap | None:
     anim = TOWN_SPRITE_VARIANTS.get(raw_anim, raw_anim)
     ident = catalog.identity_of(anim)
-    if ident.type == "artifact" and ident.subtype in FORBIDDEN_ARTIFACTS:
-        return None
     if catalog.spec(anim) is None:
         return AuditGap(purpose, anim, count, "animation missing from the catalog")
     if purpose not in PLACED_PURPOSES:

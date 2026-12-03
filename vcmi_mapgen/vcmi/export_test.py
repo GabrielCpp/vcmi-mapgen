@@ -181,31 +181,19 @@ def test_the_description_drops_the_empty_provenance_parts() -> None:
     assert _description_of(Provenance(link="l"))[1:] == ["l"]
 
 
-def test_the_header_forbids_the_flight_the_engine_would_roll() -> None:
+def test_the_header_forbids_no_artifact_and_no_spell() -> None:
+    """Defect caught: the header kept the engine from rolling the artifacts and spells of
+    flight."""
     terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
     state = MapState(
         size=8, terrain={0: terrain}, objs=[_town(ON.gameplay_pool("grass", "TOWN")[0], 4, 4)]
     )
     extra = build_document(state, "test", None, corpus_tiler()).extra
-    assert extra["allowedArtifacts"] == {
-        "allOf": [],
-        "anyOf": [],
-        "noneOf": [
-            "core:angelWings",
-            "core:armageddonsBlade",
-            "core:spellbindersHat",
-            "core:tomeOfAirMagic",
-        ],
-    }
-    assert extra["allowedSpells"] == {
-        "allOf": [],
-        "anyOf": [],
-        "noneOf": ["core:dimensionDoor", "core:fly"],
-    }
+    assert "allowedArtifacts" not in extra
+    assert "allowedSpells" not in extra
 
 
-def test_the_town_options_carry_neither_forbidden_spell() -> None:
+def test_a_guild_may_roll_fly_and_dimension_door() -> None:
     spells = TOWN_OPTIONS["possibleSpells"]
     assert isinstance(spells, list)
-    assert "core:fly" not in spells and "core:dimensionDoor" not in spells
-    assert "core:townPortal" in spells
+    assert {"core:fly", "core:dimensionDoor", "core:townPortal"} <= set(spells)
