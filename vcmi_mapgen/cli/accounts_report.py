@@ -1,7 +1,8 @@
 """Print each seat's town account on a few generated maps: the gold it can have by days 14, 28
 and 40, with the piles plain and as the seat plan dealt them, and what the plan forecast. The
 accounts after the plan count the pay of each seat's home town, and the report shows them before
-that pay too."""
+that pay too. A flyer's line follows: each seat's sum when it alone flies, beside its walking
+sum."""
 
 import contextlib
 import io
@@ -36,8 +37,14 @@ from vcmi_mapgen.core.reading.accounts import (
 )
 from vcmi_mapgen.core.reading.army import army_incomes
 from vcmi_mapgen.core.reading.claimed import seat_days
-from vcmi_mapgen.core.reading.development import Accounts, accounts_of, sum_accounts
+from vcmi_mapgen.core.reading.development import (
+    Accounts,
+    accounts_of,
+    sum_accounts,
+    weakest_share,
+)
 from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.flyer import FLIGHT_DAY, LoneFlyer, flight_of, lone_flyers
 from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
 from vcmi_mapgen.core.steps.loot.home import PayDecision
@@ -106,7 +113,8 @@ class HomeReading:
 class MapAccounts:
     """One map's reading: the plan, the account of each seat before and after the piles were
     dealt, the day-40 split by income kind, the plain gold of the piles each seat reaches first,
-    and the dealt piles with the ones whose planned seat is not first on the finished map."""
+    and the dealt piles with the ones whose planned seat is not first on the finished map.
+    ``flyer`` holds the map read once per seat, with that seat alone flying."""
 
     seed: int
     size: int
@@ -122,6 +130,7 @@ class MapAccounts:
     hero: HeroReading
     army: ArmyReading
     home: HomeReading
+    flyer: tuple[LoneFlyer, ...]
 
 
 def _unpaid(incomes: Sequence[Income], seats: int) -> Accounts:
@@ -269,6 +278,7 @@ def mapaccounts_of(catalog: Catalog, priors: Priors, config: StepConfig) -> MapA
         _hero_reading(catalog, state, maps, ladder, plan),
         _army_reading(catalog, state, maps, ladder, loot),
         home,
+        tuple(lone_flyers(catalog, state, maps, ladder, flight_of(catalog))),
     )
 
 
@@ -349,6 +359,20 @@ def _home_json(m: MapAccounts) -> dict[str, object]:
     }
 
 
+def _flyer_json(m: MapAccounts) -> dict[str, object]:
+    return {
+        "flight_day": FLIGHT_DAY,
+        "flyer": [
+            {
+                "sum40": list(f.accounts[HORIZON]),
+                "share": weakest_share(f.accounts),
+                "late": f.late,
+            }
+            for f in m.flyer
+        ],
+    }
+
+
 def json_line(m: MapAccounts) -> str:
     """The map's reading as one JSON object on one line."""
     return json.dumps(
@@ -375,6 +399,7 @@ def json_line(m: MapAccounts) -> str:
             **_hero_json(m),
             **_army_json(m),
             **_home_json(m),
+            **_flyer_json(m),
         }
     )
 
@@ -402,7 +427,7 @@ def text_lines(m: MapAccounts) -> list[str]:
             + f" | after {list(m.after[day])} share {_share_text(share(m.after[day]))}"
         )
     lines.append("  day 40 split " + " ".join(f"{k} {list(v)}" for k, v in m.split40.items()))
-    return [*lines, *_hero_lines(m), *_army_lines(m)]
+    return [*lines, *_hero_lines(m), *_army_lines(m), *_flyer_lines(m)]
 
 
 def _hut_text(hut: SeatHut) -> str:
@@ -453,6 +478,20 @@ def _army_lines(m: MapAccounts) -> list[str]:
             + f" | floor {fair_floor(m.players)}"
         )
     return [*lines, *_pay_lines(m)]
+
+
+def _flyer_lines(m: MapAccounts) -> list[str]:
+    walking = _sum(m)
+    lines: list[str] = []
+    for seat, f in enumerate(m.flyer):
+        late = "none" if f.late is None else f"day {f.late}"
+        lines.append(
+            f"  flyer seat {seat} from day {FLIGHT_DAY}: day {HORIZON} {f.accounts[HORIZON][seat]}"
+            + f" walking {walking[HORIZON][seat]}"
+            + f" | share {_share_text(weakest_share(f.accounts))}"
+            + f" walking {_share_text(weakest_share(walking))} | first late prize {late}"
+        )
+    return lines
 
 
 def _pay_lines(m: MapAccounts) -> list[str]:

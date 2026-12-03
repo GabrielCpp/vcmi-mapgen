@@ -20,7 +20,7 @@ from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.accounts import Income
 from vcmi_mapgen.core.reading.claimed import keeper_days, seat_days
-from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.effort import Reach
 from vcmi_mapgen.core.reading.routes import Spot
 
 ARTIFACT = "from-artifact"
@@ -38,14 +38,14 @@ def asked_artifacts(catalog: Catalog, state: MapState) -> dict[str, PlacedObject
 
 
 def days_of(
-    catalog: Catalog, maps: Sequence[EffortMap], ladder: Ladder, o: PlacedObject
+    catalog: Catalog, maps: Sequence[Reach], ladder: Ladder, o: PlacedObject
 ) -> tuple[int | None, ...]:
     return seat_days(maps, o, ladder, keeper_strength(catalog, o))
 
 
 def hut_days(
     catalog: Catalog,
-    maps: Sequence[EffortMap],
+    maps: Sequence[Reach],
     ladder: Ladder,
     hut: PlacedObject,
     artifact: PlacedObject | None,
@@ -67,7 +67,7 @@ def hut_days(
 
 def payer_days(
     catalog: Catalog,
-    maps: Sequence[EffortMap],
+    maps: Sequence[Reach],
     ladder: Ladder,
     o: PlacedObject,
     asked: dict[str, PlacedObject],
@@ -107,7 +107,7 @@ def _income(catalog: Catalog, o: PlacedObject, taken: set[int]) -> tuple[int, st
 def hero_incomes(
     catalog: Catalog,
     state: MapState,
-    maps: Sequence[EffortMap],
+    maps: Sequence[Reach],
     ladder: Ladder,
     with_bound: bool = True,
 ) -> list[Income]:
@@ -130,7 +130,7 @@ def hero_incomes(
 
 
 def held_incomes(
-    catalog: Catalog, held: Iterable[HeldPrize], maps: Sequence[EffortMap], ladder: Ladder
+    catalog: Catalog, held: Iterable[HeldPrize], maps: Sequence[Reach], ladder: Ladder
 ) -> list[Income]:
     """One income per prize slot a place holds back for the set dealer, priced as the artifact
     it would have put there and guarded by what that artifact's own guard will be: the slot's
@@ -150,7 +150,7 @@ def held_incomes(
 
 
 def major_first(
-    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder, day: int
+    catalog: Catalog, state: MapState, maps: Sequence[Reach], ladder: Ladder, day: int
 ) -> tuple[int, ...]:
     """Per seat, the major-class artifacts it reaches first by ``day``, a tie counting for every
     seat that ties. An artifact a seer hut asks for is not counted."""

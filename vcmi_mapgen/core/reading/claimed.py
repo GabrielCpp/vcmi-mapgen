@@ -14,7 +14,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState, PlacedObject
 from vcmi_mapgen.core.placement.keeper import keeper_strength
 from vcmi_mapgen.core.priors.army import Ladder
-from vcmi_mapgen.core.reading.effort import EffortMap, effort_map
+from vcmi_mapgen.core.reading.effort import Effort, EffortMap, Reach, effort_map
 from vcmi_mapgen.core.reading.ground import TownKey
 from vcmi_mapgen.core.reading.homes import town_spots
 from vcmi_mapgen.core.reading.promise import doors
@@ -77,21 +77,23 @@ def owner_maps(
     return [effort_map(route, spots, toll) for spots in homes.values() if spots]
 
 
-def keeper_days(em: EffortMap, door: Spot, ladder: Ladder, own: float) -> int | None:
-    """The days to visit the object at ``door`` with an own guard of strength ``own``: the
-    travel days of the way in plus the toll of the heavier of the guard on that way and the
-    level the two guards make together."""
-    e = em.visit(door)
-    if e is None:
-        return None
+def _kept(e: Effort, ladder: Ladder, own: float) -> int:
     if own <= 0:
         return e.total
     together = math.hypot(ladder.strength(e.guard), own)
-    return e.days + ladder.toll[max(e.guard, ladder.level_of(together))]
+    fought = ladder.toll[max(e.guard, ladder.level_of(together))]
+    return e.days + max(fought, e.total - e.days)
+
+
+def keeper_days(em: Reach, door: Spot, ladder: Ladder, own: float) -> int | None:
+    """The days to visit the object at ``door`` with an own guard of strength ``own``, by the
+    cheapest way in: its travel days plus the toll of the heavier of the guard on that way and
+    the level the two guards make together, and never less than the wait that way asks."""
+    return min((_kept(e, ladder, own) for e in em.ways(door)), default=None)
 
 
 def seat_days(
-    maps: Sequence[EffortMap], o: PlacedObject, ladder: Ladder, own: float
+    maps: Sequence[Reach], o: PlacedObject, ladder: Ladder, own: float
 ) -> tuple[int | None, ...]:
     """Per player of ``maps``, the days to visit ``o`` with an own guard of strength ``own``,
     None when that player reaches none of its doors."""
@@ -103,7 +105,7 @@ def seat_days(
 
 
 def claims_of(
-    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder
+    catalog: Catalog, state: MapState, maps: Sequence[Reach], ladder: Ladder
 ) -> list[Claim]:
     """Each reward on ``state`` some player reaches, with its value and its days per player of
     ``maps``, its own guard and its keeper counted."""

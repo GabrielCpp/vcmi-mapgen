@@ -14,6 +14,7 @@ from vcmi_mapgen.cli.accounts_report import (
     text_lines,
 )
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
+from vcmi_mapgen.core.reading.flyer import LoneFlyer
 from vcmi_mapgen.core.steps.loot.home import PayDecision
 
 READING = MapAccounts(
@@ -47,6 +48,10 @@ READING = MapAccounts(
         (PayDecision(0, 8, (("gold", 50),), (), 50, 0), PayDecision(0, 15, (), (3, 3, 3), 0, 300)),
         {14: (100, 200), 28: (400, 600), 40: (700, 1000)},
         {14: (0, 1000), 28: (0, 2000), 40: (0, 4000)},
+    ),
+    (
+        LoneFlyer({14: (150, 5150), 28: (450, 8450), 40: (7400, 14800)}, 47),
+        LoneFlyer({14: (150, 5150), 28: (450, 8450), 40: (800, 16000)}, None),
     ),
 )
 
@@ -117,3 +122,24 @@ def test_the_home_pays_are_reported_beside_the_floor() -> None:
     lines = text_lines(READING)
     assert "  pay seat 0 days 8 15 resources worth 50 creatures strength 300" in lines
     assert any("before the home pay [100, 5200]" in x and "floor 0.5" in x for x in lines)
+
+
+def test_each_seat_s_flight_is_reported_beside_its_walk() -> None:
+    """Defect caught: the report shows what a flyer gains without what the same seat walks to."""
+    lines = text_lines(READING)
+    assert any(
+        "flyer seat 0 from day 28: day 40 7400 walking 800" in x
+        and "share 0.029 walking 0.029" in x
+        and "first late prize day 47" in x
+        for x in lines
+    )
+    assert any(
+        "flyer seat 1 from day 28: day 40 16000 walking 14800" in x and "late prize none" in x
+        for x in lines
+    )
+    got = cast("dict[str, object]", json.loads(json_line(READING)))
+    assert got["flight_day"] == 28
+    assert got["flyer"] == [
+        {"sum40": [7400, 14800], "share": 150 / 5150, "late": 47},
+        {"sum40": [800, 16000], "share": 150 / 5150, "late": None},
+    ]

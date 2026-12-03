@@ -21,7 +21,7 @@ from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.placement.keeper import keeper_strength
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import seat_days
-from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.effort import Reach
 
 ACCOUNT_DAYS = (14, 28, 40)
 HORIZON = 40
@@ -113,7 +113,7 @@ def _home_pays(state: MapState, seats: int) -> list[Income]:
 def town_incomes(
     catalog: Catalog,
     state: MapState,
-    maps: Sequence[EffortMap],
+    maps: Sequence[Reach],
     ladder: Ladder,
     plain: bool = False,
 ) -> list[Income]:

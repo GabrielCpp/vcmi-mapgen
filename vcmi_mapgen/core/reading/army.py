@@ -27,7 +27,7 @@ from vcmi_mapgen.core.model import (
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.accounts import PAY, Income, home_days
-from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.effort import Reach
 from vcmi_mapgen.core.reading.ground import purpose_of
 from vcmi_mapgen.core.reading.hero import (
     BOX,
@@ -113,7 +113,7 @@ def _home_pays(catalog: Catalog, state: MapState, seats: int) -> list[Income]:
 def army_incomes(
     catalog: Catalog,
     state: MapState,
-    maps: Sequence[EffortMap],
+    maps: Sequence[Reach],
     ladder: Ladder,
     with_bound: bool = True,
 ) -> list[Income]:

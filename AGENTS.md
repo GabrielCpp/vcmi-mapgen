@@ -31,7 +31,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     them: `extract_vmap.py`, `corpus_match.py`, `mine_stats.py`, `audit.py` and
     `readings.py`, which prints the map-math 8 readings beside the corpus spread, with each player's value claimed first, `effort_report.py`, which prints each gated place's hero-days,
     band and top prize, `accounts_report.py`, which prints each seat's gold by days 14, 28 and 40
-    before and after the seat plan dealt the piles, with each seat's hero account, bound hut and major artifacts first by day 14, each seat's army account before and after its boxes and joining stack with what stood and what found no room, and the sum of the town, hero and army accounts with the pays of each home town and the fair floor they stand against, and `patch_report.py`, which prints how the corpus and
+    before and after the seat plan dealt the piles, with each seat's hero account, bound hut and major artifacts first by day 14, each seat's army account before and after its boxes and joining stack with what stood and what found no room, and the sum of the town, hero and army accounts with the pays of each home town and the fair floor they stand against, then a flyer's line per seat, its day-40 sum when it alone flies beside its walking sum and the first day it holds a late prize, and `patch_report.py`, which prints how the corpus and
     generated maps dress their small enclosed patches. `inspect_map.py` prints one tile,
     the objects near a tile, or the cheapest hero route between two tiles or two players,
     on a `.vmap`, a corpus map or a seed generated in memory. `crop.py` cuts a map PNG
@@ -75,7 +75,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       (`palette.py`), content by role and hop (`content.py`), object value and guard
       level (`value.py`), roads, and one map's reading vector beside the corpus
       spread (`vector.py`, `spread.py`). It also routes a hero over a map (`routes.py`) and
-      prices each tile in hero-days from the nearest home (`effort.py`). It reads the
+      prices each tile in hero-days from the nearest home (`effort.py`). The `Reach` role there is what the accounts ask of a seat: the ways it reaches a door. `flyer.py` is a second `Reach`, a seat whose hero flies from day 28 over rock, water and gates and still fights the guard on the door and the keeper on the prize. Its `lone_flyers` reads a map once per seat, with that seat alone flying. It reads the
       small enclosed patches with their cover and content (`patches.py`), and counts the
       objects closed on both flanks (`flanks.py`) and the objects that sit snug for
       their size (`snug.py`). It gives each gameplay object its

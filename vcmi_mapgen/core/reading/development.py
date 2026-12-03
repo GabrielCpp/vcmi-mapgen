@@ -13,7 +13,7 @@ from vcmi_mapgen.core.reading.accounts import (
     town_incomes,
 )
 from vcmi_mapgen.core.reading.army import army_incomes
-from vcmi_mapgen.core.reading.effort import EffortMap
+from vcmi_mapgen.core.reading.effort import Reach
 from vcmi_mapgen.core.reading.hero import hero_incomes
 
 type Accounts = dict[int, tuple[int, ...]]
@@ -32,7 +32,7 @@ def sum_accounts(*parts: Accounts) -> Accounts:
 
 
 def development(
-    catalog: Catalog, state: MapState, maps: Sequence[EffortMap], ladder: Ladder
+    catalog: Catalog, state: MapState, maps: Sequence[Reach], ladder: Ladder
 ) -> Accounts:
     """Each seat's town, hero and army accounts added, on each of ACCOUNT_DAYS. The pays of a
     home town count for the seat whose ``state.player_towns`` entry it is."""

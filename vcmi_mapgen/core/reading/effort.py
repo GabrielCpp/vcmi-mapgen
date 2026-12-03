@@ -15,7 +15,7 @@ import math
 from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import cast
+from typing import Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -38,6 +38,15 @@ class Effort:
     days: int
     guard: int
     total: int
+
+
+class Reach(Protocol):
+    """How one seat reaches the objects of a map."""
+
+    def ways(self, door: Spot) -> Sequence[Effort]:
+        """The efforts the seat may pay to visit the object whose entrance is ``door``, none
+        when it never reaches it."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,8 +178,13 @@ class EffortMap:
         an open tile beside it and beats the guard covering ``door`` on the way, and a guard
         of at least ``least``."""
         guard = max(self.flat.grid.guard.item(self.flat.index(door)), least)
-        best = self._cheapest(self._sides(door), guard)
+        best = self._cheapest(self.sides(door), guard)
         return None if best is None else best[0]
+
+    def ways(self, door: Spot) -> Sequence[Effort]:
+        """`visit` as the one way in, none when no home reaches ``door``."""
+        e = self.visit(door)
+        return [] if e is None else [e]
 
     def visits(self, doors: Sequence[Spot], top: int) -> NDArray[np.int64]:
         """Per guard level 0..``top`` and per door, the total days `visit` gives with that
@@ -194,7 +208,7 @@ class EffortMap:
         from, home first, under the guard ceiling `visit` prices. Empty when no home reaches
         ``door``."""
         return self._walk(
-            self._cheapest(self._sides(door), self.flat.grid.guard.item(self.flat.index(door)))
+            self._cheapest(self.sides(door), self.flat.grid.guard.item(self.flat.index(door)))
         )
 
     def path(self, spot: Spot) -> list[Spot]:
@@ -208,7 +222,8 @@ class EffortMap:
         _effort, ceiling, tile = best
         return [self.flat.spot(t) for t in reversed(_descend(self.flat, self.days[ceiling], tile))]
 
-    def _sides(self, door: Spot) -> list[int]:
+    def sides(self, door: Spot) -> list[int]:
+        """The tiles beside ``door``, as flat indices."""
         size = self.flat.size
         return [
             self.flat.index(Spot(door.level, door.x + dx, door.y + dy))
