@@ -5,14 +5,15 @@ from __future__ import annotations
 import random
 from typing import override
 
-from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model import Identity, MapState, Tile
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.water import SEA_ZONE_MIN_AREA
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level
+from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, place_sea_overlays
 
 MIN_WATER = 0.02
 
@@ -57,7 +58,17 @@ class SeaStep(PipelineStep):
                 frozenset(t for o in objs for t in FP.interactive_cells(o.footprint, o.x, o.y)),
                 rate,
             )
-            map_state.add_objs(dress_level(lv, kinds, rng))
+            dressed = dress_level(lv, kinds, rng)
+            map_state.add_objs(dressed)
+            if len(lv.water) >= SEA_ZONE_MIN_AREA:
+                used = lv.taken | frozenset(
+                    (cx, cy)
+                    for o in dressed
+                    for cx, cy, _b in FP.anchored_cells(o.footprint, o.x, o.y)
+                )
+                sea_lv = SeaLevel(lv.level, lv.water, used, lv.blocked, lv.visits, lv.rate)
+                overlays = catalog.by_context(PlacementContext.SEA_OVERLAY, "water")
+                map_state.add_objs(place_sea_overlays(sea_lv, overlays, rng, [*objs, *dressed]))
 
 
 def water_kinds(pool: list[Identity], counts: dict[str, int]) -> list[tuple[Identity, float]]:

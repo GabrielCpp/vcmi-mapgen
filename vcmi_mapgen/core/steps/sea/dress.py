@@ -8,11 +8,15 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from vcmi_mapgen.core.model import Identity, PlacedObject, Tile
+from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.intensity import stoch_round
 
 TRIES_PER_TILE = 8
+SEA_OVERLAY_TILES = 600
+MAX_SEA_OVERLAYS = 6
+TRIES_PER_SEA_OVERLAY = 40
 NEIGHBOURS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -91,3 +95,40 @@ def keeps_sea(passable: set[Tile], solid: set[Tile]) -> bool:
                 seen.add(t)
                 stack.append(t)
     return ring <= seen
+
+
+def place_sea_overlays(
+    lv: SeaLevel,
+    pool: Sequence[Identity],
+    rng: random.Random,
+    existing: Sequence[PlacedObject] = (),
+) -> list[PlacedObject]:
+    """Place non-blocking sea overlays (`favorableWinds`) on open navigable sea patches."""
+    if not lv.water or not pool:
+        return []
+    expected = len(lv.water) / SEA_OVERLAY_TILES
+    target = min(
+        MAX_SEA_OVERLAYS, max(1 if len(lv.water) >= 200 else 0, stoch_round(rng, expected))
+    )
+    if target <= 0:
+        return []
+    tiles = sorted(lv.water)
+    taken = set(lv.taken)
+    cover = CoverIndex(existing)
+    out: list[PlacedObject] = []
+    for _ in range(target * TRIES_PER_SEA_OVERLAY):
+        if len(out) >= target:
+            break
+        ident = rng.choice(pool)
+        x, y = rng.choice(tiles)
+        cells = list(FP.anchored_cells(ident.footprint, x, y))
+        if not cells:
+            continue
+        if any(is_blk or (cx, cy) not in lv.water or (cx, cy) in taken for cx, cy, is_blk in cells):
+            continue
+        obj = PlacedObject.at(ident, (x, y), level=lv.level, purpose=Purpose.TERRAIN_MODIFIER)
+        if not cover.try_add(obj):
+            continue
+        out.append(obj)
+        taken.update((cx, cy) for cx, cy, _b in cells)
+    return out

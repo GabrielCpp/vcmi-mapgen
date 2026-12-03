@@ -56,3 +56,50 @@ def test_invariant_i2_lighthouse_only_with_navigable_sea(
             1 for o in state.objs if catalog.context_of(o.kind) is PlacementContext.MARITIME_SUPPORT
         )
     assert found >= 1
+
+
+@needs_stats
+def test_invariant_i4_overlays_and_ponds_non_blocking_and_placed(
+    catalog: Catalog, settings: Settings
+) -> None:
+    """Invariant I4: every land overlay, sea overlay, and hole has zero blocking cells and
+    zero interactive cells, and interior ponds / overlays / holes appear across generated maps."""
+    if not gameplay_mined():
+        pytest.skip("gameplay stats not mined")
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    overlay_ctxs = frozenset(
+        {
+            PlacementContext.LAND_OVERLAY,
+            PlacementContext.SEA_OVERLAY,
+            PlacementContext.NON_BLOCKING_DRESSING,
+        }
+    )
+    land_mods = 0
+    sea_mods = 0
+    holes = 0
+    ponds = 0
+    for seed, mode in ((1, "none"), (5, "islands"), (7, "islands")):
+        pipe = Pipeline(catalog, 72)
+        for _name, step in build_steps(
+            priors, StepConfig(seed=seed, size=72, players=2, water_mode=mode)
+        ):
+            _ = pipe.add_step(step)
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = pipe.run()
+        for o in state.objs:
+            ctx = catalog.context_of(o.kind)
+            if ctx in overlay_ctxs:
+                assert not any(role.blocks for _dx, _dy, role in o.footprint.cells)
+                assert not any(role.interactive for _dx, _dy, role in o.footprint.cells)
+            if ctx is PlacementContext.LAND_OVERLAY:
+                land_mods += 1
+            elif ctx is PlacementContext.SEA_OVERLAY:
+                sea_mods += 1
+            elif ctx is PlacementContext.NON_BLOCKING_DRESSING:
+                holes += 1
+            elif ctx is PlacementContext.INTERIOR_POND:
+                ponds += 1
+    assert land_mods >= 1
+    assert sea_mods >= 1
+    assert holes >= 1
+    assert ponds >= 1

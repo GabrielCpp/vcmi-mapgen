@@ -20,6 +20,11 @@ from vcmi_mapgen.vcmi.content.mods import NO_MODS, ModContent
 from vcmi_mapgen.vcmi.content.objects import ModObject
 from vcmi_mapgen.vcmi.tiles import THIN_DRAWABLE
 
+_LAND_DECOR_CTXS = frozenset(
+    {PlacementContext.BLOCKING_OBSTACLE, PlacementContext.NON_BLOCKING_DRESSING}
+)
+_WATER_DECOR_CTXS = frozenset({PlacementContext.BLOCKING_OBSTACLE, PlacementContext.WATER_OBJECT})
+
 
 def _name(terrain: str | int) -> str:
     return terrain if isinstance(terrain, str) else VT.name_of(terrain)
@@ -144,24 +149,25 @@ class VcmiCatalog:
     def decor(
         self, terrain: str | int, *, blocking: bool | None = None, max_cells: int | None = None
     ) -> list[Identity]:
-        pool = DC.decor_pool(
-            terrain, blocking=blocking, max_cells=max_cells, exclude_types=DC.EXCLUDE_DECOR_TYPES
-        )
+        pool = [
+            i
+            for i in DC.decor_pool(terrain, blocking=blocking, max_cells=max_cells)
+            if self.context_of(i.kind) in _LAND_DECOR_CTXS
+        ]
         return self._kept(pool)
 
     def water_decor(self) -> list[Identity]:
-        kept = DC.EXCLUDE_DECOR_TYPES - {"KELP", "REEF"}
-        return self._kept(DC.decor_pool("water", exclude_types=kept))
+        pool = [i for i in DC.decor_pool("water") if self.context_of(i.kind) in _WATER_DECOR_CTXS]
+        return self._kept(pool)
 
     def decor_categories(self) -> list[str]:
         return DC.veg_categories()
 
     def decor_category(self, animation: str) -> str | None:
-        ci = DC.category_of(animation)
-        if ci is None:
+        if self.context_of(animation) not in _LAND_DECOR_CTXS:
             return None
-        cat = DC.veg_categories()[ci]
-        return None if cat in DC.EXCLUDE_DECOR_TYPES else cat
+        ci = DC.category_of(animation)
+        return None if ci is None else DC.veg_categories()[ci]
 
     def mines_by_resource(self, terrain: str | int) -> dict[str, list[Identity]]:
         mines = OB.mines_by_resource(terrain)

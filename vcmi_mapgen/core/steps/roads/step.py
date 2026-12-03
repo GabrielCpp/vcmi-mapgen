@@ -16,6 +16,7 @@ from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.power import hero_power
 from vcmi_mapgen.core.placement.rewards import teach_pay
 from vcmi_mapgen.core.placement.ways import kept_rules
+from vcmi_mapgen.core.planning.overlays import place_land_overlays
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.ground import read_ground
@@ -76,6 +77,9 @@ class RoadsStep(PipelineStep):
             map_state.roads[level] = dict(self.layer.lay(stats.roads, lv))
             walks[level] = ground.walk
         self._ctx.provide(self.gifts(catalog, map_state, walks))
+        overlays = place_land_overlays(catalog, map_state, self.priors.gameplay, self.seed)
+        if overlays:
+            map_state.add_objs(overlays)
 
     def gifts(
         self, catalog: Catalog, map_state: MapState, walks: Mapping[int, AbstractSet[Tile]]

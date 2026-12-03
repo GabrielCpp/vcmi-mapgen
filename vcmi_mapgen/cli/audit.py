@@ -40,7 +40,11 @@ ACTIVE_CONTEXTS: frozenset[PlacementContext] = frozenset(
         PlacementContext.GUARDED_PICKUP,
         PlacementContext.OPEN_PICKUP,
         PlacementContext.EXACT_FLOOR_GUARD,
+        PlacementContext.LAND_OVERLAY,
+        PlacementContext.SEA_OVERLAY,
+        PlacementContext.NON_BLOCKING_DRESSING,
         PlacementContext.BLOCKING_OBSTACLE,
+        PlacementContext.INTERIOR_POND,
         PlacementContext.WATER_OBJECT,
     }
 )

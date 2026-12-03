@@ -29,6 +29,7 @@ from vcmi_mapgen.core.steps.vegetation.grow import (
     grow_level,
     vegetation_models,
 )
+from vcmi_mapgen.core.steps.vegetation.ponds import PondLevel, place_interior_ponds
 from vcmi_mapgen.core.steps.vegetation.result import LootZones, VegetatedZone, VegetationResult
 from vcmi_mapgen.core.steps.vegetation.sampler import Sampler
 
@@ -238,6 +239,25 @@ class VegetationStep(PipelineStep):
             veg[level] = {
                 zid: _sealed(v, sealed & pl.zones[zid].ts) for zid, v in grown[level].zones.items()
             }
+            pond_avoid = pre_taken[level] | pl.landings.blk | pl.landings.appr
+            if level == 1:
+                pond_avoid |= self._tunnel_protect
+            level_objs = [o for o in [*pl.sea, *map_state.objs] if o.level == level]
+            ponds, veg[level] = place_interior_ponds(
+                catalog,
+                PondLevel(
+                    level,
+                    pl,
+                    veg[level],
+                    level_objs,
+                    map_state.terrain.get(level, ()),
+                    pond_avoid,
+                ),
+                self.seed,
+            )
+            if ponds:
+                self.objs.extend(ponds)
+                map_state.add_objs(ponds)
             _check_islands(map_state, level, pl, _land(self._segmentation.zones[level]))
         self._ctx.provide(content)
         self._ctx.provide(plan)

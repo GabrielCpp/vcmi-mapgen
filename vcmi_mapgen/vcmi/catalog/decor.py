@@ -1,9 +1,4 @@
-"""Decoration pools and categories, and object-class pools built over them.
-
-`EXCLUDE_DECOR_TYPES` names the water-feature categories no terrain ever takes. The catalog
-marks them blocking, but they read as misplaced water rather than as an obstacle, so the
-pools, the category learning and the decode all skip them.
-"""
+"""Decoration pools and categories, and object-class pools built over them."""
 
 from collections.abc import Iterable
 from random import Random
@@ -19,8 +14,6 @@ from vcmi_mapgen.vcmi.catalog.objects import (
     terrain_name,
 )
 from vcmi_mapgen.vcmi.terrain import TERRAINS
-
-EXCLUDE_DECOR_TYPES: set[str] = {"LAKE", "FROZEN_LAKE", "RIVER_DELTA", "KELP", "REEF", "LAKE_2"}
 
 
 def decor_pool(
