@@ -1,5 +1,5 @@
-"""The cheapest 4-connected path from a set of tiles to another, with a cost per step and a
-penalty per turn."""
+"""The cheapest path from a set of tiles to another over the eight neighbours of a tile, with
+a cost per step and a penalty per turn."""
 
 import heapq
 from collections.abc import Callable, Iterable
@@ -11,6 +11,7 @@ from vcmi_mapgen.core.model import Tile
 type StepCost = Callable[[Tile, Tile], float | None]
 
 START = -1
+STEPS = (*NB4, (1, 1), (1, -1), (-1, 1), (-1, -1))
 
 
 def route(
@@ -18,8 +19,8 @@ def route(
 ) -> list[Tile] | None:
     """The cheapest path from any of ``sources`` to any of ``targets``, from its source to
     its target, or None when no target is reachable. ``cost(u, v)`` is the price of stepping
-    from ``u`` to ``v``, None where the step is not allowed, and every change of direction
-    adds ``turn``."""
+    from ``u`` to its neighbour ``v``, straight or diagonal, None where the step is not
+    allowed, and every change of direction adds ``turn``."""
     best: dict[tuple[Tile, int], float] = {}
     prev: dict[tuple[Tile, int], tuple[Tile, int]] = {}
     heap: list[tuple[float, int, Tile, int]] = []
@@ -35,7 +36,7 @@ def route(
             continue
         if u in targets:
             return _unwind(prev, (u, k))
-        for j, (dx, dy) in enumerate(NB4):
+        for j, (dx, dy) in enumerate(STEPS):
             v = (u[0] + dx, u[1] + dy)
             c = cost(u, v)
             if c is None:

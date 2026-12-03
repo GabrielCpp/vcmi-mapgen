@@ -64,7 +64,7 @@ def test_no_road_enters_a_place_behind_a_closed_border() -> None:
     assert all(x < W // 2 for x, _ in roads)
 
 
-def test_every_road_tile_is_walkable() -> None:
+def test_every_road_tile_of_a_level_with_no_door_is_walkable() -> None:
     blocked = {(x, y) for x in range(3, 5) for y in range(1, 6)}
     walk = frozenset((x, y) for x in range(W) for y in range(H) if (x, y) not in blocked)
     roads = lay_network(_level(AdjacencyKind.GATED, walk), _rules())
@@ -122,3 +122,91 @@ def test_a_road_crosses_an_unserved_object_when_no_other_way_exists() -> None:
     roads = lay_network(level, _rules())
     assert SITE in roads
     assert set(roads) & shy
+
+
+def test_a_road_runs_onto_the_door_of_each_site_it_reaches() -> None:
+    doors = ((HOME, (1, 2)), (SITE, (9, 1)))
+    walk = frozenset((x, y) for x in range(W) for y in range(H)) - {(1, 2), (9, 1)}
+    level = replace(_level(AdjacencyKind.OPEN, walk), doors=doors)
+    roads = lay_network(level, _rules())
+    assert set(roads) - walk == {(1, 2), (9, 1)}
+    assert roads[9, 1] == level.surface
+
+
+def test_no_road_runs_onto_the_door_of_a_site_no_road_reaches() -> None:
+    walk = frozenset((x, y) for x in range(W) for y in range(H)) - {(11, 4)}
+    level = replace(_level(AdjacencyKind.OPEN, walk), doors=(((11, 5), (11, 4)),))
+    roads = lay_network(level, _rules())
+    assert (11, 5) not in roads
+    assert (11, 4) not in roads
+
+
+def _ends(roads: dict[Tile, Road]) -> set[Tile]:
+    return {
+        (x, y)
+        for x, y in roads
+        if sum((x + dx, y + dy) in roads for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) <= 1
+    }
+
+
+def _thirds(sites: dict[int, tuple[Tile, ...]]) -> RoadLevel:
+    label = [[x // 4 for x in range(W)] for _ in range(H)]
+    kinds = {(0, 1): AdjacencyKind.OPEN, (1, 2): AdjacencyKind.OPEN}
+    return RoadLevel(
+        walk=frozenset((x, y) for x in range(W) for y in range(H)),
+        terrain=[[Terrain.GRASS] * W for _ in range(H)],
+        label=label,
+        places={
+            0: RoadPlace(PlaceRole.HOME, Terrain.GRASS),
+            1: RoadPlace(PlaceRole.MIDDLE, Terrain.GRASS),
+            2: RoadPlace(PlaceRole.MIDDLE, Terrain.GRASS),
+        },
+        kinds=kinds,
+        passages=plan_passages(label, kinds),
+        homes=((0, HOME),),
+        sites=sites,
+    )
+
+
+def test_a_road_passes_a_squeeze_the_land_joins_only_by_a_corner() -> None:
+    wall = {(3, y) for y in range(H) if y != 3} | {(2, 3)}
+    walk = frozenset((x, y) for x in range(W) for y in range(H) if (x, y) not in wall)
+    roads = lay_network(_level(AdjacencyKind.OPEN, walk), _rules())
+    assert SITE in roads
+    assert (3, 3) in roads
+
+
+def test_a_road_goes_around_a_squeeze_when_a_straight_way_exists() -> None:
+    wall = {(3, y) for y in range(1, H) if y != 3} | {(2, 3)}
+    walk = frozenset((x, y) for x in range(W) for y in range(H) if (x, y) not in wall)
+    roads = lay_network(_level(AdjacencyKind.OPEN, walk), _rules())
+    assert SITE in roads
+    assert (3, 0) in roads
+    assert (3, 3) not in roads
+
+
+def test_no_road_cuts_a_corner_it_can_walk_around() -> None:
+    roads = lay_network(_level(AdjacencyKind.OPEN), _rules())
+    assert SITE in roads
+    for x, y in roads:
+        for dx in (-1, 1):
+            if (x + dx, y + 1) in roads:
+                assert (x + dx, y) in roads or (x, y + 1) in roads
+
+
+def test_no_road_leaves_a_home_with_no_site_to_reach() -> None:
+    level = replace(_level(AdjacencyKind.OPEN), sites={})
+    assert set(lay_network(level, _rules())) == {HOME}
+
+
+def test_a_road_passes_a_place_with_no_site_to_the_site_beyond() -> None:
+    roads = lay_network(_thirds({2: ((10, 2),)}), _rules())
+    assert (10, 2) in roads
+    assert _ends(roads) == {HOME, (10, 2)}
+
+
+def test_every_road_end_is_a_town_or_a_site() -> None:
+    sites: dict[int, tuple[Tile, ...]] = {1: ((5, 0), (6, 5)), 2: ((10, 2), (9, 5))}
+    roads = lay_network(_thirds(sites), _rules())
+    assert _ends(roads) <= {HOME, (5, 0), (6, 5), (10, 2), (9, 5)}
+    assert len(_ends(roads)) > 1

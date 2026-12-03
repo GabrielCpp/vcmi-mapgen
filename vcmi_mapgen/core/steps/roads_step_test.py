@@ -1,5 +1,5 @@
 """RoadsStep run after a whole places pipeline: the roads join every player town, keep to
-walkable tiles and cross no closed border."""
+walkable tiles and the entrances they end on, and cross no closed border."""
 
 import contextlib
 import io
@@ -8,7 +8,8 @@ from dataclasses import dataclass
 import pytest
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import MapState
+from vcmi_mapgen.core.model import MapState, Role, Tile, footprint
+from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.planning.content import HopContent
 from vcmi_mapgen.core.priors.bundle import Priors
@@ -27,7 +28,7 @@ from vcmi_mapgen.core.steps import (
     VegetationStep,
 )
 from vcmi_mapgen.core.steps.roads.network import PassageRoads
-from vcmi_mapgen.core.steps.roads.sites import homes_of
+from vcmi_mapgen.core.steps.roads.sites import SITE_PURPOSES, homes_of
 from vcmi_mapgen.core.steps.terrain_gen.coastline import NoiseForm
 from vcmi_mapgen.core.steps.terrain_gen.model import TerrainOptions
 from vcmi_mapgen.core.steps.terrain_gen.places import PlacesTerrain
@@ -86,10 +87,31 @@ def test_roads_step_writes_roads_and_places_no_object(road_run: RoadRun) -> None
     assert len(road_run.state.objs) == road_run.objs_before
 
 
-def test_every_road_tile_stays_walkable(road_run: RoadRun) -> None:
+def _entrances(state: MapState, towns_only: bool) -> list[set[Tile]]:
+    wanted = (Purpose.TOWN,) if towns_only else SITE_PURPOSES
+    return [
+        {t for t, role in footprint(o) if role is Role.ENTRANCE}
+        for o in state.objs
+        if o.level == 0 and o.purpose in wanted
+    ]
+
+
+def test_every_road_tile_is_walkable_or_the_entrance_of_a_site(road_run: RoadRun) -> None:
     ground = read_ground(road_run.catalog, road_run.state, 0)
     assert ground is not None
-    assert set(road_run.state.roads[0]) <= ground.walk
+    off = set(road_run.state.roads[0]) - ground.walk
+    assert off <= set().union(*_entrances(road_run.state, towns_only=False))
+
+
+def test_the_road_of_every_town_it_reaches_lies_on_its_entrance(road_run: RoadRun) -> None:
+    roads = road_run.state.roads[0]
+    reached = [
+        cells
+        for cells in _entrances(road_run.state, towns_only=True)
+        if any((x, y + 1) in roads for x, y in cells)
+    ]
+    assert len(reached) >= PLAYERS
+    assert all(cells & set(roads) for cells in reached)
 
 
 def test_every_player_town_has_a_road(road_run: RoadRun) -> None:

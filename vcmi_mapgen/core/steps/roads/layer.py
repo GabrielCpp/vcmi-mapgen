@@ -31,7 +31,9 @@ class RoadLevel:
     passages across them. ``homes`` holds each player town's place and approach tile in
     player order, ``sites`` each place's important visit tiles, towns first, ``shy`` the
     walkable sprite tiles of the objects no road leads to, and ``surface`` the one road
-    surface the whole map carries."""
+    surface the whole map carries. ``doors`` pairs the visit tile of each town, mine and
+    dwelling with its entrance cell, the one tile off ``walk`` a road lies on: a road that
+    reaches the visit tile runs onto the entrance."""
 
     walk: frozenset[Tile]
     terrain: Sequence[Sequence[Terrain]]
@@ -42,6 +44,7 @@ class RoadLevel:
     homes: tuple[tuple[int, Tile], ...] = ()
     sites: Mapping[int, tuple[Tile, ...]] = field(default_factory=dict[int, tuple[Tile, ...]])
     shy: frozenset[Tile] = frozenset()
+    doors: tuple[tuple[Tile, Tile], ...] = ()
     surface: Road = Road.DIRT
 
 

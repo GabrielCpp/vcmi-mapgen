@@ -8,9 +8,11 @@ from vcmi_mapgen.core.steps.roads.route import StepCost, route
 NONE: frozenset[Tile] = frozenset()
 
 
-def _open(w: int, h: int, blocked: AbstractSet[Tile] = NONE) -> StepCost:
-    def cost(_u: Tile, v: Tile) -> float | None:
+def _open(w: int, h: int, blocked: AbstractSet[Tile] = NONE, *, corners: bool = False) -> StepCost:
+    def cost(u: Tile, v: Tile) -> float | None:
         x, y = v
+        if not corners and u[0] != x and u[1] != y:
+            return None
         return 1.0 if 0 <= x < w and 0 <= y < h and v not in blocked else None
 
     return cost
@@ -47,3 +49,9 @@ def test_route_returns_none_when_no_target_is_reachable() -> None:
 
 def test_route_starts_at_a_source_already_on_the_target() -> None:
     assert route([(1, 1)], {(1, 1)}, _open(3, 3), 0.5) == [(1, 1)]
+
+
+def test_route_takes_a_diagonal_step_the_cost_allows() -> None:
+    wall = frozenset({(1, 0), (0, 1)})
+    assert route([(0, 0)], {(1, 1)}, _open(2, 2, wall), 0.5) is None
+    assert route([(0, 0)], {(1, 1)}, _open(2, 2, wall, corners=True), 0.5) == [(0, 0), (1, 1)]

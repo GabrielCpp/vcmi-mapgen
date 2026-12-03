@@ -7,7 +7,14 @@ from vcmi_mapgen.core.model import Footprint, PlacedObject, Role, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.priors.places import RoadStats
-from vcmi_mapgen.core.steps.roads.sites import homes_of, map_surface, shy_of, visit_tile
+from vcmi_mapgen.core.steps.roads.sites import (
+    door_of,
+    doors_of,
+    homes_of,
+    map_surface,
+    shy_of,
+    visit_tile,
+)
 
 TOWN = Footprint(
     3,
@@ -54,6 +61,29 @@ def test_visit_tile_falls_back_to_a_walkable_visit_cell() -> None:
 def test_visit_tile_falls_back_to_a_walkable_neighbour_of_an_interactive_cell() -> None:
     walk = _walk({(5, 5), (4, 5), (3, 5), (4, 6)})
     assert visit_tile(_obj(TOWN, 5, 5), walk) == (3, 4)
+
+
+def test_the_door_is_the_entrance_above_the_approach() -> None:
+    assert door_of(_obj(TOWN, 5, 5), (4, 6)) == (4, 5)
+
+
+def test_the_door_is_the_entrance_beside_a_tile_on_its_row() -> None:
+    assert door_of(_obj(SHRINE, 5, 5), (6, 5)) == (5, 5)
+
+
+def test_a_tile_above_the_entrance_has_no_door() -> None:
+    assert door_of(_obj(TOWN, 5, 5), (3, 4)) is None
+
+
+def test_a_cell_a_hero_stands_on_has_no_door() -> None:
+    assert door_of(_obj(PILE, 2, 2), (2, 2)) is None
+
+
+def test_doors_of_pair_the_visit_tile_of_a_town_with_its_entrance(catalog: Catalog) -> None:
+    town = PlacedObject(5, 5, 0, Purpose.TOWN, "town", TOWN)
+    shrine = PlacedObject(8, 8, 0, Purpose.STAT_PERMANENT, "shrine", SHRINE)
+    walk = _walk({(5, 5), (4, 5), (3, 5), (7, 8), (8, 8)})
+    assert doors_of(catalog, [town, shrine], walk) == (((4, 6), (4, 5)),)
 
 
 def test_homes_of_skip_a_town_outside_every_place() -> None:

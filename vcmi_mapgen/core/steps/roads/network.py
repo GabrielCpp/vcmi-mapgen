@@ -1,9 +1,12 @@
 """The road layer (map-math 5.4): a greedy forest of legs from each home's town through the
 planned passages toward its neighbouring places and their sites, laid on walkable tiles
-only and drawn against the corpus road statistics."""
+and on the entrance of each site it reaches, and drawn against the corpus road statistics.
+Every leg ends on a town, a site or another road."""
 
 import collections
 import heapq
+import itertools
+import math
 import statistics
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -22,8 +25,8 @@ PENALTY = 2.0
 SHARE = 0.1
 RATE = 0.25
 MIN_RATE = 0.01
-STUB = 4
 COURTESY = 12.0
+SQUEEZE = 48.0
 
 type Pair = tuple[int, int]
 
@@ -91,6 +94,12 @@ def crosses(level: RoadLevel, gate: Mapping[Pair, AbstractSet[Tile]], u: Tile, v
     )
 
 
+def squeezed(walk: AbstractSet[Tile], u: Tile, v: Tile) -> bool:
+    """Whether the diagonal step from ``u`` to ``v`` is the only way between them: neither
+    tile beside both is walkable."""
+    return (u[0], v[1]) not in walk and (v[0], u[1]) not in walk
+
+
 def step_cost(
     level: RoadLevel,
     rules: RoadRules,
@@ -98,11 +107,16 @@ def step_cost(
     allowed: AbstractSet[int],
 ) -> StepCost:
     """The price of a road step inside the places ``allowed``, None off the walkable tiles
-    or across a border no passage opens. A step onto the sprite of an object the road does
-    not lead to costs COURTESY more."""
+    or across a border no passage opens. A diagonal step is allowed only through a squeeze,
+    where the land joins by that corner alone, and costs SQUEEZE more, so a road takes one
+    only where no straight way is near. A step onto the sprite of an object the road does not
+    lead to costs COURTESY more."""
 
     def cost(u: Tile, v: Tile) -> float | None:
         if v not in level.walk:
+            return None
+        corner = u[0] != v[0] and u[1] != v[1]
+        if corner and not squeezed(level.walk, u, v):
             return None
         b = level.label[v[1]][v[0]]
         if b not in allowed:
@@ -110,24 +124,9 @@ def step_cost(
         if level.label[u[1]][u[0]] != b and not crosses(level, gate, u, v):
             return None
         base = 1.0 if level.terrain[v[1]][v[0]] == level.places[b].dominant else rules.penalty
-        return base + COURTESY if v in level.shy else base
+        return base + COURTESY * (v in level.shy) + SQUEEZE * corner
 
     return cost
-
-
-def centres(level: RoadLevel) -> dict[int, Tile]:
-    """Each place's walkable tile nearest the mean of its walkable tiles."""
-    tiles: dict[int, list[Tile]] = collections.defaultdict(list)
-    for t in sorted(level.walk):
-        p = level.label[t[1]][t[0]]
-        if p in level.places:
-            tiles[p].append(t)
-    out: dict[int, Tile] = {}
-    for p, ts in tiles.items():
-        mx = sum(x for x, _ in ts) / len(ts)
-        my = sum(y for _, y in ts) / len(ts)
-        out[p] = min(ts, key=lambda t: ((t[0] - mx) ** 2 + (t[1] - my) ** 2, t))
-    return out
 
 
 @dataclass
@@ -136,7 +135,6 @@ class _Net:
     rules: RoadRules
     gate: Mapping[Pair, frozenset[Tile]]
     nbrs: Mapping[int, Sequence[int]]
-    centre: Mapping[int, Tile]
     roads: dict[Tile, Road] = field(default_factory=dict[Tile, Road])
     owner: dict[int, int] = field(default_factory=dict[int, int])
 
@@ -169,10 +167,7 @@ class _Net:
 
 def _targets(net: _Net, p: int) -> list[Tile]:
     towns = [t for h, t in net.level.homes if h == p]
-    sites = towns + [s for s in net.level.sites.get(p, ()) if s in net.level.walk]
-    if sites:
-        return sites
-    return [net.centre[p]] if p in net.centre else []
+    return towns + [s for s in net.level.sites.get(p, ()) if s in net.level.walk]
 
 
 def _visit(net: _Net, p: int, budget: float, spent: int) -> int:
@@ -185,40 +180,45 @@ def _visit(net: _Net, p: int, budget: float, spent: int) -> int:
     return spent
 
 
+def _ends(net: _Net, q: int) -> set[Tile]:
+    """Where a leg into ``q`` may end: the road another home laid there, else its towns and
+    sites."""
+    return set(net.in_place(q)) if q in net.owner else set(_targets(net, q))
+
+
+def _ways(net: _Net, p: int, home: int) -> list[tuple[int, ...]]:
+    """The places a leg out of ``p`` runs into, the last one where it ends: each neighbour
+    with somewhere to end, and each place beyond a neighbour with nowhere."""
+    out: list[tuple[int, ...]] = []
+    for q in net.nbrs.get(p, ()):
+        if net.owner.get(q) == home:
+            continue
+        if _ends(net, q):
+            out.append((q,))
+            continue
+        out.extend(
+            (q, r)
+            for r in net.nbrs.get(q, ())
+            if r != p and net.owner.get(r) != home and _ends(net, r)
+        )
+    return out
+
+
 type Crossing = tuple[float, int, int, list[Tile]]
 
 
 def _crossings(net: _Net, p: int, home: int) -> list[Crossing]:
-    """Each leg from ``p`` across a passable border into a place no road of ``home``
-    reaches, priced at its new tiles over the corpus crossing rate of the pair. A leg into
-    a place another home's road reaches ends on that road."""
+    """Each leg from ``p`` across a passable border to a place no road of ``home`` reaches,
+    priced at its new tiles over the corpus crossing rate of each border it crosses. It ends
+    on a town or a site of that place, or on the road another home laid there."""
     out: list[Crossing] = []
     sources = net.in_place(p)
-    for q in net.nbrs.get(p, ()):
-        if net.owner.get(q) == home:
-            continue
-        targets = (
-            set(net.in_place(q))
-            if q in net.owner
-            else {t for t in net.level.walk if net.place(t) == q}
-        )
-        path = net.leg(sources, targets, {p, q}) if targets else None
+    for way in _ways(net, p, home):
+        path = net.leg(sources, _ends(net, way[-1]), {p, *way})
         if path is not None:
-            out.append((net.fresh(path) / max(net.rate(p, q), MIN_RATE), q, p, path))
+            rate = math.prod(net.rate(a, b) for a, b in itertools.pairwise((p, *way)))
+            out.append((net.fresh(path) / max(rate, MIN_RATE), way[-1], p, path))
     return out
-
-
-def _stub(net: _Net, home: int, approach: Tile) -> None:
-    if len(net.in_place(home)) > 1:
-        return
-    far = {
-        t
-        for t in net.level.walk
-        if net.place(t) == home and max(abs(t[0] - approach[0]), abs(t[1] - approach[1])) >= STUB
-    }
-    path = net.leg([approach], far, {home})
-    if path is not None:
-        _ = net.lay(path)
 
 
 def _home(net: _Net, index: int, home: int, approach: Tile, budget: float) -> None:
@@ -235,23 +235,26 @@ def _home(net: _Net, index: int, home: int, approach: Tile, budget: float) -> No
         if not first and spent + net.fresh(path) > budget:
             continue
         first = False
+        joined = q in net.owner
         spent += net.lay(path)
-        if q in net.owner:
+        for t in path:
+            _ = net.owner.setdefault(net.place(t), index)
+        if joined:
             continue
-        net.owner[q] = index
         spent = _visit(net, q, budget, spent)
         for c in _crossings(net, q, index):
             heapq.heappush(heap, c)
-    _stub(net, home, approach)
 
 
 def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     """The road surface of every road tile of ``level``. Each home in turn grows from its
-    town. Every place it reaches gets a leg to each of its sites, a player town first, or to
-    its centre when it has none. The home then crosses the passable border whose leg is
-    cheapest for the corpus crossing rate of its pair, the first always and the rest while
-    the home has road tiles left of its share. A leg into a place another home reached
-    joins that home's road and goes no further."""
+    town. Every place it reaches gets a leg to each of its sites, a player town first. The
+    home then crosses the passable border whose leg is cheapest for the corpus crossing rate
+    of its pair, the first always and the rest while the home has road tiles left of its
+    share. A crossing ends on a site of the place it enters, and it passes a place with no
+    site only on the way to a place beyond. A leg into a place another home reached joins
+    that home's road and goes no further. A road on the visit tile of a town, mine or
+    dwelling runs one tile on, onto its entrance."""
     passable = [pq for pq, kind in level.kinds.items() if kind != AdjacencyKind.CLOSED]
     nbrs: dict[int, list[int]] = collections.defaultdict(list)
     for p, q in sorted(passable):
@@ -262,12 +265,12 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
         rules,
         gates(level),
         {p: sorted(qs) for p, qs in nbrs.items()},
-        centres(level),
     )
     budget = rules.share * len(level.walk) / max(1, len(level.homes))
     for index, (home, approach) in enumerate(level.homes):
         _home(net, index, home, approach, budget)
-    return net.roads
+    doors = {door: level.surface for stop, door in level.doors if stop in net.roads}
+    return net.roads | doors
 
 
 @final

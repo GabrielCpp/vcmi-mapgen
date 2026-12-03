@@ -33,7 +33,7 @@ GIFT_SALT = 0x61F7
 
 class RoadsStep(PipelineStep):
     """The roads of every level, laid by the ``RoadLayer`` it is given once every object
-    stands, so no object covers a road and every road tile stays walkable. Every road of the
+    stands, so every road tile stays walkable but the entrance a road ends on. Every road of the
     map takes one surface, drawn from the corpus surface counts. Then each seat the loot step
     found no room for its hut, and the plan still owes hero power, gets one map event on a road
     tile of its own land, the first the cover accepts counted from its town. The event is walk-on
@@ -129,7 +129,7 @@ class RoadsStep(PipelineStep):
             )
 
         tile = gift_tile(
-            map_state.roads.get(town.level, {}).keys(),
+            map_state.roads.get(town.level, {}).keys() & walk,
             start,
             lambda t: plan.seat_at(town.level, t[0], t[1]) == seat,
             lambda t: cover.accepts(made(t)),

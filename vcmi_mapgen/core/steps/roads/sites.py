@@ -1,5 +1,6 @@
 """One level as the roads read it: the walkable ground once every object stands, the places
-and passages the terrain planned, each player town's approach and each place's sites."""
+and passages the terrain planned, each player town's approach, each place's sites and the
+entrance each road ends on."""
 
 import collections
 import random
@@ -40,6 +41,37 @@ def visit_tile(obj: PlacedObject, walk: AbstractSet[Tile]) -> Tile | None:
 
 def _label(label: ZoneLabel, t: Tile) -> int:
     return label[t[1]][t[0]]
+
+
+def door_of(obj: PlacedObject, tile: Tile) -> Tile | None:
+    """The entrance cell of ``obj`` that a road stopping on ``tile`` runs onto: an entrance
+    beside ``tile`` and not below it, the one straight above first. None when ``tile`` is a
+    cell of ``obj`` a hero stands on, or when no entrance lies there."""
+    cells = footprint(obj)
+    if any(t == tile and role.interactive for t, role in cells):
+        return None
+    near = sorted(
+        (abs(x - tile[0]), (x, y))
+        for (x, y), role in cells
+        if role is Role.ENTRANCE and abs(x - tile[0]) <= 1 and 0 <= tile[1] - y <= 1
+    )
+    return near[0][1] if near else None
+
+
+def doors_of(
+    catalog: Catalog, objs: Sequence[PlacedObject], walk: AbstractSet[Tile]
+) -> tuple[tuple[Tile, Tile], ...]:
+    """Each town, mine and dwelling with a door, as (its visit tile, that door), in tile
+    order."""
+    out: set[tuple[Tile, Tile]] = set()
+    for obj in objs:
+        if purpose_of(catalog, obj) not in SITE_PURPOSES:
+            continue
+        t = visit_tile(obj, walk)
+        door = door_of(obj, t) if t is not None else None
+        if t is not None and door is not None:
+            out.add((t, door))
+    return tuple(sorted(out))
 
 
 def homes_of(
@@ -120,6 +152,7 @@ def road_level(
         homes=homes,
         sites=sites,
         shy=shy_of(catalog, objs, served, walk),
+        doors=doors_of(catalog, objs, walk),
     )
 
 
