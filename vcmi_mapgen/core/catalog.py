@@ -61,6 +61,41 @@ class Crossing(StrEnum):
     BOAT = "afloat"
 
 
+class PlacementContext(StrEnum):
+    """The domain placement context an object kind belongs to. Every object kind in the catalog
+    maps to exactly one context, or to `EXCLUDED` with an explicit reason."""
+
+    TOWN = "ctx_town"
+    MINE = "ctx_mine"
+    DWELLING = "ctx_dwelling"
+    BANK = "ctx_bank"
+    CORE_VISITABLE = "ctx_core_visitable"
+    OPEN_VISITABLE = "ctx_open_visitable"
+    CONTESTED_VISITABLE = "ctx_contested_visitable"
+    MARITIME_SUPPORT = "ctx_maritime_support"
+    CHOKEPOINT_HORIZONTAL = "ctx_chokepoint_horizontal"
+    CHOKEPOINT_VERTICAL = "ctx_chokepoint_vertical"
+    QUEST_BARRIER = "ctx_quest_barrier"
+    KEY_BARRIER = "ctx_key_barrier"
+    QUEST_GIVER = "ctx_quest_giver"
+    GUARDED_RESCUE = "ctx_guarded_rescue"
+    ONE_WAY_PORTAL = "ctx_one_way_portal"
+    TWO_WAY_PORTAL = "ctx_two_way_portal"
+    GUARDED_PICKUP = "ctx_guarded_pickup"
+    OPEN_PICKUP = "ctx_open_pickup"
+    TIER_GUARD = "ctx_tier_guard"
+    EXACT_FLOOR_GUARD = "ctx_exact_floor_guard"
+    WILD_GUARD = "ctx_wild_guard"
+    LAND_OVERLAY = "ctx_land_overlay"
+    SEA_OVERLAY = "ctx_sea_overlay"
+    NON_BLOCKING_DRESSING = "ctx_non_blocking_dressing"
+    BLOCKING_OBSTACLE = "ctx_blocking_obstacle"
+    INTERIOR_POND = "ctx_interior_pond"
+    WATER_OBJECT = "ctx_water_object"
+    GRAIL = "ctx_grail"
+    EXCLUDED = "ctx_excluded"
+
+
 @dataclass(frozen=True, slots=True)
 class HeroPace:
     """How far the slowest starting hero moves: its movement points per day on land and at
@@ -74,12 +109,14 @@ class HeroPace:
 @dataclass(frozen=True, slots=True)
 class ObjectSpec:
     """What the catalog knows about one object kind: the purpose it is placed for, its
-    footprint and whether it blocks movement."""
+    footprint, whether it blocks movement, its placement context and any exclusion reason."""
 
     kind: str
     purpose: Purpose | None
     footprint: Footprint
     blocking: bool
+    context: PlacementContext = PlacementContext.EXCLUDED
+    exclusion: str | None = None
 
 
 class Catalog(Protocol):
@@ -101,6 +138,18 @@ class Catalog(Protocol):
 
     def candidates(self, purpose: str, terrain: str | int) -> list[Identity]:
         """The objects serving a purpose that may stand on a terrain."""
+        ...
+
+    def context_of(self, kind: str) -> PlacementContext:
+        """The domain placement context of one object kind."""
+        ...
+
+    def exclusion_reason(self, kind: str) -> str | None:
+        """Why an excluded object kind is never placed, or None when it is not excluded."""
+        ...
+
+    def by_context(self, context: PlacementContext, terrain: str | int) -> list[Identity]:
+        """The objects belonging to a placement context that may stand on a terrain."""
         ...
 
     def decor(

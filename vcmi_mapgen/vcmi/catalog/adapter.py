@@ -4,7 +4,7 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from typing import final
 
-from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, Trait
+from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, PlacementContext, Trait
 from vcmi_mapgen.core.model import Footprint, Identity, Role
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
@@ -74,14 +74,28 @@ class VcmiCatalog:
         if not OB.has_animation(kind) or not self._allows(OB.identity_of(kind)):
             return None
         ident = OB.identity_of(kind)
+        type_name = OB.static_type(kind)[0] or ident.type
+        purpose = OB.purpose_of_type(type_name)
         return ObjectSpec(
-            kind, OB.purpose_of_type(ident.type), ident.footprint, OB.is_blocking(kind)
+            kind,
+            purpose,
+            ident.footprint,
+            OB.is_blocking(kind),
+            RO.context_of_type(type_name, purpose),
+            RO.exclusion_of_type(type_name),
         )
 
     def _mod_spec(self, entry: ModObject) -> ObjectSpec:
         fp = entry.identity.footprint
         blocking = any(role.blocks for _, _, role in fp.cells)
-        return ObjectSpec(entry.identity.kind, entry.purpose, fp, blocking)
+        return ObjectSpec(
+            entry.identity.kind,
+            entry.purpose,
+            fp,
+            blocking,
+            RO.context_of_type(entry.identity.type, entry.purpose),
+            RO.exclusion_of_type(entry.identity.type),
+        )
 
     def allowed_on(self, animation: str, terrain: str | int) -> bool:
         entry = self.mods.object(animation)
@@ -94,6 +108,38 @@ class VcmiCatalog:
         if self.mods.objects:
             base = [*base, *self.mods.pool(purpose, _name(terrain))]
         return self._kept(base)
+
+    def context_of(self, kind: str) -> PlacementContext:
+        spec = self.spec(kind)
+        return PlacementContext.EXCLUDED if spec is None else spec.context
+
+    def exclusion_reason(self, kind: str) -> str | None:
+        spec = self.spec(kind)
+        if spec is not None:
+            return spec.exclusion
+        return RO.exclusion_of_type(OB.static_type(kind)[0]) or RO.exclusion_of_type(kind)
+
+    def _terrain_anims(self, terrain_name: str) -> set[str]:
+        idx = OB.indexes()
+        keys = set(OB.terrain_keys(terrain_name))
+        anims = {
+            a for (t_key, _p), items in idx.gameplay_by_tp.items() if t_key in keys for a in items
+        }
+        for k in keys:
+            anims.update(idx.decor_by_terrain.get(k, ()))
+        return anims
+
+    def by_context(self, context: PlacementContext, terrain: str | int) -> list[Identity]:
+        name = _name(terrain)
+        seen = {a for a in self._terrain_anims(name) if self.context_of(a) is context}
+        out = [OB.identity_of(a) for a in seen]
+        for entry in self.mods.objects.values():
+            anim = entry.identity.kind.lower()
+            if anim not in seen and entry.stands_on(name) and self.context_of(anim) is context:
+                seen.add(anim)
+                out.append(entry.identity)
+        out.sort(key=lambda i: i.kind)
+        return self._kept(out)
 
     def decor(
         self, terrain: str | int, *, blocking: bool | None = None, max_cells: int | None = None
@@ -224,7 +270,9 @@ class VcmiCatalog:
         lowered = kind.lower()
         if lowered in RO.RANDOM_DWELLINGS:
             return [RO.RANDOM_DWELLINGS.index(lowered) + 1]
-        return list(range(1, 8)) if lowered == RO.RANDOM_DWELLING else None
+        if lowered in (RO.RANDOM_DWELLING, RO.REFUGEE_CAMP):
+            return list(range(1, 8))
+        return None
 
     def _weekly(self, creature: str) -> int:
         row = TB.creature_stats().get(creature)

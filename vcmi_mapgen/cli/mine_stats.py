@@ -21,6 +21,7 @@ from vcmi_mapgen.corpus.counts import (
 from vcmi_mapgen.corpus.effort import save_effort, tuned_effort
 from vcmi_mapgen.corpus.gameplay import save_gameplay
 from vcmi_mapgen.corpus.gates import save_gate_stats
+from vcmi_mapgen.corpus.inventory import save_inventory
 from vcmi_mapgen.corpus.macro import save_macro
 from vcmi_mapgen.corpus.maps import named_corpus_maps
 from vcmi_mapgen.corpus.markov import save_inside, save_tables
@@ -34,6 +35,7 @@ from vcmi_mapgen.corpus.mine.counts import (
 from vcmi_mapgen.corpus.mine.effort import mine_effort
 from vcmi_mapgen.corpus.mine.gameplay import mine_gameplay
 from vcmi_mapgen.corpus.mine.gates import mine_gate_stats
+from vcmi_mapgen.corpus.mine.inventory import mine_inventory
 from vcmi_mapgen.corpus.mine.macro import mine_macro
 from vcmi_mapgen.corpus.mine.markov import learn, learn4, learn_inside
 from vcmi_mapgen.corpus.mine.places import map_players, mine_places, place_labels
@@ -90,6 +92,10 @@ def _gates(m: MineInput) -> None:
 def _gameplay(m: MineInput) -> None:
     for level in LEVELS:
         save_gameplay(m.pp_dir, level, mine_gameplay(m.catalog, level, m.maps))
+
+
+def _inventory(m: MineInput) -> None:
+    _ = save_inventory(m.pp_dir, mine_inventory(m.maps_dir))
 
 
 def _vegetation(m: MineInput) -> None:
@@ -153,6 +159,7 @@ MINERS: dict[str, Callable[[MineInput], None]] = {
     "tiler": _tiler,
     "gates": _gates,
     "gameplay": _gameplay,
+    "inventory": _inventory,
     "vegetation": _vegetation,
     "places": _places,
     "markov_places": _markov_places,

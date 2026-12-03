@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model import PlacedObject
 from vcmi_mapgen.core.model.purpose import VISIT_PURPOSES, Purpose
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
@@ -36,6 +36,7 @@ from vcmi_mapgen.core.steps.gameplay.bands import BandPlan, Slot, slot_order, st
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
 from vcmi_mapgen.core.steps.gameplay.pick import Picker
 from vcmi_mapgen.core.steps.gameplay.quota import (
+    CONTEXT_VISITABLES,
     CORPUS_ABUNDANCE,
     RANKS,
     Abundance,
@@ -58,6 +59,7 @@ from vcmi_mapgen.core.steps.gameplay.spacing import SpotWeight
 from vcmi_mapgen.core.steps.gameplay.supply import Supply
 
 VISIT_RANK = 4
+UNOWNED_FAMILIES: frozenset[str] = frozenset({GOLD_FAMILY, *CONTEXT_VISITABLES})
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,8 +150,17 @@ class Placement:
                 standing.setdefault(f, []).append(o)
         held = [(f, o) for f, objs in sorted(standing.items()) for o in objs]
         grounds = [(len(s.ts), s.st) for s in self.sites]
+        terrains = [s.zone.terrain for s in self.sites]
         corpus = self.effort.families
-        count = MapCount(grounds, demand.measure, map_resources(catalog, self.sites), corpus)
+        count = MapCount(
+            grounds,
+            demand.measure,
+            map_resources(catalog, self.sites),
+            corpus,
+            catalog,
+            terrains,
+            CONTEXT_VISITABLES,
+        )
         groups = group_rules(demand.mines, demand.towns, count, demand.families)
         quota = family_quota(groups, corpus, demand.abundance, len(homes), self.rng)
         pairs = paired(groups)
@@ -176,7 +187,7 @@ class Placement:
         plan = BandPlan(corpus, band_of, self.demand.players, self.rng)
         slots: list[Slot] = []
         for family, n in quota.items():
-            unowned = family == GOLD_FAMILY or family_purpose(family) == Purpose.TOWN
+            unowned = family in UNOWNED_FAMILIES or family_purpose(family) == Purpose.TOWN
             if unowned and self.demand.players:
                 slots += [Slot(family)] * max(0, n - len(standing.get(family, [])))
             else:
@@ -226,7 +237,16 @@ class Placement:
         return short, tuple(siting.ranking)
 
     def _cap(self, siting: Siting, rest: Sequence[Slot]) -> dict[str, int]:
-        capped = frozenset([Purpose.MINE, Purpose.DWELLING, Purpose.BANK, *VISIT_PURPOSES])
+        capped = frozenset(
+            [
+                Purpose.MINE,
+                Purpose.DWELLING,
+                Purpose.BANK,
+                Purpose.SPECIAL,
+                *VISIT_PURPOSES,
+                PlacementContext.OPEN_VISITABLE,
+            ]
+        )
         siting.capped = capped
         total = sum(family_purpose(s.family) in capped for s in rest) + sum(
             o.purpose in capped for s in self.sites for o in s.objs

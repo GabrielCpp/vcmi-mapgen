@@ -26,6 +26,7 @@ from typing import cast
 import numpy as np
 from numpy.typing import NDArray
 
+from vcmi_mapgen.core.catalog import PlacementContext
 from vcmi_mapgen.core.model import PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
@@ -76,7 +77,18 @@ TOWN_ROOM = 238
 REPRICE = 12
 ARRIVALS = 3
 GOLD_FAMILY = mine_family(GOLD)
+CONTESTED_FAMILIES: frozenset[str] = frozenset({GOLD_FAMILY, PlacementContext.CONTESTED_VISITABLE})
+CONTESTED_MIN_GUARD: dict[str, int] = {PlacementContext.CONTESTED_VISITABLE: 2}
 PROMISED = {mine_family(r): r for r in BASIC_MINE_RES}
+
+
+def _spacing_purpose(purpose: str) -> str:
+    try:
+        _ = PlacementContext(purpose)
+    except ValueError:
+        return purpose
+    return Purpose.BONUS_TEMP
+
 
 type Days = tuple[int | None, ...]
 type Codes = NDArray[np.int64]
@@ -283,7 +295,8 @@ class Siting:
         open ground of a group first. Every object tries every group in rank order. None when no
         site takes any, and nothing stands."""
         purpose = family_purpose(slot.family)
-        guard = min(self.draws.draw(self.rng, slot.family), self._top())
+        floor = CONTESTED_MIN_GUARD.get(slot.family, 0)
+        guard = min(max(self.draws.draw(self.rng, slot.family), floor), self._top())
         self._first_view = self._last_view = self._stood = None
         self._walk, self._ranked = ((), 0), ()
         stood = self._stand_drawn(slot, purpose, guard)
@@ -360,7 +373,7 @@ class Siting:
             self.caps is not None
             and not self._lax
             and purpose in self.capped
-            and family != GOLD_FAMILY
+            and family not in CONTESTED_FAMILIES
         )
 
     def _full(self, site: ZoneSite) -> bool:
@@ -370,7 +383,7 @@ class Siting:
 
     def _stand_drawn(self, slot: Slot, purpose: str, guard: int) -> tuple[str, PlacedObject] | None:
         self._kind = None
-        if self.gold is not None and slot.family == GOLD_FAMILY:
+        if self.gold is not None and slot.family in CONTESTED_FAMILIES:
             return self._stand_gold(slot, purpose, guard)
         if self._weighted(slot, purpose):
             return self._stand_spread(slot, purpose, guard)
@@ -390,6 +403,7 @@ class Siting:
         return self._stand(slot.family, groups, {})
 
     def _stand_gold(self, slot: Slot, purpose: str, guard: int) -> tuple[str, PlacedObject] | None:
+        self._kind = slot.kind
         picks: dict[tuple[ZoneSite, str, int], Pick | None] = {}
         for loose in (False, True):
             groups = self._pool = self._groups(slot, purpose, guard, loose)
@@ -523,10 +537,12 @@ class Siting:
         purpose = family_purpose(family)
         idents = smaller(site, pick.pool, pick.ident) if fallback else [pick.ident]
         for ident in idents:
+            spec = site.catalog.spec(ident.kind)
+            obj_purpose = spec.purpose if spec is not None and spec.purpose else purpose
             held = max(guard, late_guard(site.catalog, site.stacks, ident) or 0)
             opens = large(ident) or shape is OpenFooting
             at = self._open_first(site, centres) if opens else centres
-            obj = site.place(purpose, ident, at, shape(footing_for(purpose, held)), held)
+            obj = site.place(obj_purpose, ident, at, shape(footing_for(obj_purpose, held)), held)
             if obj is not None:
                 self._smaller = fallback and ident != pick.ident
                 self._centre = next(
@@ -574,11 +590,11 @@ class Siting:
         spaced = False
         ok = np.ones(n, dtype=np.bool_)
         days = cast(Codes, tiles.days[0])
-        if self.gold is not None and slot.family == GOLD_FAMILY:
+        if self.gold is not None and slot.family in CONTESTED_FAMILIES:
             held = self.gold.guards(tiles.days, guard, self._top())
             priced = tiles.days[np.maximum(held, 0), np.arange(n)]
             ok, target = replace(self.gold, guard=0).rank(priced, loose)
-            ok = ok & (held >= 0)
+            ok = ok & (held >= 0) & self._open(slot, purpose, tiles)
             if not loose:
                 out = tiles.grid.worst_within(np.logical_not(ok).astype(np.int64), NEIGHBOURHOOD)
                 ok = cast(NDArray[np.bool_], out == 0)
@@ -591,7 +607,7 @@ class Siting:
                 spaced = True
                 weight, tight = self.spacing.spots(
                     slot.kind,
-                    purpose,
+                    _spacing_purpose(purpose),
                     self._cells_of(tiles),
                     self.picker.stood.get(slot.kind, ()),
                 )
@@ -675,7 +691,9 @@ class Siting:
         crowded = np.zeros(n, dtype=np.bool_)
         if slot.kind is not None and self.spacing is not None:
             copies = self.picker.stood.get(slot.kind, ())
-            weight, crowded = self.spacing.spots(slot.kind, purpose, cells, copies)
+            weight, crowded = self.spacing.spots(
+                slot.kind, _spacing_purpose(purpose), cells, copies
+            )
         tier = off + crowded.astype(np.int64)
         key = np.log(np.maximum(r, np.finfo(np.float64).tiny)) / weight
         order = cast(NDArray[np.intp], np.lexsort((-key, tier)))

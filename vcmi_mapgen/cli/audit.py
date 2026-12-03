@@ -1,13 +1,13 @@
-"""`audit`: report the corpus objects the generator cannot reproduce, or print the gameplay
-densities it draws from."""
+"""`audit`: coverage oracle reporting any corpus object type the generator cannot reproduce,
+plus the per-terrain gameplay densities it draws from."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model.purpose import PICKUP_PURPOSES, VISIT_PURPOSES, Purpose
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.corpus.gameplay import load_gameplay
+from vcmi_mapgen.corpus.inventory import load_inventory
 from vcmi_mapgen.corpus.mine.gameplay import land_names
 
 
@@ -19,17 +19,31 @@ class AuditGap:
     why: str
 
 
-# purposes deliberately NOT reproduced by the generator (the audit's whitelist)
-AUDIT_EXCLUDED = {
-    Purpose.TRANSPORT: "relational: subterranean gates + two-way monoliths are placed by their own "
-    + "matched-set passes (place_gate_pairs / PortalStep), not the "
-    + "per-zone density draw — the audit must not demand every corpus variant",
-    Purpose.GUARD: "guards are fixed stacks of a named creature by design, never corpus identities",
-}
-# corpus sprite VARIANTS of catalog objects: same {type, subtype} gameplay object under a
-# different DEF filename (fort-less 'village' town sprites vs the editor's forted '..x0'
-# sprite; the corpus's "AVGnoll" gnoll-hut DEF vs the editor table's "avggnll0") — the audit
-# treats them as reachable through their canonical animation.
+ALL_PLACED_CONTEXTS: frozenset[PlacementContext] = frozenset(
+    c for c in PlacementContext if c is not PlacementContext.EXCLUDED
+)
+
+ACTIVE_CONTEXTS: frozenset[PlacementContext] = frozenset(
+    {
+        PlacementContext.TOWN,
+        PlacementContext.MINE,
+        PlacementContext.DWELLING,
+        PlacementContext.BANK,
+        PlacementContext.CORE_VISITABLE,
+        PlacementContext.OPEN_VISITABLE,
+        PlacementContext.CONTESTED_VISITABLE,
+        PlacementContext.KEY_BARRIER,
+        PlacementContext.QUEST_GIVER,
+        PlacementContext.TWO_WAY_PORTAL,
+        PlacementContext.GRAIL,
+        PlacementContext.GUARDED_PICKUP,
+        PlacementContext.OPEN_PICKUP,
+        PlacementContext.EXACT_FLOOR_GUARD,
+        PlacementContext.BLOCKING_OBSTACLE,
+        PlacementContext.WATER_OBJECT,
+    }
+)
+
 TOWN_SPRITE_VARIANTS = {
     "avcrand0": "avcranx0",
     "avccast0": "avccasx0",
@@ -43,63 +57,141 @@ TOWN_SPRITE_VARIANTS = {
     "avchfor0": "avchforx",
     "avgnoll": "avggnll0",
 }
-# purposes the generator actually places on land (BANK included since the land-bank change)
-PLACED_PURPOSES = (
-    set(VISIT_PURPOSES)
-    | set(PICKUP_PURPOSES)
-    | {Purpose.TOWN, Purpose.MINE, Purpose.DWELLING, Purpose.BANK, Purpose.WATER_TRANSPORT}
-) - set(AUDIT_EXCLUDED)
 
 
-def audit_variety(catalog: Catalog, pp_dir: Path, level: int = 0) -> list[AuditGap]:
-    """Corpus-variety audit: every (purpose, animation) with a nonzero corpus count on land
-    must (a) resolve through the catalog and (b) be reachable through a generator pool —
-    i.e. its purpose is placed and the animation sits in `gameplay_pool` for at least one
-    land terrain (or it is an editor RANDOM class, placed by convention). Returns a list of
-    `AuditGap`s (empty = the generated maps can reach the corpus's full visitable variety).
-    `level` selects which level's corpus stats table to audit (0 = surface, 1 = underground:
-    both must stay green since `--subterrain` places gameplay from the level-1 table too)."""
-    st = load_gameplay(pp_dir, level)
-    land = land_names(catalog)
-    seen: dict[tuple[str, str], int] = {}  # (purpose, anim) -> total corpus count
-    for terr in land:
-        for p, anims in st[terr].anim_w.items():
-            if p in AUDIT_EXCLUDED:
-                continue
-            for anim, cnt in anims.items():
-                seen[(p, anim)] = seen.get((p, anim), 0) + cnt
-    pool_anims: dict[str, set[str]] = {}  # purpose -> anims reachable on ANY terrain incl water
-    for p in {p for p, _a in seen}:
-        pool_anims[p] = {i.kind.lower() for t in (*land, "water") for i in catalog.candidates(p, t)}
-    ranked = sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))
-    found = (_gap(catalog, p, raw, cnt, pool_anims[p]) for (p, raw), cnt in ranked)
-    return [g for g in found if g is not None]
+def _context_pools(catalog: Catalog, terrains: Sequence[str]) -> dict[PlacementContext, set[str]]:
+    pools: dict[PlacementContext, set[str]] = {}
+    for ctx in ALL_PLACED_CONTEXTS:
+        pools[ctx] = {i.kind.lower() for t in terrains for i in catalog.by_context(ctx, t)}
+    return pools
 
 
-def _gap(
-    catalog: Catalog, purpose: str, raw_anim: str, count: int, pool: set[str]
+def audit_inventory(
+    catalog: Catalog,
+    pp_dir: Path,
+    active: frozenset[PlacementContext] = ACTIVE_CONTEXTS,
+    *,
+    include_pending: bool = False,
+) -> list[AuditGap]:
+    """Check every object type in `corpus_inventory.json` against the catalog and ``active``
+    placement contexts. Every type must either carry an explicit exclusion reason or resolve
+    to a reachable animation in an active context. Pending contexts are reported only when
+    ``include_pending`` is True."""
+    inventory = load_inventory(pp_dir)
+    terrains = (*land_names(catalog), "water")
+    pools = _context_pools(catalog, terrains)
+    gaps: list[AuditGap] = []
+    for obj_type, entry in sorted(inventory.items(), key=lambda kv: (-kv[1].count, kv[0])):
+        if catalog.exclusion_reason(obj_type) is not None:
+            continue
+        canonical = [TOWN_SPRITE_VARIANTS.get(a.lower(), a.lower()) for a in entry.anims]
+        resolved = [a for a in canonical if catalog.spec(a) is not None]
+        if not resolved:
+            sample = canonical[0] if canonical else obj_type
+            gaps.append(AuditGap(obj_type, sample, entry.count, "no animation in catalog"))
+            continue
+        ctx = catalog.context_of(resolved[0])
+        if ctx is PlacementContext.EXCLUDED:
+            if catalog.exclusion_reason(resolved[0]) is None:
+                gaps.append(AuditGap(obj_type, resolved[0], entry.count, "excluded without reason"))
+            continue
+        if ctx not in active:
+            if include_pending:
+                gaps.append(
+                    AuditGap(
+                        obj_type,
+                        resolved[0],
+                        entry.count,
+                        f"context {ctx} not yet active",
+                    )
+                )
+            continue
+        pool = pools[ctx]
+        if not any(a in pool for a in resolved):
+            gaps.append(
+                AuditGap(
+                    obj_type,
+                    resolved[0],
+                    entry.count,
+                    f"not reachable in {ctx} pool on any terrain",
+                )
+            )
+    return gaps
+
+
+def _variety_gap(
+    catalog: Catalog,
+    purpose: str,
+    raw: str,
+    cnt: int,
+    pools: dict[PlacementContext, set[str]],
 ) -> AuditGap | None:
-    anim = TOWN_SPRITE_VARIANTS.get(raw_anim, raw_anim)
-    ident = catalog.identity_of(anim)
-    if catalog.spec(anim) is None:
-        return AuditGap(purpose, anim, count, "animation missing from the catalog")
-    if purpose not in PLACED_PURPOSES:
-        return AuditGap(purpose, anim, count, f"purpose {purpose} not placed by the generator")
-    if "random" not in (ident.type or "").lower() and anim not in pool:
-        return AuditGap(purpose, anim, count, "not in pool for any land terrain")
+    anim = TOWN_SPRITE_VARIANTS.get(raw, raw)
+    if catalog.exclusion_reason(anim) is not None:
+        return None
+    spec = catalog.spec(anim)
+    if spec is None:
+        return AuditGap(purpose, anim, cnt, "animation missing from the catalog")
+    ctx = spec.context
+    if ctx is PlacementContext.EXCLUDED:
+        if spec.exclusion is not None:
+            return None
+        return AuditGap(purpose, anim, cnt, "excluded without reason")
+    if ctx not in pools:
+        return None
+    if anim not in pools[ctx]:
+        return AuditGap(purpose, anim, cnt, f"not in {ctx} pool for any terrain")
     return None
 
 
+def audit_variety(
+    catalog: Catalog,
+    pp_dir: Path,
+    level: int = 0,
+    active: frozenset[PlacementContext] = ACTIVE_CONTEXTS,
+) -> list[AuditGap]:
+    """Per-level gameplay variety audit: every corpus (purpose, animation) on land whose
+    context is in ``active`` must resolve in the catalog and sit in its context pool on at
+    least one terrain."""
+    st = load_gameplay(pp_dir, level)
+    land = land_names(catalog)
+    pools = {c: p for c, p in _context_pools(catalog, (*land, "water")).items() if c in active}
+    seen: dict[tuple[str, str], int] = {}
+    for terr in land:
+        for p, anims in st[terr].anim_w.items():
+            for anim, cnt in anims.items():
+                seen[(p, anim)] = seen.get((p, anim), 0) + cnt
+    ranked = sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))
+    found = (_variety_gap(catalog, p, raw, cnt, pools) for (p, raw), cnt in ranked)
+    return [g for g in found if g is not None]
+
+
 def audit(catalog: Catalog, pp_dir: Path, levels: Sequence[int]) -> bool:
-    """Print the variety gaps of each level. True when every level is gap-free."""
+    """Print inventory and per-level variety gaps. True when every active check is gap-free."""
     ok = True
+    inv_gaps = audit_inventory(catalog, pp_dir, ACTIVE_CONTEXTS)
+    pending = [
+        g
+        for g in audit_inventory(catalog, pp_dir, ACTIVE_CONTEXTS, include_pending=True)
+        if g not in inv_gaps
+    ]
+    print("-- corpus inventory (168 object types) --")
+    if not inv_gaps:
+        n_act, n_all = len(ACTIVE_CONTEXTS), len(ALL_PLACED_CONTEXTS)
+        print(
+            f"INVENTORY ACTIVE OK ({n_act}/{n_all} contexts active, "
+            + f"{len(pending)} types in pending contexts)"
+        )
+    else:
+        ok = False
+        print(f"INVENTORY ACTIVE: {len(inv_gaps)} gaps")
+        for g in inv_gaps:
+            print(f"  {g.purpose:<24} {g.anim:<10} corpus n={g.count:>5}  {g.why}")
     for lvl in levels:
-        gaps = audit_variety(catalog, pp_dir, lvl)
+        gaps = audit_variety(catalog, pp_dir, lvl, ACTIVE_CONTEXTS)
         print(f"-- level {lvl} --")
-        for reason, note in AUDIT_EXCLUDED.items():
-            print(f"excluded {reason}: {note}")
         if not gaps:
-            print("AUDIT OK: every corpus (purpose, animation) on land is reachable")
+            print("AUDIT OK: every active corpus (purpose, animation) on land is reachable")
             continue
         ok = False
         print(f"AUDIT: {len(gaps)} gaps")

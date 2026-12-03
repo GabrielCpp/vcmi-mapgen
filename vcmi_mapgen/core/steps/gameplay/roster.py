@@ -13,6 +13,7 @@ from vcmi_mapgen.core.reading.families import family_purpose
 from vcmi_mapgen.core.reading.repeats import SPACED, Kind
 from vcmi_mapgen.core.steps.gameplay.bands import Slot
 from vcmi_mapgen.core.steps.gameplay.pick import Picker
+from vcmi_mapgen.core.steps.gameplay.quota import CONTEXT_VISITABLES
 
 
 def roster(
@@ -27,7 +28,7 @@ def roster(
     drawn: Counter[Kind] = Counter()
     out: list[Slot] = []
     for slot in slots:
-        if family_purpose(slot.family) not in SPACED:
+        if family_purpose(slot.family) not in SPACED and slot.family not in CONTEXT_VISITABLES:
             out.append(slot)
             continue
         weights: defaultdict[Kind, float] = defaultdict(float)

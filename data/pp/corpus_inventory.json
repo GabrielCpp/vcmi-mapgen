@@ -1,0 +1,2300 @@
+{
+  "_source": "vcmi_mapgen.corpus.mine.inventory.mine_inventory",
+  "_version": 1,
+  "types": {
+    "abandonedMine": {
+      "anims": {
+        "avxamds": 21,
+        "avxamgr": 11,
+        "avxamlv": 10,
+        "avxamro": 13,
+        "avxamsn": 13,
+        "avxamsu": 14,
+        "avxamsw": 12
+      },
+      "count": 94,
+      "maps": 32
+    },
+    "altarOfSacrifice": {
+      "anims": {
+        "avxaltar": 177
+      },
+      "count": 177,
+      "maps": 88
+    },
+    "arena": {
+      "anims": {
+        "avsarna0": 248
+      },
+      "count": 248,
+      "maps": 111
+    },
+    "artifact": {
+      "anims": {
+        "ava0007": 14,
+        "ava0008": 3,
+        "ava0009": 4,
+        "ava0010": 3,
+        "ava0011": 3,
+        "ava0012": 11,
+        "ava0013": 7,
+        "ava0014": 3,
+        "ava0015": 2,
+        "ava0016": 2,
+        "ava0017": 3,
+        "ava0018": 7,
+        "ava0019": 7,
+        "ava0020": 3,
+        "ava0021": 3,
+        "ava0022": 2,
+        "ava0023": 1,
+        "ava0024": 6,
+        "ava0025": 4,
+        "ava0026": 4,
+        "ava0027": 3,
+        "ava0029": 3,
+        "ava0030": 6,
+        "ava0031": 3,
+        "ava0032": 7,
+        "ava0033": 8,
+        "ava0034": 5,
+        "ava0035": 5,
+        "ava0036": 1,
+        "ava0037": 5,
+        "ava0038": 5,
+        "ava0039": 3,
+        "ava0040": 2,
+        "ava0041": 2,
+        "ava0042": 2,
+        "ava0043": 2,
+        "ava0044": 3,
+        "ava0045": 2,
+        "ava0046": 4,
+        "ava0047": 2,
+        "ava0048": 1,
+        "ava0049": 4,
+        "ava0051": 2,
+        "ava0052": 4,
+        "ava0053": 4,
+        "ava0055": 4,
+        "ava0056": 2,
+        "ava0059": 1,
+        "ava0060": 2,
+        "ava0061": 2,
+        "ava0062": 3,
+        "ava0063": 5,
+        "ava0064": 1,
+        "ava0065": 1,
+        "ava0067": 1,
+        "ava0069": 2,
+        "ava0070": 5,
+        "ava0071": 3,
+        "ava0073": 1,
+        "ava0074": 2,
+        "ava0075": 1,
+        "ava0076": 3,
+        "ava0079": 3,
+        "ava0080": 3,
+        "ava0081": 3,
+        "ava0082": 1,
+        "ava0084": 1,
+        "ava0085": 3,
+        "ava0090": 5,
+        "ava0091": 1,
+        "ava0092": 3,
+        "ava0093": 1,
+        "ava0094": 1,
+        "ava0097": 1,
+        "ava0098": 1,
+        "ava0099": 2,
+        "ava0100": 4,
+        "ava0103": 2,
+        "ava0104": 1,
+        "ava0106": 3,
+        "ava0109": 4,
+        "ava0110": 6,
+        "ava0111": 6,
+        "ava0112": 8,
+        "ava0113": 4,
+        "ava0114": 8,
+        "ava0115": 11,
+        "ava0116": 1,
+        "ava0117": 4,
+        "ava0118": 8,
+        "ava0119": 8,
+        "ava0120": 5,
+        "ava0121": 7,
+        "ava0122": 6,
+        "ava0123": 3,
+        "ava0124": 5,
+        "ava0125": 5,
+        "ava0126": 3,
+        "ava0137": 1
+      },
+      "count": 361,
+      "maps": 67
+    },
+    "blackMarket": {
+      "anims": {
+        "avxmktb0": 154
+      },
+      "count": 154,
+      "maps": 105
+    },
+    "boat": {
+      "anims": {
+        "avxboat0": 20,
+        "avxboat1": 51,
+        "avxboat2": 47
+      },
+      "count": 118,
+      "maps": 41
+    },
+    "borderGate": {
+      "anims": {
+        "avxbgt00": 20,
+        "avxbgt10": 15,
+        "avxbgt20": 14,
+        "avxbgt30": 3,
+        "avxbgt40": 3,
+        "avxbgt50": 8,
+        "avxbgt60": 5,
+        "avxbgt70": 4
+      },
+      "count": 72,
+      "maps": 32
+    },
+    "borderGuard": {
+      "anims": {
+        "avxbor00": 52,
+        "avxbor10": 45,
+        "avxbor20": 38,
+        "avxbor30": 20,
+        "avxbor40": 17,
+        "avxbor50": 18,
+        "avxbor60": 11,
+        "avxbor70": 16
+      },
+      "count": 217,
+      "maps": 73
+    },
+    "buoy": {
+      "anims": {
+        "avsbuoy0": 209
+      },
+      "count": 209,
+      "maps": 56
+    },
+    "cactus": {
+      "anims": {
+        "avlca010": 604,
+        "avlca020": 74,
+        "avlca030": 249,
+        "avlca040": 261,
+        "avlca050": 935,
+        "avlca060": 98,
+        "avlca070": 835,
+        "avlca080": 648,
+        "avlca090": 96,
+        "avlca100": 170,
+        "avlca110": 718,
+        "avlca120": 175,
+        "avlca130": 101,
+        "avlca1r0": 76,
+        "avlca2r0": 55
+      },
+      "count": 5095,
+      "maps": 126
+    },
+    "campfire": {
+      "anims": {
+        "adcfra": 976,
+        "avxcfds0": 305,
+        "avxcflv0": 120,
+        "avxcfsn0": 146
+      },
+      "count": 1547,
+      "maps": 141
+    },
+    "canyon": {
+      "anims": {
+        "avlglly0": 74
+      },
+      "count": 74,
+      "maps": 42
+    },
+    "cartographer": {
+      "anims": {
+        "avxmaps0": 30,
+        "avxmapu0": 17,
+        "avxmapw0": 57
+      },
+      "count": 104,
+      "maps": 65
+    },
+    "cloverField": {
+      "anims": {
+        "avxcf0": 41,
+        "avxcf1": 13,
+        "avxcf2": 62,
+        "avxcf3": 12,
+        "avxcf4": 10,
+        "avxcf5": 43,
+        "avxcf6": 6,
+        "avxcf7": 4
+      },
+      "count": 191,
+      "maps": 28
+    },
+    "corpse": {
+      "anims": {
+        "avxskds0": 321
+      },
+      "count": 321,
+      "maps": 82
+    },
+    "coverOfDarkness": {
+      "anims": {
+        "avxcovr0": 105
+      },
+      "count": 105,
+      "maps": 50
+    },
+    "crater": {
+      "anims": {
+        "avlc10l0": 122,
+        "avlc11l0": 115,
+        "avlc12l0": 82,
+        "avlc13l0": 115,
+        "avlc14l0": 78,
+        "avlct1d0": 160,
+        "avlct1g0": 112,
+        "avlct1l0": 98,
+        "avlct1r0": 104,
+        "avlct1u0": 125,
+        "avlct2d0": 187,
+        "avlct2g0": 162,
+        "avlct2l0": 71,
+        "avlct2r0": 91,
+        "avlct2u0": 146,
+        "avlct3d0": 180,
+        "avlct3g0": 177,
+        "avlct3l0": 153,
+        "avlct3r0": 95,
+        "avlct3u0": 130,
+        "avlct4d0": 157,
+        "avlct4g0": 222,
+        "avlct4l0": 200,
+        "avlct4r0": 102,
+        "avlct4u0": 144,
+        "avlct5d0": 188,
+        "avlct5g0": 162,
+        "avlct5l0": 64,
+        "avlct5r0": 64,
+        "avlct5u0": 110,
+        "avlct6g0": 143,
+        "avlct6l0": 59,
+        "avlct6r0": 91,
+        "avlct7l0": 44,
+        "avlct7r0": 88,
+        "avlct8l0": 29,
+        "avlct8r0": 123,
+        "avlct9l0": 92,
+        "avlct9r0": 113,
+        "avlctds0": 153,
+        "avlctrd0": 112,
+        "avlctrg0": 108,
+        "avlctrl0": 67,
+        "avlctrr0": 69,
+        "avlctrs0": 51,
+        "avlctsn0": 94,
+        "avllk2u0": 59
+      },
+      "count": 5411,
+      "maps": 153
+    },
+    "creatureBank": {
+      "anims": {
+        "avxbnk10": 168,
+        "avxbnk20": 251,
+        "avxbnk30": 128,
+        "avxbnk40": 193,
+        "avxbnk50": 180,
+        "avxbnk60": 150,
+        "avxbnk70": 145
+      },
+      "count": 1215,
+      "maps": 143
+    },
+    "creatureGeneratorCommon": {
+      "anims": {
+        "avg2ela": 6,
+        "avg2ele": 6,
+        "avg2elf": 4,
+        "avg2elw": 8,
+        "avg2uni": 2,
+        "avgair0": 10,
+        "avgangl0": 11,
+        "avgazur": 8,
+        "avgbasl0": 14,
+        "avgbhld0": 27,
+        "avgbhmt0": 21,
+        "avgbkni0": 13,
+        "avgboar": 7,
+        "avgbone0": 7,
+        "avgcavl0": 15,
+        "avgcdrg": 16,
+        "avgcent0": 59,
+        "avgcros0": 56,
+        "avgcycl0": 12,
+        "avgdemn0": 24,
+        "avgdevl0": 24,
+        "avgdfly0": 29,
+        "avgdwrf0": 69,
+        "avgefre0": 10,
+        "avgelf0": 44,
+        "avgench": 17,
+        "avgerth0": 26,
+        "avgfbrd": 8,
+        "avgfdrg": 7,
+        "avgfire0": 43,
+        "avggarg0": 47,
+        "avggdrg0": 17,
+        "avggeni0": 14,
+        "avggnll0": 44,
+        "avggobl0": 64,
+        "avggogs0": 53,
+        "avggorg0": 14,
+        "avggrem0": 58,
+        "avggrff0": 50,
+        "avghalf": 11,
+        "avgharp0": 37,
+        "avghell0": 40,
+        "avghydr0": 20,
+        "avgimp0": 81,
+        "avglich0": 12,
+        "avglzrd0": 44,
+        "avgmage0": 27,
+        "avgmant0": 15,
+        "avgmdsa0": 22,
+        "avgmino0": 16,
+        "avgmonk0": 49,
+        "avgmumy": 20,
+        "avgnaga0": 14,
+        "avgnoll": 2,
+        "avgnomd": 37,
+        "avgogre0": 30,
+        "avgorcg0": 33,
+        "avgpeas": 4,
+        "avgpega0": 18,
+        "avgpike0": 49,
+        "avgpit0": 13,
+        "avgpixie": 2,
+        "avgrdrg0": 23,
+        "avgrocs0": 25,
+        "avgrog": 33,
+        "avgrust": 14,
+        "avgshrp": 20,
+        "avgskel0": 35,
+        "avgswor0": 26,
+        "avgtitn0": 19,
+        "avgtree0": 29,
+        "avgtrll": 12,
+        "avgtrog0": 56,
+        "avgunic0": 18,
+        "avgvamp0": 5,
+        "avgwatr0": 20,
+        "avgwght0": 19,
+        "avgwolf0": 38,
+        "avgwyvn0": 14,
+        "avgzomb0": 14
+      },
+      "count": 1980,
+      "maps": 115
+    },
+    "creatureGeneratorSpecial": {
+      "anims": {
+        "avgelem0": 24,
+        "avggolm0": 56
+      },
+      "count": 80,
+      "maps": 38
+    },
+    "crypt": {
+      "anims": {
+        "avxgyds0": 42,
+        "avxgyne0": 188,
+        "avxgysn0": 47
+      },
+      "count": 277,
+      "maps": 97
+    },
+    "cursedGround": {
+      "anims": {
+        "avxcrsd0": 382
+      },
+      "count": 382,
+      "maps": 53
+    },
+    "cursedGroundDUPLICATE": {
+      "anims": {
+        "avxcg1": 5,
+        "avxcg2": 28,
+        "avxcg3": 3,
+        "avxcg5": 4,
+        "avxcg6": 6,
+        "avxcg7": 2
+      },
+      "count": 48,
+      "maps": 14
+    },
+    "deadVegetation": {
+      "anims": {
+        "avld1sn0": 109,
+        "avld2sn0": 102,
+        "avld3sn0": 272,
+        "avld4sn0": 133,
+        "avld5sn0": 138,
+        "avld6sn0": 320,
+        "avld7sn0": 219,
+        "avld8sn0": 155,
+        "avld9sn0": 373,
+        "avlddsn0": 416,
+        "avlddsn1": 155,
+        "avlddsn2": 490,
+        "avlddsn3": 678,
+        "avlddsn4": 531,
+        "avlddsn5": 430,
+        "avlddsn6": 584,
+        "avlddsn7": 413,
+        "avldead0": 1238,
+        "avldead1": 1373,
+        "avldead2": 982,
+        "avldead3": 1751,
+        "avldead4": 1908,
+        "avldead5": 1215,
+        "avldead6": 884,
+        "avldead7": 990,
+        "avldt1s0": 156,
+        "avldt2s0": 256,
+        "avldt3s0": 180,
+        "avlswp60": 161,
+        "avlswp70": 183
+      },
+      "count": 16795,
+      "maps": 148
+    },
+    "denOfThieves": {
+      "anims": {
+        "avxdend0": 64,
+        "avxdent": 163
+      },
+      "count": 227,
+      "maps": 107
+    },
+    "derelictShip": {
+      "anims": {
+        "avadlic0": 170
+      },
+      "count": 170,
+      "maps": 58
+    },
+    "desertHills": {
+      "anims": {
+        "avlxds01": 584,
+        "avlxds02": 469,
+        "avlxds03": 377,
+        "avlxds04": 617,
+        "avlxds05": 422,
+        "avlxds06": 472,
+        "avlxds07": 308,
+        "avlxds08": 312,
+        "avlxds09": 271,
+        "avlxds10": 423,
+        "avlxds11": 245,
+        "avlxds12": 165
+      },
+      "count": 4665,
+      "maps": 85
+    },
+    "dirtHills": {
+      "anims": {
+        "avlxdt00": 518,
+        "avlxdt01": 529,
+        "avlxdt02": 515,
+        "avlxdt03": 539,
+        "avlxdt04": 380,
+        "avlxdt05": 517,
+        "avlxdt06": 378,
+        "avlxdt07": 266,
+        "avlxdt08": 293,
+        "avlxdt09": 243,
+        "avlxdt10": 296,
+        "avlxdt11": 355
+      },
+      "count": 4829,
+      "maps": 98
+    },
+    "dragonUtopia": {
+      "anims": {
+        "avsutop0": 74
+      },
+      "count": 74,
+      "maps": 55
+    },
+    "event": {
+      "anims": {
+        "avzevnt0": 484
+      },
+      "count": 484,
+      "maps": 67
+    },
+    "evilFog": {
+      "anims": {
+        "avxef0": 22,
+        "avxef1": 10,
+        "avxef2": 68,
+        "avxef3": 13,
+        "avxef4": 9,
+        "avxef5": 21,
+        "avxef6": 18,
+        "avxef7": 9
+      },
+      "count": 170,
+      "maps": 19
+    },
+    "eyeOfTheMagi": {
+      "anims": {
+        "avxeyem0": 173
+      },
+      "count": 173,
+      "maps": 46
+    },
+    "faerieRing": {
+      "anims": {
+        "avsring0": 255
+      },
+      "count": 255,
+      "maps": 102
+    },
+    "favorableWinds": {
+      "anims": {
+        "avxfw0": 9,
+        "avxfw1": 7,
+        "avxfw2": 26,
+        "avxfw3": 28,
+        "avxfw4": 32,
+        "avxfw5": 38,
+        "avxfw6": 12,
+        "avxfw7": 2
+      },
+      "count": 154,
+      "maps": 3
+    },
+    "fieryFields": {
+      "anims": {
+        "avxff0": 15,
+        "avxff1": 15,
+        "avxff2": 14,
+        "avxff3": 25,
+        "avxff4": 9,
+        "avxff5": 14,
+        "avxff6": 14,
+        "avxff7": 2
+      },
+      "count": 108,
+      "maps": 18
+    },
+    "flotsam": {
+      "anims": {
+        "avaflot0": 2019
+      },
+      "count": 2019,
+      "maps": 90
+    },
+    "flowers": {
+      "anims": {
+        "avlf01g0": 307,
+        "avlf02g0": 132,
+        "avlf03g0": 453,
+        "avlf04g0": 198,
+        "avlf05g0": 144,
+        "avlf06g0": 727,
+        "avlf07g0": 343,
+        "avlf08g0": 549,
+        "avlf09g0": 185,
+        "avlf10g0": 576,
+        "avlf11g0": 466,
+        "avlf12g0": 525,
+        "avlfl1d0": 440,
+        "avlfl2d0": 325,
+        "avlfl3d0": 225,
+        "avlfl4d0": 339,
+        "avlfl5d0": 354,
+        "avlfl6d0": 744,
+        "avlfl7d0": 530,
+        "avlfl8d0": 300,
+        "avlfl9d0": 186
+      },
+      "count": 8048,
+      "maps": 148
+    },
+    "fountainOfFortune": {
+      "anims": {
+        "avsfntn0": 385
+      },
+      "count": 385,
+      "maps": 115
+    },
+    "fountainOfYouth": {
+      "anims": {
+        "avxfyth0": 271
+      },
+      "count": 271,
+      "maps": 100
+    },
+    "freelancersGuild": {
+      "anims": {
+        "avxfgld": 86
+      },
+      "count": 86,
+      "maps": 40
+    },
+    "frozenLake": {
+      "anims": {
+        "avlflk10": 79,
+        "avlflk20": 110,
+        "avlflk30": 91
+      },
+      "count": 280,
+      "maps": 53
+    },
+    "gardenOfRevelation": {
+      "anims": {
+        "avsgrdn0": 432
+      },
+      "count": 432,
+      "maps": 136
+    },
+    "garrisonHorizontal": {
+      "anims": {
+        "avcgar10": 140,
+        "avcgar20": 28
+      },
+      "count": 168,
+      "maps": 53
+    },
+    "garrisonVertical": {
+      "anims": {
+        "avcvgarm": 17,
+        "avcvgr": 53
+      },
+      "count": 70,
+      "maps": 25
+    },
+    "grail": {
+      "anims": {
+        "avzgrail": 20
+      },
+      "count": 20,
+      "maps": 20
+    },
+    "grassHills": {
+      "anims": {
+        "avlxgr01": 699,
+        "avlxgr02": 617,
+        "avlxgr03": 490,
+        "avlxgr04": 370,
+        "avlxgr05": 362,
+        "avlxgr06": 299,
+        "avlxgr07": 438,
+        "avlxgr08": 246,
+        "avlxgr09": 171,
+        "avlxgr10": 337,
+        "avlxgr11": 443,
+        "avlxgr12": 132
+      },
+      "count": 4604,
+      "maps": 99
+    },
+    "hero": {
+      "anims": {
+        "ah00_e": 19,
+        "ah01_e": 5,
+        "ah02_e": 3,
+        "ah03_e": 6,
+        "ah04_e": 3,
+        "ah05_e": 1,
+        "ah06_e": 17,
+        "ah07_e": 9,
+        "ah08_e": 1,
+        "ah09_e": 5,
+        "ah10_e": 7,
+        "ah11_e": 6,
+        "ah12_e": 10,
+        "ah13_e": 3,
+        "ah14_e": 4,
+        "ah15_e": 7
+      },
+      "count": 106,
+      "maps": 26
+    },
+    "hillFort": {
+      "anims": {
+        "avxhild0": 60,
+        "avxhilg0": 86
+      },
+      "count": 146,
+      "maps": 69
+    },
+    "hole": {
+      "anims": {
+        "avlhlds0": 112,
+        "avlhlsn0": 73,
+        "avlhold0": 115,
+        "avlholg0": 184,
+        "avlholl0": 60,
+        "avlholr0": 76,
+        "avlhols0": 46,
+        "avlholx0": 66
+      },
+      "count": 732,
+      "maps": 115
+    },
+    "holyGround": {
+      "anims": {
+        "avxhg0": 24,
+        "avxhg1": 8,
+        "avxhg2": 26,
+        "avxhg3": 17,
+        "avxhg4": 6,
+        "avxhg5": 22,
+        "avxhg6": 13,
+        "avxhg7": 10
+      },
+      "count": 126,
+      "maps": 23
+    },
+    "hutOfTheMagi": {
+      "anims": {
+        "avxhutm0": 106
+      },
+      "count": 106,
+      "maps": 44
+    },
+    "idolOfFortune": {
+      "anims": {
+        "avsidol0": 563
+      },
+      "count": 563,
+      "maps": 133
+    },
+    "kelp": {
+      "anims": {
+        "avlklp10": 679,
+        "avlklp20": 1099
+      },
+      "count": 1778,
+      "maps": 105
+    },
+    "keymasterTent": {
+      "anims": {
+        "avxkey00": 60,
+        "avxkey10": 54,
+        "avxkey20": 53,
+        "avxkey30": 26,
+        "avxkey40": 21,
+        "avxkey50": 28,
+        "avxkey60": 18,
+        "avxkey70": 20
+      },
+      "count": 280,
+      "maps": 87
+    },
+    "lake": {
+      "anims": {
+        "avlflk10": 66,
+        "avlflk20": 50,
+        "avlflk30": 41,
+        "avllk1d0": 218,
+        "avllk1g0": 328,
+        "avllk1s0": 147,
+        "avllk1u0": 49,
+        "avllk2d0": 438,
+        "avllk2g0": 456,
+        "avllk2s0": 260,
+        "avllk2u0": 75,
+        "avllk3d0": 231,
+        "avllk3g0": 300,
+        "avllk3s0": 275,
+        "avllk3u0": 195,
+        "avlswp10": 2,
+        "avlswp20": 1,
+        "avlswp30": 1,
+        "avlswp40": 1,
+        "avlswp50": 223,
+        "avlswp60": 2,
+        "avlswp70": 3
+      },
+      "count": 3362,
+      "maps": 153
+    },
+    "lakeDUPLICATE": {
+      "anims": {
+        "avllk1r": 40
+      },
+      "count": 40,
+      "maps": 26
+    },
+    "lavaFlow": {
+      "anims": {
+        "avllav20": 184,
+        "avllav30": 88,
+        "avllav40": 140,
+        "avllav50": 123,
+        "avllav60": 188,
+        "avllav70": 158,
+        "avllav80": 232,
+        "avllav90": 196,
+        "avllv100": 106,
+        "avllv110": 187,
+        "avllv120": 121,
+        "avllv130": 130,
+        "avllv140": 179,
+        "avllv150": 180,
+        "avllv160": 152,
+        "avllv170": 98,
+        "avllv180": 114,
+        "avllv190": 180,
+        "avllv1u0": 163,
+        "avllv200": 182,
+        "avllv210": 147,
+        "avllv220": 108,
+        "avllv230": 108,
+        "avllv240": 97,
+        "avllv250": 82,
+        "avllv260": 128,
+        "avllv2u0": 179,
+        "avllv3u0": 188
+      },
+      "count": 4138,
+      "maps": 112
+    },
+    "lavaLake": {
+      "anims": {
+        "avllav10": 148,
+        "avllav40": 1,
+        "avllav50": 1,
+        "avlllk10": 191,
+        "avlllk20": 266
+      },
+      "count": 607,
+      "maps": 90
+    },
+    "leanTo": {
+      "anims": {
+        "avmlean0": 101
+      },
+      "count": 101,
+      "maps": 57
+    },
+    "learningStone": {
+      "anims": {
+        "avsgzbo0": 1072
+      },
+      "count": 1072,
+      "maps": 155
+    },
+    "libraryOfEnlightenment": {
+      "anims": {
+        "avslibr0": 135
+      },
+      "count": 135,
+      "maps": 84
+    },
+    "lighthouse": {
+      "anims": {
+        "avxlths0": 83
+      },
+      "count": 83,
+      "maps": 54
+    },
+    "log": {
+      "anims": {
+        "avldlog": 557
+      },
+      "count": 557,
+      "maps": 114
+    },
+    "lucidPools": {
+      "anims": {
+        "avxlp0": 11,
+        "avxlp1": 9,
+        "avxlp2": 29,
+        "avxlp3": 11,
+        "avxlp4": 5,
+        "avxlp5": 8,
+        "avxlp6": 5
+      },
+      "count": 78,
+      "maps": 15
+    },
+    "magicClouds": {
+      "anims": {
+        "avxmc0": 52,
+        "avxmc1": 14,
+        "avxmc2": 10,
+        "avxmc3": 11,
+        "avxmc4": 2,
+        "avxmc5": 20,
+        "avxmc6": 17,
+        "avxmc7": 8
+      },
+      "count": 134,
+      "maps": 22
+    },
+    "magicPlains": {
+      "anims": {
+        "avxplns0": 413
+      },
+      "count": 413,
+      "maps": 41
+    },
+    "magicPlainsDUPLICATE": {
+      "anims": {
+        "avxmp1": 4,
+        "avxmp2": 10,
+        "avxmp3": 3,
+        "avxmp5": 2,
+        "avxmp6": 4
+      },
+      "count": 23,
+      "maps": 10
+    },
+    "magicSpring": {
+      "anims": {
+        "avxmags0": 70
+      },
+      "count": 70,
+      "maps": 39
+    },
+    "magicWell": {
+      "anims": {
+        "avxwelg0": 312,
+        "avxwelr0": 523,
+        "avxwlsn0": 80
+      },
+      "count": 915,
+      "maps": 145
+    },
+    "mandrake": {
+      "anims": {
+        "avlman10": 226,
+        "avlman20": 535,
+        "avlman30": 961,
+        "avlman40": 454,
+        "avlman50": 260
+      },
+      "count": 2436,
+      "maps": 121
+    },
+    "marketOfTime": {
+      "anims": {
+        "avxmktt0": 1
+      },
+      "count": 1,
+      "maps": 1
+    },
+    "marlettoTower": {
+      "anims": {
+        "avsmarl": 461
+      },
+      "count": 461,
+      "maps": 143
+    },
+    "mercenaryCamp": {
+      "anims": {
+        "avsmerc0": 500
+      },
+      "count": 500,
+      "maps": 136
+    },
+    "mermaids": {
+      "anims": {
+        "avxmerm0": 133
+      },
+      "count": 133,
+      "maps": 59
+    },
+    "mine": {
+      "anims": {
+        "avmabmg": 22,
+        "avmalch0": 673,
+        "avmalcs0": 79,
+        "avmcrdr0": 153,
+        "avmcrds0": 34,
+        "avmcrgr0": 126,
+        "avmcrrf0": 85,
+        "avmcrsn0": 68,
+        "avmcrsu0": 74,
+        "avmcrsw0": 52,
+        "avmcrvo0": 45,
+        "avmcrys0": 103,
+        "avmgedr0": 137,
+        "avmgelv0": 50,
+        "avmgems0": 277,
+        "avmgerf0": 174,
+        "avmgesn0": 75,
+        "avmgodr0": 169,
+        "avmgods0": 50,
+        "avmgogr0": 103,
+        "avmgold0": 75,
+        "avmgorf0": 86,
+        "avmgosb0": 90,
+        "avmgosn0": 80,
+        "avmgosw0": 47,
+        "avmgovo0": 53,
+        "avmordr0": 185,
+        "avmords0": 48,
+        "avmore0": 339,
+        "avmorlv0": 81,
+        "avmorro0": 120,
+        "avmorsb0": 106,
+        "avmorsn0": 109,
+        "avmorsw0": 80,
+        "avmsawd0": 176,
+        "avmsawg0": 473,
+        "avmsawl0": 207,
+        "avmsawr0": 108,
+        "avmsulf0": 748,
+        "avmswds0": 50,
+        "avmswsn0": 121,
+        "avxabnd0": 42
+      },
+      "count": 5973,
+      "maps": 157
+    },
+    "monolithOneWayEntrance": {
+      "anims": {
+        "avxmn1b0": 48,
+        "avxmn1r0": 44,
+        "avxmn1y0": 26,
+        "avxmn4i0": 5,
+        "avxmn5i0": 34,
+        "avxmn6i0": 19,
+        "avxmn7i0": 10,
+        "avxmn8i0": 7
+      },
+      "count": 193,
+      "maps": 59
+    },
+    "monolithOneWayExit": {
+      "anims": {
+        "avxmn4o0": 3,
+        "avxmn5o0": 20,
+        "avxmn6o0": 13,
+        "avxmn7o0": 6,
+        "avxmn8o0": 6,
+        "avxmx1b0": 36,
+        "avxmx1r0": 49,
+        "avxmx1y0": 24
+      },
+      "count": 157,
+      "maps": 59
+    },
+    "monolithTwoWay": {
+      "anims": {
+        "avxmn2g0": 172,
+        "avxmn2o0": 108,
+        "avxmn2p0": 100,
+        "avxmn4b0": 20,
+        "avxmn5b0": 34,
+        "avxmn6b0": 20,
+        "avxmn7b0": 26,
+        "avxmn8b0": 15
+      },
+      "count": 495,
+      "maps": 98
+    },
+    "monster": {
+      "anims": {
+        "avwangl": 9,
+        "avwarch": 8,
+        "avwazure": 5,
+        "avwbasl": 6,
+        "avwbehl0": 10,
+        "avwbehx0": 8,
+        "avwbhmt0": 9,
+        "avwbhmx0": 2,
+        "avwbkni0": 11,
+        "avwbknx0": 6,
+        "avwboar": 5,
+        "avwbone0": 7,
+        "avwbonx0": 7,
+        "avwcdrg": 12,
+        "avwcent0": 15,
+        "avwcenx0": 17,
+        "avwcvlr0": 1,
+        "avwcvlx0": 8,
+        "avwcycl0": 8,
+        "avwcycx0": 4,
+        "avwddrx0": 15,
+        "avwdemn0": 11,
+        "avwdemx0": 12,
+        "avwdevl0": 11,
+        "avwdevx0": 10,
+        "avwdfir": 14,
+        "avwdfly": 15,
+        "avwdrag0": 16,
+        "avwdrax0": 14,
+        "avwdwrf0": 17,
+        "avwdwrx0": 13,
+        "avwefre0": 7,
+        "avwefrx0": 12,
+        "avwelfw0": 34,
+        "avwelfx0": 14,
+        "avwelma0": 15,
+        "avwelme0": 19,
+        "avwelmf0": 36,
+        "avwelmw0": 61,
+        "avwench": 9,
+        "avwfdrg": 3,
+        "avwgarg0": 11,
+        "avwgarx0": 4,
+        "avwgbas": 1,
+        "avwgeni0": 3,
+        "avwgenx0": 5,
+        "avwglmd0": 9,
+        "avwglmg0": 17,
+        "avwgnll0": 9,
+        "avwgnlx0": 10,
+        "avwgobl0": 14,
+        "avwgobx0": 3,
+        "avwgog0": 9,
+        "avwgogx0": 3,
+        "avwgolx0": 11,
+        "avwgorx0": 7,
+        "avwgrem0": 5,
+        "avwgrex0": 3,
+        "avwgrif": 10,
+        "avwgrix0": 7,
+        "avwharp0": 17,
+        "avwharx0": 15,
+        "avwhcrs": 6,
+        "avwhoun0": 14,
+        "avwhoux0": 13,
+        "avwhydr": 8,
+        "avwhydx0": 8,
+        "avwicee": 18,
+        "avwimp0": 27,
+        "avwimpx0": 24,
+        "avwinfr": 14,
+        "avwlcrs": 10,
+        "avwlich0": 5,
+        "avwlicx0": 7,
+        "avwlizr": 18,
+        "avwlizx0": 5,
+        "avwmage0": 16,
+        "avwmagel": 2,
+        "avwmagx0": 17,
+        "avwmant0": 5,
+        "avwmanx0": 8,
+        "avwmeds": 11,
+        "avwmedx0": 8,
+        "avwmino": 19,
+        "avwminx0": 12,
+        "avwmonk": 25,
+        "avwmonx0": 17,
+        "avwmumy": 4,
+        "avwnaga0": 5,
+        "avwnagx0": 5,
+        "avwnomd": 4,
+        "avwogre0": 14,
+        "avwogrx0": 11,
+        "avworc0": 8,
+        "avworcx0": 5,
+        "avwpega0": 3,
+        "avwpegx0": 8,
+        "avwphx": 2,
+        "avwpike": 10,
+        "avwpikx0": 7,
+        "avwpitf0": 6,
+        "avwpitx0": 8,
+        "avwpixie": 2,
+        "avwrdrg": 30,
+        "avwroc0": 6,
+        "avwrocx0": 6,
+        "avwrog": 7,
+        "avwrust": 3,
+        "avwsharp": 2,
+        "avwskel0": 21,
+        "avwskex0": 51,
+        "avwstone": 2,
+        "avwstorm": 3,
+        "avwswrd0": 10,
+        "avwswrx0": 14,
+        "avwtitn0": 6,
+        "avwtitx0": 27,
+        "avwtree0": 6,
+        "avwtrex0": 6,
+        "avwtrll": 2,
+        "avwtrog0": 16,
+        "avwunic0": 4,
+        "avwunix0": 4,
+        "avwvamp0": 19,
+        "avwvamx0": 11,
+        "avwwigh": 16,
+        "avwwigx0": 36,
+        "avwwolf0": 10,
+        "avwwolx0": 2,
+        "avwwyvr": 7,
+        "avwwyvx0": 1,
+        "avwzomb0": 26,
+        "avwzomx0": 21
+      },
+      "count": 1483,
+      "maps": 102
+    },
+    "moss": {
+      "anims": {
+        "avlmoss0": 227
+      },
+      "count": 227,
+      "maps": 51
+    },
+    "mound": {
+      "anims": {
+        "avlmd1d0": 360,
+        "avlmd1g0": 268,
+        "avlmd1r0": 135,
+        "avlmd2d0": 269,
+        "avlmd2g0": 254,
+        "avlmd2r0": 149,
+        "avlmd3r0": 167
+      },
+      "count": 1602,
+      "maps": 144
+    },
+    "mountain": {
+      "anims": {
+        "avlmtdr1": 1458,
+        "avlmtdr2": 1454,
+        "avlmtdr3": 2459,
+        "avlmtdr4": 2357,
+        "avlmtdr5": 1072,
+        "avlmtdr6": 881,
+        "avlmtdr7": 499,
+        "avlmtdr8": 594,
+        "avlmtds1": 283,
+        "avlmtds2": 336,
+        "avlmtds3": 899,
+        "avlmtds4": 850,
+        "avlmtds5": 210,
+        "avlmtds6": 200,
+        "avlmtgn0": 1045,
+        "avlmtgn1": 1008,
+        "avlmtgn2": 1490,
+        "avlmtgn3": 1506,
+        "avlmtgn4": 676,
+        "avlmtgn5": 578,
+        "avlmtgr1": 1342,
+        "avlmtgr2": 1381,
+        "avlmtgr3": 1840,
+        "avlmtgr4": 1873,
+        "avlmtgr5": 523,
+        "avlmtgr6": 510,
+        "avlmtrf1": 1104,
+        "avlmtrf2": 1142,
+        "avlmtrf3": 1657,
+        "avlmtrf4": 1615,
+        "avlmtrf5": 885,
+        "avlmtrf6": 836,
+        "avlmtsb0": 359,
+        "avlmtsb1": 371,
+        "avlmtsb2": 685,
+        "avlmtsb3": 818,
+        "avlmtsb4": 969,
+        "avlmtsb5": 775,
+        "avlmtsn1": 597,
+        "avlmtsn2": 592,
+        "avlmtsn3": 1552,
+        "avlmtsn4": 1471,
+        "avlmtsn5": 303,
+        "avlmtsn6": 301,
+        "avlmtsw1": 386,
+        "avlmtsw2": 413,
+        "avlmtsw3": 842,
+        "avlmtsw4": 826,
+        "avlmtsw5": 194,
+        "avlmtsw6": 197,
+        "avlmtvo1": 495,
+        "avlmtvo2": 659,
+        "avlmtvo3": 1517,
+        "avlmtvo4": 1281,
+        "avlmtvo5": 382,
+        "avlmtvo6": 427
+      },
+      "count": 50975,
+      "maps": 159
+    },
+    "mushrooms": {
+      "anims": {
+        "avlms010": 194,
+        "avlms020": 345,
+        "avlms030": 218,
+        "avlms040": 180,
+        "avlms050": 336,
+        "avlms060": 259,
+        "avlms070": 398,
+        "avlms080": 345,
+        "avlms090": 362,
+        "avlms100": 536,
+        "avlms110": 191,
+        "avlms120": 272
+      },
+      "count": 3636,
+      "maps": 98
+    },
+    "mysticalGarden": {
+      "anims": {
+        "avtmyst0": 286
+      },
+      "count": 286,
+      "maps": 103
+    },
+    "oakTrees": {
+      "anims": {
+        "avlautr0": 2509,
+        "avlautr1": 1787,
+        "avlautr2": 1342,
+        "avlautr3": 3006,
+        "avlautr4": 3638,
+        "avlautr5": 1027,
+        "avlautr6": 1562,
+        "avlautr7": 1587,
+        "avlsptr0": 2575,
+        "avlsptr1": 1584,
+        "avlsptr2": 1502,
+        "avlsptr3": 2369,
+        "avlsptr4": 2747,
+        "avlsptr5": 4421,
+        "avlsptr6": 1445,
+        "avlsptr7": 1778,
+        "avlsptr8": 1884
+      },
+      "count": 36763,
+      "maps": 154
+    },
+    "oasis": {
+      "anims": {
+        "avxosis0": 55
+      },
+      "count": 55,
+      "maps": 37
+    },
+    "obelisk": {
+      "anims": {
+        "avxoblb": 87,
+        "avxoblg": 166,
+        "avxoblk": 219,
+        "avxoblo": 98,
+        "avxoblp": 107,
+        "avxoblw": 268,
+        "avxobly": 105
+      },
+      "count": 1050,
+      "maps": 126
+    },
+    "oceanBottle": {
+      "anims": {
+        "avxbttl0": 29
+      },
+      "count": 29,
+      "maps": 15
+    },
+    "outcropping": {
+      "anims": {
+        "avlo1sn0": 132,
+        "avlo2sn0": 95,
+        "avlo3sn0": 116,
+        "avloc1d0": 184,
+        "avloc1g0": 105,
+        "avloc1r0": 79,
+        "avloc1u0": 40,
+        "avloc2d0": 208,
+        "avloc2g0": 125,
+        "avloc2r0": 113,
+        "avloc2u0": 49,
+        "avloc3d0": 235,
+        "avloc3g0": 168,
+        "avloc3r0": 103,
+        "avloc3u0": 23,
+        "avloc4r0": 95,
+        "avloc4u0": 48
+      },
+      "count": 1918,
+      "maps": 147
+    },
+    "pandoraBox": {
+      "anims": {
+        "ava0128": 46
+      },
+      "count": 46,
+      "maps": 20
+    },
+    "pillarOfFire": {
+      "anims": {
+        "avxpllr0": 70
+      },
+      "count": 70,
+      "maps": 37
+    },
+    "pineTrees": {
+      "anims": {
+        "avlpntr0": 3411,
+        "avlpntr1": 2709,
+        "avlpntr2": 2205,
+        "avlpntr3": 3278,
+        "avlpntr4": 3474,
+        "avlpntr5": 2292,
+        "avlpntr6": 2187,
+        "avlpntr7": 1946,
+        "avlsntr0": 1191,
+        "avlsntr1": 1482,
+        "avlsntr2": 1100,
+        "avlsntr3": 707,
+        "avlsntr4": 1020,
+        "avlsntr5": 993,
+        "avlsntr6": 506,
+        "avlsntr7": 486
+      },
+      "count": 28987,
+      "maps": 154
+    },
+    "prison": {
+      "anims": {
+        "avxprsn0": 89
+      },
+      "count": 89,
+      "maps": 41
+    },
+    "pyramid": {
+      "anims": {
+        "avxprmd0": 60
+      },
+      "count": 60,
+      "maps": 41
+    },
+    "questGuard": {
+      "anims": {
+        "avxbor80": 114
+      },
+      "count": 114,
+      "maps": 31
+    },
+    "rallyFlag": {
+      "anims": {
+        "avxrlly0": 331
+      },
+      "count": 331,
+      "maps": 91
+    },
+    "randomArtifact": {
+      "anims": {
+        "avarand": 70
+      },
+      "count": 70,
+      "maps": 23
+    },
+    "randomArtifactMajor": {
+      "anims": {
+        "avarnd3": 574
+      },
+      "count": 574,
+      "maps": 118
+    },
+    "randomArtifactMinor": {
+      "anims": {
+        "avarnd2": 1216
+      },
+      "count": 1216,
+      "maps": 138
+    },
+    "randomArtifactRelic": {
+      "anims": {
+        "avarnd4": 258
+      },
+      "count": 258,
+      "maps": 90
+    },
+    "randomArtifactTreasure": {
+      "anims": {
+        "avarnd1": 1253
+      },
+      "count": 1253,
+      "maps": 132
+    },
+    "randomDwelling": {
+      "anims": {
+        "avrcgen0": 276
+      },
+      "count": 276,
+      "maps": 22
+    },
+    "randomDwellingFaction": {
+      "anims": {
+        "avrcgn03": 1
+      },
+      "count": 1,
+      "maps": 1
+    },
+    "randomDwellingLvl": {
+      "anims": {
+        "avrcgen1": 446,
+        "avrcgen2": 286,
+        "avrcgen3": 217,
+        "avrcgen4": 124,
+        "avrcgen5": 116,
+        "avrcgen6": 53,
+        "avrcgen7": 84
+      },
+      "count": 1326,
+      "maps": 75
+    },
+    "randomHero": {
+      "anims": {
+        "ahrandom": 176
+      },
+      "count": 176,
+      "maps": 36
+    },
+    "randomMonster": {
+      "anims": {
+        "avwmrnd0": 63
+      },
+      "count": 63,
+      "maps": 15
+    },
+    "randomMonsterLevel1": {
+      "anims": {
+        "avwmon1": 2204
+      },
+      "count": 2204,
+      "maps": 148
+    },
+    "randomMonsterLevel2": {
+      "anims": {
+        "avwmon2": 3401
+      },
+      "count": 3401,
+      "maps": 148
+    },
+    "randomMonsterLevel3": {
+      "anims": {
+        "avwmon3": 3255
+      },
+      "count": 3255,
+      "maps": 152
+    },
+    "randomMonsterLevel4": {
+      "anims": {
+        "avwmon4": 1990
+      },
+      "count": 1990,
+      "maps": 147
+    },
+    "randomMonsterLevel5": {
+      "anims": {
+        "avwmon5": 977
+      },
+      "count": 977,
+      "maps": 130
+    },
+    "randomMonsterLevel6": {
+      "anims": {
+        "avwmon6": 367
+      },
+      "count": 367,
+      "maps": 101
+    },
+    "randomMonsterLevel7": {
+      "anims": {
+        "avwmon7": 123
+      },
+      "count": 123,
+      "maps": 53
+    },
+    "randomResource": {
+      "anims": {
+        "avtrndm0": 18808
+      },
+      "count": 18808,
+      "maps": 152
+    },
+    "randomTown": {
+      "anims": {
+        "avcrand0": 98,
+        "avcranx0": 777
+      },
+      "count": 875,
+      "maps": 126
+    },
+    "redwoodObservatory": {
+      "anims": {
+        "avxreds0": 20,
+        "avxredw": 264
+      },
+      "count": 284,
+      "maps": 94
+    },
+    "reef": {
+      "anims": {
+        "avlref10": 2252,
+        "avlref20": 2548,
+        "avlref30": 1093,
+        "avlref40": 1266,
+        "avlref50": 1095,
+        "avlref60": 907
+      },
+      "count": 9161,
+      "maps": 119
+    },
+    "refugeeCamp": {
+      "anims": {
+        "avgrefg0": 321
+      },
+      "count": 321,
+      "maps": 101
+    },
+    "resource": {
+      "anims": {
+        "avtcrys0": 683,
+        "avtgems0": 757,
+        "avtgold0": 3423,
+        "avtmerc0": 594,
+        "avtore0": 1385,
+        "avtsulf0": 683,
+        "avtwood0": 1543
+      },
+      "count": 9068,
+      "maps": 147
+    },
+    "riverDelta": {
+      "anims": {
+        "clrdelt1": 85,
+        "clrdelt2": 28,
+        "clrdelt3": 56,
+        "clrdelt4": 44,
+        "icedelt1": 5,
+        "icedelt2": 13,
+        "icedelt3": 2,
+        "icedelt4": 7,
+        "lavdelt1": 6,
+        "lavdelt2": 1,
+        "lavdelt3": 8,
+        "lavdelt4": 4,
+        "muddelt1": 3,
+        "muddelt3": 3,
+        "muddelt4": 2
+      },
+      "count": 267,
+      "maps": 83
+    },
+    "rock": {
+      "anims": {
+        "avlbuzr0": 162,
+        "avlr01u0": 331,
+        "avlr02r0": 450,
+        "avlr02u0": 274,
+        "avlr03r0": 290,
+        "avlr03u0": 89,
+        "avlr04r0": 328,
+        "avlr04u0": 122,
+        "avlr05u0": 143,
+        "avlr06r0": 329,
+        "avlr06u0": 233,
+        "avlr07r0": 456,
+        "avlr07u0": 286,
+        "avlr08r0": 346,
+        "avlr08u0": 163,
+        "avlr09r0": 474,
+        "avlr09u0": 145,
+        "avlr10r0": 196,
+        "avlr10u0": 94,
+        "avlr11r0": 387,
+        "avlr11u0": 199,
+        "avlr12r0": 272,
+        "avlr12u0": 285,
+        "avlr13r0": 181,
+        "avlr13u0": 137,
+        "avlr14r0": 299,
+        "avlr14u0": 84,
+        "avlr15r0": 316,
+        "avlr15u0": 111,
+        "avlr16u0": 93,
+        "avlr1sn0": 216,
+        "avlr2sn0": 396,
+        "avlr3sn0": 115,
+        "avlr4sn0": 192,
+        "avlr5sn0": 132,
+        "avlr6sn0": 289,
+        "avlr7sn0": 132,
+        "avlr8sn0": 180,
+        "avlrd01": 579,
+        "avlrd02": 521,
+        "avlrd04": 378,
+        "avlrg01": 389,
+        "avlrg02": 499,
+        "avlrg03": 245,
+        "avlrg04": 258,
+        "avlrg05": 350,
+        "avlrg06": 331,
+        "avlrg07": 141,
+        "avlrg08": 250,
+        "avlrg09": 234,
+        "avlrg10": 148,
+        "avlrg11": 376,
+        "avlrk1s0": 274,
+        "avlrk1w0": 988,
+        "avlrk2s0": 231,
+        "avlrk2w0": 546,
+        "avlrk3d0": 408,
+        "avlrk3s0": 394,
+        "avlrk3w0": 454,
+        "avlrk4s0": 242,
+        "avlrk4w0": 620,
+        "avlrk5d0": 439,
+        "avlrr01": 132,
+        "avlrr05": 204,
+        "avlstg10": 114,
+        "avlstg20": 102,
+        "avlstg30": 63,
+        "avlstg40": 137,
+        "avlstg50": 123,
+        "avlstg60": 225
+      },
+      "count": 19322,
+      "maps": 157
+    },
+    "rocklands": {
+      "anims": {
+        "avxrk0": 48,
+        "avxrk1": 9,
+        "avxrk2": 39,
+        "avxrk3": 15,
+        "avxrk4": 16,
+        "avxrk5": 23,
+        "avxrk6": 26,
+        "avxrk7": 8
+      },
+      "count": 184,
+      "maps": 28
+    },
+    "roughHills": {
+      "anims": {
+        "avlxro01": 450,
+        "avlxro02": 425,
+        "avlxro03": 453,
+        "avlxro04": 273,
+        "avlxro05": 205,
+        "avlxro06": 330,
+        "avlxro07": 347,
+        "avlxro08": 300,
+        "avlxro09": 240,
+        "avlxro10": 257,
+        "avlxro11": 190,
+        "avlxro12": 115
+      },
+      "count": 3585,
+      "maps": 100
+    },
+    "sanctuary": {
+      "anims": {
+        "avxsanc0": 127
+      },
+      "count": 127,
+      "maps": 71
+    },
+    "sandDune": {
+      "anims": {
+        "avldun10": 561,
+        "avldun20": 484,
+        "avldun30": 351
+      },
+      "count": 1396,
+      "maps": 97
+    },
+    "sandPit": {
+      "anims": {
+        "avlspit0": 64
+      },
+      "count": 64,
+      "maps": 46
+    },
+    "scholar": {
+      "anims": {
+        "avxschl0": 694
+      },
+      "count": 694,
+      "maps": 131
+    },
+    "schoolOfMagic": {
+      "anims": {
+        "avsschm0": 430
+      },
+      "count": 430,
+      "maps": 131
+    },
+    "schoolOfWar": {
+      "anims": {
+        "avswar20": 302
+      },
+      "count": 302,
+      "maps": 116
+    },
+    "seaChest": {
+      "anims": {
+        "avxccht0": 826
+      },
+      "count": 826,
+      "maps": 80
+    },
+    "seerHut": {
+      "anims": {
+        "avxseeb0": 95,
+        "avxseer0": 102,
+        "avxseey0": 68
+      },
+      "count": 265,
+      "maps": 66
+    },
+    "shipwreck": {
+      "anims": {
+        "avawre20": 175,
+        "avawrek0": 226
+      },
+      "count": 401,
+      "maps": 69
+    },
+    "shipwreckSurvivor": {
+      "anims": {
+        "avasurv0": 362
+      },
+      "count": 362,
+      "maps": 72
+    },
+    "shipyard": {
+      "anims": {
+        "avxshyd0": 330
+      },
+      "count": 330,
+      "maps": 81
+    },
+    "shrineOfMagicLevel1": {
+      "anims": {
+        "avxl1sh0": 530
+      },
+      "count": 530,
+      "maps": 126
+    },
+    "shrineOfMagicLevel2": {
+      "anims": {
+        "avxl2sh0": 375
+      },
+      "count": 375,
+      "maps": 113
+    },
+    "shrineOfMagicLevel3": {
+      "anims": {
+        "avxl3sh0": 338
+      },
+      "count": 338,
+      "maps": 109
+    },
+    "shrub": {
+      "anims": {
+        "avls01s0": 643,
+        "avls02s0": 305,
+        "avls03s0": 97,
+        "avls04s0": 134,
+        "avls05s0": 438,
+        "avls06s0": 521,
+        "avls07s0": 405,
+        "avls08s0": 212,
+        "avls09s0": 408,
+        "avls10s0": 427,
+        "avls11s0": 197,
+        "avls1sn0": 182,
+        "avls2sn0": 184,
+        "avls3sn0": 227,
+        "avlsh1d0": 639,
+        "avlsh1g0": 270,
+        "avlsh1r0": 256,
+        "avlsh2d0": 663,
+        "avlsh2g0": 768,
+        "avlsh2r0": 188,
+        "avlsh3d0": 607,
+        "avlsh3g0": 793,
+        "avlsh3r0": 318,
+        "avlsh4d0": 685,
+        "avlsh4g0": 875,
+        "avlsh4r0": 258,
+        "avlsh5d0": 388,
+        "avlsh5g0": 698,
+        "avlsh5r0": 139,
+        "avlsh6d0": 282,
+        "avlsh6g0": 623,
+        "avlsh6r0": 678,
+        "avlsh7d0": 552,
+        "avlsh7r0": 327,
+        "avlsh8d0": 420,
+        "avlsh8r0": 109,
+        "avlsh9r0": 1039,
+        "avlswp10": 185,
+        "avlswp20": 86,
+        "avlswp30": 138,
+        "avlswp40": 252
+      },
+      "count": 16616,
+      "maps": 154
+    },
+    "sign": {
+      "anims": {
+        "avxsndg0": 219,
+        "avxsnds0": 46,
+        "avxsnlv0": 35,
+        "avxsnsn0": 21,
+        "avxsnsw0": 6
+      },
+      "count": 327,
+      "maps": 65
+    },
+    "sirens": {
+      "anims": {
+        "avxsirn0": 107
+      },
+      "count": 107,
+      "maps": 57
+    },
+    "skull": {
+      "anims": {
+        "avlskul0": 338
+      },
+      "count": 338,
+      "maps": 102
+    },
+    "spellScroll": {
+      "anims": {
+        "ava0001": 100
+      },
+      "count": 100,
+      "maps": 21
+    },
+    "stables": {
+      "anims": {
+        "avxstbl0": 143
+      },
+      "count": 143,
+      "maps": 65
+    },
+    "starAxis": {
+      "anims": {
+        "avsaxis0": 526
+      },
+      "count": 526,
+      "maps": 139
+    },
+    "stump": {
+      "anims": {
+        "avlp1sn0": 161,
+        "avlp2sn0": 263,
+        "avlstm1": 690,
+        "avlstm2": 1251,
+        "avlstm3": 911
+      },
+      "count": 3276,
+      "maps": 151
+    },
+    "subterraneanGate": {
+      "anims": {
+        "avtcave": 598
+      },
+      "count": 598,
+      "maps": 97
+    },
+    "subterraneanRocks": {
+      "anims": {
+        "avlxsu01": 183,
+        "avlxsu02": 299,
+        "avlxsu03": 251,
+        "avlxsu04": 213,
+        "avlxsu05": 283,
+        "avlxsu06": 234,
+        "avlxsu07": 78,
+        "avlxsu08": 148,
+        "avlxsu09": 109,
+        "avlxsu10": 212,
+        "avlxsu11": 222,
+        "avlxsu12": 197
+      },
+      "count": 2429,
+      "maps": 67
+    },
+    "swampFoliage": {
+      "anims": {
+        "avlxsw01": 215,
+        "avlxsw02": 234,
+        "avlxsw03": 151,
+        "avlxsw04": 187,
+        "avlxsw05": 172,
+        "avlxsw06": 204,
+        "avlxsw07": 153,
+        "avlxsw08": 108,
+        "avlxsw09": 112,
+        "avlxsw10": 198,
+        "avlxsw11": 84
+      },
+      "count": 1818,
+      "maps": 85
+    },
+    "swanPond": {
+      "anims": {
+        "avsclvd0": 56,
+        "avsclvg0": 103,
+        "avsclvs0": 24
+      },
+      "count": 183,
+      "maps": 73
+    },
+    "tavern": {
+      "anims": {
+        "avxtvrn0": 93
+      },
+      "count": 93,
+      "maps": 47
+    },
+    "temple": {
+      "anims": {
+        "avstmpl0": 409
+      },
+      "count": 409,
+      "maps": 117
+    },
+    "town": {
+      "anims": {
+        "avccast0": 41,
+        "avccasx0": 77,
+        "avcdung0": 35,
+        "avcdunx0": 54,
+        "avcftrt0": 29,
+        "avcftrx0": 29,
+        "avcinft0": 25,
+        "avcinfx0": 54,
+        "avcnecr0": 13,
+        "avcnecx0": 19,
+        "avcramp0": 35,
+        "avcramx0": 48,
+        "avcstro0": 21,
+        "avcstrx0": 41,
+        "avctowr0": 23,
+        "avctowx0": 46
+      },
+      "count": 590,
+      "maps": 92
+    },
+    "tradingPost": {
+      "anims": {
+        "avxpssn": 33
+      },
+      "count": 33,
+      "maps": 27
+    },
+    "tradingPostDUPLICATE": {
+      "anims": {
+        "avxpost0": 164,
+        "avxpstr0": 40
+      },
+      "count": 204,
+      "maps": 87
+    },
+    "treasureChest": {
+      "anims": {
+        "avtchst0": 11719
+      },
+      "count": 11719,
+      "maps": 156
+    },
+    "treeOfKnowledge": {
+      "anims": {
+        "avxtrek0": 341
+      },
+      "count": 341,
+      "maps": 119
+    },
+    "trees": {
+      "anims": {
+        "avlplm10": 99,
+        "avlplm20": 233,
+        "avlplm30": 178,
+        "avlplm40": 139,
+        "avlplm50": 137,
+        "avlr04r0": 99,
+        "avlroug0": 290,
+        "avlroug1": 327,
+        "avlroug2": 324,
+        "avlswmp0": 214,
+        "avlswmp1": 168,
+        "avlswmp2": 197,
+        "avlswmp3": 267,
+        "avlswmp4": 159,
+        "avlswmp5": 120,
+        "avlswmp6": 123,
+        "avlswmp7": 113,
+        "avltr1d0": 1210,
+        "avltr2d0": 1913,
+        "avltr3d0": 1085,
+        "avlwlw10": 84,
+        "avlwlw20": 93,
+        "avlwlw30": 54,
+        "avlyuc10": 334,
+        "avlyuc20": 289,
+        "avlyuc30": 399
+      },
+      "count": 8648,
+      "maps": 158
+    },
+    "treesDUPLICATE": {
+      "anims": {
+        "avlswt00": 327,
+        "avlswt01": 158,
+        "avlswt02": 281,
+        "avlswt03": 76,
+        "avlswt04": 174,
+        "avlswt05": 107,
+        "avlswt06": 338,
+        "avlswt07": 205,
+        "avlswt08": 97,
+        "avlswt09": 118,
+        "avlswt10": 463,
+        "avlswt11": 588,
+        "avlswt12": 205,
+        "avlswt13": 536,
+        "avlswt14": 593,
+        "avlswt15": 43,
+        "avlswt16": 169,
+        "avlswt17": 163,
+        "avlswt18": 433,
+        "avlswt19": 571,
+        "avlswtr0": 594,
+        "avlswtr1": 967,
+        "avlswtr2": 589,
+        "avlswtr3": 782,
+        "avlswtr4": 604,
+        "avlswtr5": 235,
+        "avlswtr6": 637,
+        "avlswtr7": 357,
+        "avlswtr8": 414,
+        "avlswtr9": 169,
+        "avltro00": 180,
+        "avltro01": 226,
+        "avltro02": 148,
+        "avltro03": 158,
+        "avltro04": 101,
+        "avltro05": 206,
+        "avltro06": 134,
+        "avltro07": 298,
+        "avltro08": 328,
+        "avltro09": 258,
+        "avltro10": 229,
+        "avltro11": 450,
+        "avltro12": 433,
+        "avltrro0": 1845,
+        "avltrro1": 1850,
+        "avltrro2": 1372,
+        "avltrro3": 1648,
+        "avltrro4": 860,
+        "avltrro5": 599,
+        "avltrro6": 511,
+        "avltrro7": 492
+      },
+      "count": 23319,
+      "maps": 104
+    },
+    "university": {
+      "anims": {
+        "avsuniv0": 143
+      },
+      "count": 143,
+      "maps": 75
+    },
+    "volcano": {
+      "anims": {
+        "avlvol10": 332,
+        "avlvol20": 232,
+        "avlvol30": 291,
+        "avlvol40": 201,
+        "avlvol50": 294
+      },
+      "count": 1350,
+      "maps": 81
+    },
+    "wagon": {
+      "anims": {
+        "avtwagn0": 163
+      },
+      "count": 163,
+      "maps": 74
+    },
+    "warMachineFactory": {
+      "anims": {
+        "avgsieg0": 257
+      },
+      "count": 257,
+      "maps": 103
+    },
+    "warriorTomb": {
+      "anims": {
+        "avxtomb0": 261
+      },
+      "count": 261,
+      "maps": 82
+    },
+    "waterWheel": {
+      "anims": {
+        "avmwwhl0": 364,
+        "avmwwsn0": 66
+      },
+      "count": 430,
+      "maps": 118
+    },
+    "wateringHole": {
+      "anims": {
+        "avxwtrh0": 55
+      },
+      "count": 55,
+      "maps": 43
+    },
+    "whirlpool": {
+      "anims": {
+        "avxwhrl0": 224
+      },
+      "count": 224,
+      "maps": 62
+    },
+    "windmill": {
+      "anims": {
+        "avmwmsn0": 106,
+        "avmwndd0": 674
+      },
+      "count": 780,
+      "maps": 145
+    },
+    "witchHut": {
+      "anims": {
+        "avswtch0": 772
+      },
+      "count": 772,
+      "maps": 144
+    }
+  }
+}

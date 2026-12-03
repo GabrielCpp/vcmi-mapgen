@@ -15,7 +15,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model.purpose import VISIT_PURPOSES, Purpose
+from vcmi_mapgen.core.placement.context import context_count
 from vcmi_mapgen.core.placement.intensity import density, poisson, spread_factor, stoch_round
 from vcmi_mapgen.core.priors.counts import CountCurve, FamilyCurves
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
@@ -23,12 +25,18 @@ from vcmi_mapgen.core.reading.families import TOP_LEVEL, dwelling_family, mine_f
 from vcmi_mapgen.core.reading.mines import RESOURCE_MINES, MapMeasure
 from vcmi_mapgen.core.reading.supply import SUPPLY
 
+CONTEXT_VISITABLES: tuple[PlacementContext, ...] = (
+    PlacementContext.OPEN_VISITABLE,
+    PlacementContext.CONTESTED_VISITABLE,
+)
+
 RANKS: tuple[str, ...] = (
     Purpose.TOWN,
     Purpose.MINE,
     Purpose.DWELLING,
     Purpose.BANK,
     *VISIT_PURPOSES,
+    *CONTEXT_VISITABLES,
 )
 
 Grounds = Sequence[tuple[int, TerrainStats]]
@@ -81,6 +89,26 @@ class CurveRule:
 
 
 @dataclass(frozen=True, slots=True)
+class ContextRateRule:
+    """Each terrain's area times its corpus rate per tile of ``context``."""
+
+    grounds: Grounds
+    terrains: Sequence[str]
+    catalog: Catalog
+    context: PlacementContext
+
+    def expected(self) -> float:
+        total = 0.0
+        for (area, st), terrain in zip(self.grounds, self.terrains, strict=True):
+            if st.tiles > 0:
+                total += area * context_count(self.catalog, self.context, terrain, st) / st.tiles
+        return total
+
+    def draw(self, rng: random.Random, mean: float, _scale: float, /) -> int:
+        return stoch_round(rng, mean)
+
+
+@dataclass(frozen=True, slots=True)
 class Group:
     """Families counted by one rule, less ``per_town`` objects for each town on the map."""
 
@@ -98,6 +126,9 @@ class MapCount:
     measure: MapMeasure
     resources: Sequence[str]
     corpus: Corpus
+    catalog: Catalog | None = None
+    terrains: Sequence[str] = ()
+    contexts: Sequence[PlacementContext] = ()
 
     def weight(self, families: Sequence[str]) -> float:
         return float(sum(sum(self.corpus.get(f, ())) for f in families))
@@ -150,12 +181,23 @@ def group_rules(
     producers = tuple(f for f in offered if f not in mines_of)
     weight = count.weight(offered)
     share = count.weight(producers) / weight if weight > 0 else 0.0
-    others = [p for p in RANKS if p not in (Purpose.TOWN, Purpose.MINE)]
+    others = [
+        p for p in RANKS if p not in (Purpose.TOWN, Purpose.MINE) and p not in CONTEXT_VISITABLES
+    ]
+    ctx_groups = (
+        [
+            Group((str(ctx),), ContextRateRule(count.grounds, count.terrains, count.catalog, ctx))
+            for ctx in count.contexts
+        ]
+        if count.catalog is not None
+        else []
+    )
     return [
         Group((Purpose.TOWN,), CurveRule(towns, count.measure)),
         Group(resource, CurveRule(mines, count.measure), len(SUPPLY)),
         Group(producers, RateRule(count.grounds, Purpose.MINE, share)),
         *(g for p in others for g in _purpose_groups(p, count, families)),
+        *ctx_groups,
     ]
 
 

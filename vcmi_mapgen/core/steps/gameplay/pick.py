@@ -10,9 +10,10 @@ import random
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model import Identity, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.context import context_anim_weights
 from vcmi_mapgen.core.placement.identity import pick_kind
 from vcmi_mapgen.core.planning.landmarks import above_top_tier
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
@@ -80,10 +81,12 @@ class Picker:
             pool = self.catalog.candidates(Purpose.TOWN, terrain)
             if self.rng.random() < RANDOM_SHARE:
                 return Pick(self.catalog.random_town(), pool)
-            return self._weighted(pool, purpose, st)
+            return self._weighted(pool, st.anim_w.get(purpose, {}), kind)
         if purpose == Purpose.DWELLING:
             return self._dwelling(family_level(family) or 0, terrain, st, kind)
-        return self._weighted(self._pool(family, terrain, st), purpose, st, kind)
+        return self._weighted(
+            self._pool(family, terrain, st), self._weights(family, terrain, st), kind
+        )
 
     def kinds(self, family: str, terrain: str, st: TerrainStats) -> dict[Kind, float]:
         """The chance of each kind of ``family`` on ``terrain`` under the draw of `pick`, summing
@@ -92,7 +95,7 @@ class Picker:
         purpose = family_purpose(family)
         if purpose == Purpose.TOWN:
             return {}
-        w = st.anim_w.get(purpose, {})
+        w = self._weights(family, terrain, st)
         if purpose == Purpose.DWELLING:
             return self._dwelling_kinds(family_level(family) or 0, terrain, w)
         return _normalised(self._by_kind(self._pool(family, terrain, st), w))
@@ -101,7 +104,16 @@ class Picker:
         """Whether `pick` of ``family`` on ``terrain`` can return an object of ``kind``."""
         return kind in self.kinds(family, terrain, st)
 
+    def _weights(self, family: str, terrain: str, st: TerrainStats) -> dict[str, int]:
+        ctx = _context_of(family)
+        if ctx is not None:
+            return context_anim_weights(self.catalog, ctx, terrain, st)
+        return st.anim_w.get(family_purpose(family), {})
+
     def _pool(self, family: str, terrain: str, st: TerrainStats) -> list[Identity]:
+        ctx = _context_of(family)
+        if ctx is not None:
+            return self.catalog.by_context(ctx, terrain)
         purpose = family_purpose(family)
         if purpose == Purpose.MINE:
             res = family.partition(":")[2]
@@ -127,15 +139,16 @@ class Picker:
         if level == 0:
             return Pick(rand, [rand]) if kind in (None, kind_of(rand)) else None
         fixed = self._fixed(level, terrain)
+        w = st.anim_w.get(Purpose.DWELLING, {})
         if kind is None:
             if fixed and self.rng.random() >= RANDOM_DWELLING_SHARE:
-                picked = self._weighted(fixed, Purpose.DWELLING, st)
+                picked = self._weighted(fixed, w)
                 if picked is not None:
                     return picked
             return Pick(rand, [rand, *fixed])
         if kind == kind_of(rand):
             return Pick(rand, [rand, *fixed])
-        return self._weighted(fixed, Purpose.DWELLING, st, kind)
+        return self._weighted(fixed, w, kind)
 
     def _dwelling_kinds(self, level: int, terrain: str, w: dict[str, int]) -> dict[Kind, float]:
         rand = kind_of(self.catalog.random_dwelling(level or None))
@@ -154,16 +167,22 @@ class Picker:
         return out
 
     def _weighted(
-        self, pool: Iterable[Identity], purpose: str, st: TerrainStats, kind: Kind | None = None
+        self, pool: Iterable[Identity], w: dict[str, int], kind: Kind | None = None
     ) -> Pick | None:
         ids = list(pool)
-        w = st.anim_w.get(purpose, {})
         ident = pick_kind(
             [i for i in ids if kind is None or kind_of(i) == kind],
             lambda i: _weight(i, w),
             self.rng,
         )
         return None if ident is None else Pick(ident, ids)
+
+
+def _context_of(family: str) -> PlacementContext | None:
+    try:
+        return PlacementContext(family)
+    except ValueError:
+        return None
 
 
 def _weight(ident: Identity, w: dict[str, int]) -> float:

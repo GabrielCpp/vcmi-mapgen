@@ -5,7 +5,7 @@ import contextlib
 import io
 from typing import final
 
-from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, Trait
+from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, PlacementContext, Trait
 from vcmi_mapgen.core.grid.segment import label_zones
 from vcmi_mapgen.core.model import Footprint, Identity, MapState, Role, Zone
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
@@ -48,6 +48,18 @@ class FakeCatalog:
     def candidates(self, purpose: str, terrain: str | int) -> list[Identity]:
         self.asked.append(("candidates", purpose, str(terrain)))
         return [PILE] if purpose == Purpose.RESOURCE_PILE else []
+
+    def context_of(self, kind: str) -> PlacementContext:
+        self.asked.append(("context_of", kind))
+        return PlacementContext.OPEN_PICKUP
+
+    def exclusion_reason(self, kind: str) -> str | None:
+        self.asked.append(("exclusion_reason", kind))
+        return None
+
+    def by_context(self, context: PlacementContext, terrain: str | int) -> list[Identity]:
+        self.asked.append(("by_context", str(context), str(terrain)))
+        return [PILE] if context is PlacementContext.OPEN_PICKUP else []
 
     def decor(
         self, terrain: str | int, *, blocking: bool | None = None, max_cells: int | None = None

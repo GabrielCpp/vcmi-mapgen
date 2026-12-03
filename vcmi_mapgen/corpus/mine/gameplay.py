@@ -35,6 +35,10 @@ ALL_PURPOSES = (
     Purpose.WATER_TRANSPORT,
     Purpose.TRANSPORT,
     Purpose.BANK,
+    Purpose.SPECIAL,
+    Purpose.HERO,
+    Purpose.TERRAIN_MODIFIER,
+    Purpose.QUEST_GATE,
     *VISIT_PURPOSES,
     *PICKUP_PURPOSES,
 )
