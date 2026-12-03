@@ -169,13 +169,14 @@ def test_no_general_answer_offers_a_forbidden_artifact_or_spell() -> None:
         assert not {i.subtype for i in pool if i.type == "artifact"} & TB.FORBIDDEN_ARTIFACTS
 
 
-def test_the_deciders_resolve_both_dealable_names() -> None:
+def test_the_deciders_deal_the_wings_and_never_the_blade() -> None:
     deciders = VcmiCatalog().deciders()
     if not deciders:
         pytest.skip("no VCMI install")
-    assert [i.subtype for i in deciders] == ["angelWings", "armageddonsBlade"]
+    assert [i.subtype for i in deciders] == ["angelWings"]
+    assert "armageddonsBlade" in TB.FORBIDDEN_ARTIFACTS
     banned = VcmiCatalog(EnabledSet(banned=frozenset({"angelWings"}))).deciders()
-    assert [i.subtype for i in banned] == ["armageddonsBlade"]
+    assert banned == []
 
 
 def test_a_spell_reads_its_level_even_when_forbidden() -> None:

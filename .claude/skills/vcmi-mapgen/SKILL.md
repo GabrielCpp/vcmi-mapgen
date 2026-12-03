@@ -57,8 +57,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `model/`: `MapState`, the map's tile grid and object list, its `CoverIndex` that
       owns claims, plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
-      for the values it publishes. `sets/decider.py` deals one decider (flight, dimension
-      door, the Armageddon's Blade) to every seat behind the same guard, or to none.
+      for the values it publishes. `sets/decider.py` deals one decider, the angel wings,
+      to every seat behind the same guard, or to none. The Armageddon's Blade stands on no map.
       `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without).
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
