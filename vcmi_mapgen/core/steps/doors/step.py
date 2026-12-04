@@ -24,6 +24,7 @@ from vcmi_mapgen.core.priors.territories import TerritoryStats
 from vcmi_mapgen.core.reading.contest import enemy_pairs
 from vcmi_mapgen.core.reading.promise import PROMISE_DAYS
 from vcmi_mapgen.core.reading.routes import Spot, route_map
+from vcmi_mapgen.core.steps.doors.garrison import upgrade_to_garrisons
 from vcmi_mapgen.core.steps.doors.guards import (
     door_level,
     door_tile,
@@ -99,8 +100,12 @@ class DoorsStep(PipelineStep):
         posted = [
             _raise(catalog, stacks, g, lv) for (g, _), lv in zip(drawn, cut.levels, strict=True)
         ]
+        upgraded = upgrade_to_garrisons(catalog, map_state, posted, stacks, rng)
+        posted = upgraded.doors
+        if upgraded.lifted:
+            map_state.lift(upgraded.lifted)
         self.log += [_short_line(p) for p in cut.short]
-        map_state.add_objs([d.obj for d in posted])
+        map_state.add_objs([*upgraded.refilled, *(d.obj for d in posted)])
         for line in self.log:
             print(f"  WARNING: {line}")
         self._ctx.provide(DoorGuards(tuple(posted), cut.short, self._spreads, tuple(pairs)))

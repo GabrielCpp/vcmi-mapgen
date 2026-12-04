@@ -115,6 +115,27 @@ class Prison:
     experience: int = 5000
 
 
+@dataclass(frozen=True, slots=True)
+class Garrison:
+    """A directional chokepoint garrison guarding its pass-through entrance tile with
+    `creatures` stacks at `guard_level`."""
+
+    creatures: tuple[tuple[str, int], ...]
+    guard_level: int = 0
+    removable: bool = False
+
+
 type Payload = (
-    Guard | Joiner | Pile | Keeper | Reward | Quest | Gift | Scroll | Town | Dwelling | Prison
+    Guard
+    | Joiner
+    | Pile
+    | Keeper
+    | Reward
+    | Quest
+    | Gift
+    | Scroll
+    | Town
+    | Dwelling
+    | Prison
+    | Garrison
 )

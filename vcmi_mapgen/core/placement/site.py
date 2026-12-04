@@ -39,6 +39,7 @@ from vcmi_mapgen.core.grid.splits import MIN_AREA, splits
 from vcmi_mapgen.core.model import (
     CoverIndex,
     Footprint,
+    Garrison,
     Guard,
     Identity,
     Payload,
@@ -205,7 +206,10 @@ class LevelField:
         near: set[Tile] = set()
         for o in objs:
             tiles = list(o.footprint.at(o.x, o.y))
-            unwalkable.update(t for t, role in tiles if role.blocks)
+            garrison = isinstance(o.payload, Garrison)
+            unwalkable.update(
+                t for t, role in tiles if role.blocks and not (garrison and role.interactive)
+            )
             if not o.purpose:
                 continue
             allc = [t for t, _ch in tiles]

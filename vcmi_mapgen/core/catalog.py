@@ -59,6 +59,7 @@ class Crossing(StrEnum):
     UNDERGROUND = "underground"
     SHIPYARD = "boat_builder"
     BOAT = "afloat"
+    BARRIER = "barrier"
 
 
 class PlacementContext(StrEnum):

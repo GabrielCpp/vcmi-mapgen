@@ -9,7 +9,7 @@ from typing import final
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.geometry import centre_key
 from vcmi_mapgen.core.grid.reach import STEPS4, STEPS8, land_reach, reach
-from vcmi_mapgen.core.model import CoverIndex, Guard, Identity, PlacedObject, Tile, Zone
+from vcmi_mapgen.core.model import CoverIndex, Garrison, Guard, Identity, PlacedObject, Tile, Zone
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement import footprint as FP
@@ -28,8 +28,9 @@ def _walk_and_hard_cells(objs: Sequence[PlacedObject]) -> tuple[set[Tile], set[T
     hard: set[Tile] = set()
     for o in objs:
         soft = o.purpose in (Purpose.RESOURCE_PILE, Purpose.REWARD_PICKUP, Purpose.GUARD)
-        for cx, cy, blk in FP.anchored_cells(o.footprint, o.x, o.y):
-            if blk and not soft:
+        garrison = isinstance(o.payload, Garrison)
+        for (cx, cy), role in o.footprint.at(o.x, o.y):
+            if role.blocks and not soft and not (garrison and role.interactive):
                 (hard if o.purpose else walk).add((cx, cy))
     return walk, hard
 

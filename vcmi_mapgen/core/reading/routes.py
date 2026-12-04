@@ -12,16 +12,16 @@ tile and the eight around it that share its ground, land or water.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Crossing, HeroPace
-from vcmi_mapgen.core.model import MapState, PlacedObject
+from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 
 _JUMPS = frozenset({Crossing.TELEPORT, Crossing.ONE_WAY_IN, Crossing.UNDERGROUND})
-_PASSED = frozenset({Crossing.GATE, Crossing.TENT, *_JUMPS})
+_PASSED = frozenset({Crossing.GATE, Crossing.TENT, Crossing.BARRIER, *_JUMPS})
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,8 +136,22 @@ def _close(
             grid[y][x] = False
 
 
+def _barrier_level(catalog: Catalog, obj: PlacedObject) -> int:
+    payload = obj.payload
+    if isinstance(payload, Garrison):
+        if payload.guard_level > 0:
+            return payload.guard_level
+        levels = [
+            catalog.creature_level(catalog.monster(c).kind) or 1 for c, _n in payload.creatures
+        ]
+        return max(levels, default=3)
+    return 3
+
+
 def _guard(
-    water: dict[int, list[list[bool]]], monsters: list[tuple[Spot, int]]
+    water: dict[int, list[list[bool]]],
+    monsters: list[tuple[Spot, int]],
+    barriers: Sequence[tuple[Spot, int]] = (),
 ) -> dict[int, list[list[int]]]:
     guard = {level: [[0] * len(grid) for _ in grid] for level, grid in water.items()}
     for spot, level in monsters:
@@ -146,6 +160,11 @@ def _guard(
         for s in _ring(spot):
             if 0 <= s.x < size and 0 <= s.y < size and ground[s.y][s.x] == ground[spot.y][spot.x]:
                 grid[s.y][s.x] = max(grid[s.y][s.x], level)
+    for spot, level in barriers:
+        grid = guard[spot.level]
+        size = len(grid)
+        if 0 <= spot.x < size and 0 <= spot.y < size:
+            grid[spot.y][spot.x] = max(grid[spot.y][spot.x], level)
     return guard
 
 
@@ -179,12 +198,16 @@ def route_map(catalog: Catalog, map_state: MapState) -> RouteMap:
     open_ = {level: [[c is not None for c in row] for row in grid] for level, grid in cost.items()}
     ends: list[_End] = []
     monsters: list[tuple[Spot, int]] = []
+    barriers: list[tuple[Spot, int]] = []
     for obj in map_state.objs:
         if obj.level not in cost:
             continue
         crossing = catalog.crossing(obj.kind)
         if crossing is not None:
             ends.append(_End(crossing[0], crossing[1], obj, _interactive(obj)))
+            if crossing[0] is Crossing.BARRIER:
+                lv = _barrier_level(catalog, obj)
+                barriers.extend((spot, lv) for spot in _interactive(obj))
         level = catalog.creature_level(obj.kind)
         if level is not None and obj.purpose is not Purpose.REWARD_PICKUP:
             monsters.extend((spot, level) for spot in _interactive(obj))
@@ -199,7 +222,7 @@ def route_map(catalog: Catalog, map_state: MapState) -> RouteMap:
         cost=cost,
         open=open_,
         water=water,
-        guard=_guard(water, monsters),
+        guard=_guard(water, monsters, barriers),
         gates={s: e.channel for e in ends if e.crossing is Crossing.GATE for s in e.tiles},
         tents={s: e.channel for e in ends if e.crossing is Crossing.TENT for s in e.tiles},
         docks=_docks(ends, water),

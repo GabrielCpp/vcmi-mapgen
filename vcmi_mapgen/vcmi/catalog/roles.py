@@ -58,6 +58,8 @@ CROSSINGS: dict[str, Crossing] = {
     "subterraneanGate": Crossing.UNDERGROUND,
     "shipyard": Crossing.SHIPYARD,
     "boat": Crossing.BOAT,
+    "garrisonHorizontal": Crossing.BARRIER,
+    "garrisonVertical": Crossing.BARRIER,
 }
 MONSTER_TYPE = "monster"
 PILE_TYPE = "resource"

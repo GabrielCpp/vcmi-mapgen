@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from vcmi_mapgen.core.model import (
     Dwelling,
+    Garrison,
     Gift,
     Guard,
     Joiner,
@@ -312,7 +313,7 @@ def _scrolled(scroll: Scroll) -> dict[str, JsonValue]:
     return {"spell": scroll.spell, **guarded}
 
 
-def _structure_options(payload: Town | Dwelling | Prison) -> dict[str, JsonValue]:
+def _structure_options(payload: Town | Dwelling | Prison | Garrison) -> dict[str, JsonValue]:
     match payload:
         case Town():
             return _town(payload)
@@ -320,6 +321,11 @@ def _structure_options(payload: Town | Dwelling | Prison) -> dict[str, JsonValue
             return {FOLLOWS: [x, y, level]}
         case Prison(experience=experience):
             return {"experience": experience, "gender": -1}
+        case Garrison(creatures=creatures, removable=removable):
+            army: list[JsonValue] = [
+                {"type": f"core:{creature}", "amount": amount} for creature, amount in creatures
+            ]
+            return {"army": army, "removableUnits": removable}
 
 
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
@@ -338,7 +344,7 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             return _carried(payload)
         case Quest() | Gift():
             return _seat_options(payload)
-        case Town() | Dwelling() | Prison():
+        case Town() | Dwelling() | Prison() | Garrison():
             return _structure_options(payload)
         case None:
             return None
@@ -462,9 +468,21 @@ def _dwelling_of(raw: JsonValue) -> Dwelling | None:
     return None
 
 
-def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | Prison | None:
+def _garrison_of(options: dict[str, JsonValue]) -> Garrison | None:
+    if "removableUnits" not in options:
+        return None
+    army = options.get("army")
+    if not isinstance(army, list):
+        return None
+    stacks = tuple(s for c in army if (s := _stack(c)) is not None)
+    return Garrison(stacks, removable=bool(options["removableUnits"])) if stacks else None
+
+
+def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | Prison | Garrison | None:
     if "events" in options:
         return _town_of(options)
+    if (garrison := _garrison_of(options)) is not None:
+        return garrison
     if (
         "experience" in options
         and isinstance(exp := options.get("experience"), int)

@@ -11,10 +11,11 @@ from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.conftest import gameplay_mined, vegetation_mined
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
-from vcmi_mapgen.core.model import Prison
+from vcmi_mapgen.core.model import Garrison, Prison
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.context import MapConditions
 from vcmi_mapgen.core.placement.power import power
+from vcmi_mapgen.core.reading.routes import route_map
 from vcmi_mapgen.corpus.priors import load_priors
 from vcmi_mapgen.vcmi.options import options_of, payload_of
 
@@ -185,3 +186,54 @@ def test_slice5_prison_roundtrip_guarded_and_priced(catalog: Catalog, settings: 
             ]
             assert any(lv >= 4 for lv in near), f"prison at {(o.x, o.y)} lacks adjacent L4+ guard"
     assert prisons >= 1
+
+
+@needs_stats
+def test_invariant_i3_directional_garrison_chokepoints(
+    catalog: Catalog, settings: Settings
+) -> None:
+    """Invariant I3: Garrison payloads round-trip through VCMI options, RouteMap treats
+    garrison entrances as passable at garrison guard strength (never impassable walls),
+    and both horizontal and vertical garrisons appear on generated maps."""
+    sample = Garrison((("griffin", 12),), guard_level=3, removable=False)
+    encoded = options_of(sample)
+    assert encoded == {"army": [{"type": "core:griffin", "amount": 12}], "removableUnits": False}
+    decoded = payload_of(encoded)
+    assert isinstance(decoded, Garrison)
+    assert decoded.creatures == (("griffin", 12),)
+    assert decoded.removable is False
+    if not gameplay_mined():
+        pytest.skip("gameplay stats not mined")
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    horiz = 0
+    vert = 0
+    for seed in (2, 3, 4):
+        pipe = Pipeline(catalog, 72)
+        for _name, step in build_steps(
+            priors, StepConfig(seed=seed, size=72, players=4, water_mode="none")
+        ):
+            _ = pipe.add_step(step)
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = pipe.run()
+        rm = route_map(catalog, state)
+        for o in state.objs:
+            ctx = catalog.context_of(o.kind)
+            if ctx not in (
+                PlacementContext.CHOKEPOINT_HORIZONTAL,
+                PlacementContext.CHOKEPOINT_VERTICAL,
+            ):
+                continue
+            assert isinstance(o.payload, Garrison)
+            assert o.payload.creatures
+            for (cx, cy), role in o.footprint.at(o.x, o.y):
+                if role.interactive:
+                    assert rm.open[o.level][cy][cx], f"garrison entrance {(cx, cy)} blocked"
+                    assert rm.guard[o.level][cy][cx] >= 2
+                elif role.blocks:
+                    assert not rm.open[o.level][cy][cx], f"garrison flank {(cx, cy)} open"
+            if ctx is PlacementContext.CHOKEPOINT_HORIZONTAL:
+                horiz += 1
+            else:
+                vert += 1
+    assert horiz >= 1
+    assert vert >= 1
