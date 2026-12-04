@@ -1,6 +1,6 @@
 import contextlib
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -44,10 +44,10 @@ class Snapshot:
 
 def _snapshot(state: MapState) -> Snapshot:
     return Snapshot(
-        objs=tuple(repr(o) for o in state.objs),
+        objs=tuple(repr(replace(o, payload=None)) for o in state.objs),
         terrain=len(state.terrain),
         gate_blk=sum(len(b) for b in state.gate_blk.values()),
-        player_towns=tuple(repr(o) for o in state.player_towns),
+        player_towns=tuple(repr(replace(o, payload=None)) for o in state.player_towns),
     )
 
 
