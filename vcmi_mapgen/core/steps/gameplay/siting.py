@@ -78,9 +78,17 @@ REPRICE = 12
 ARRIVALS = 3
 GOLD_FAMILY = mine_family(GOLD)
 CONTESTED_FAMILIES: frozenset[str] = frozenset(
-    {GOLD_FAMILY, PlacementContext.CONTESTED_VISITABLE, PlacementContext.GUARDED_PICKUP}
+    {
+        GOLD_FAMILY,
+        PlacementContext.CONTESTED_VISITABLE,
+        PlacementContext.GUARDED_PICKUP,
+        PlacementContext.GUARDED_RESCUE,
+    }
 )
-CONTESTED_MIN_GUARD: dict[str, int] = {PlacementContext.CONTESTED_VISITABLE: 2}
+CONTESTED_MIN_GUARD: dict[str, int] = {
+    PlacementContext.CONTESTED_VISITABLE: 2,
+    PlacementContext.GUARDED_RESCUE: 4,
+}
 PROMISED = {mine_family(r): r for r in BASIC_MINE_RES}
 
 

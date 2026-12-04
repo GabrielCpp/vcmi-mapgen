@@ -44,6 +44,7 @@ from vcmi_mapgen.core.model import (
     Payload,
     PlacedObject,
     PlacementRule,
+    Prison,
     Role,
     Tile,
     Town,
@@ -63,7 +64,7 @@ from vcmi_mapgen.core.placement.guards import (
     zoc_of,
 )
 from vcmi_mapgen.core.placement.place import web_dist
-from vcmi_mapgen.core.placement.power import dwelling_power, front_floor
+from vcmi_mapgen.core.placement.power import dwelling_power, front_floor, power
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import HEMMED_SHARE, TerrainStats
 
@@ -158,6 +159,8 @@ def payload_for(purpose: str) -> Payload | None:
         return Guard()
     if purpose == Purpose.TOWN:
         return Town()
+    if purpose == Purpose.HERO:
+        return Prison()
     return None
 
 
@@ -660,8 +663,10 @@ class ZoneSite:
         return tail
 
     def _dwelling_floor(self, obj: PlacedObject) -> float:
-        """The least strength the guard of a dwelling stands at: its week of creatures, priced
-        as a prize. 0 for any other object."""
+        """The least strength the guard of a dwelling or prison stands at, priced as a prize.
+        0 for any other object."""
+        if isinstance(obj.payload, Prison):
+            return front_floor(power(self.catalog, obj.kind, obj.payload))
         if obj.purpose != Purpose.DWELLING:
             return 0.0
         return front_floor(dwelling_power(self.catalog, obj.kind))

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Gift, MapState, PlacedObject, Quest, Reward, Scroll
+from vcmi_mapgen.core.model import Gift, MapState, PlacedObject, Prison, Quest, Reward, Scroll
 from vcmi_mapgen.core.placement.keeper import keeper_strength, own_need
 from vcmi_mapgen.core.placement.late import is_late
 from vcmi_mapgen.core.placement.power import BIG, hero_power, power, price
@@ -97,6 +97,8 @@ def _income(catalog: Catalog, o: PlacedObject, taken: set[int]) -> tuple[int, st
         return hero_power(catalog, payload.reward), EVENT
     if isinstance(payload, Reward):
         return hero_power(catalog, payload), BOX
+    if isinstance(payload, Prison):
+        return power(catalog, o.kind, payload), PLACE
     if (gain := catalog.hero_gain(o.kind)) > 0:
         return gain, PLACE
     if catalog.artifact_tier(o.kind) is not None or isinstance(payload, Scroll):

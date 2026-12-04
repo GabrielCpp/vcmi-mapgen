@@ -30,9 +30,11 @@ CONTEXT_VISITABLES: tuple[PlacementContext, ...] = (
     PlacementContext.CONTESTED_VISITABLE,
     PlacementContext.MARITIME_SUPPORT,
     PlacementContext.GUARDED_PICKUP,
+    PlacementContext.GUARDED_RESCUE,
 )
 
 MARITIME_RATE_BOOST = 4.5
+RESCUE_RATE_BOOST = 2.0
 
 RANKS: tuple[str, ...] = (
     Purpose.TOWN,
@@ -116,6 +118,8 @@ class ContextRateRule:
                 total += area * count / st.tiles
         if self.context is PlacementContext.MARITIME_SUPPORT:
             total *= MARITIME_RATE_BOOST
+        elif self.context is PlacementContext.GUARDED_RESCUE:
+            total *= RESCUE_RATE_BOOST
         return total
 
     def draw(self, rng: random.Random, mean: float, _scale: float, /) -> int:

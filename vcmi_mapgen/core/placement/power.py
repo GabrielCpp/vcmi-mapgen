@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Joiner, Payload, Reward, Scroll
+from vcmi_mapgen.core.model import Joiner, Payload, Prison, Reward, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 
 ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
@@ -14,6 +14,7 @@ ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
 }
 SCROLL_POWER: Mapping[int, int] = {4: ARTIFACT_POWER["major"], 5: ARTIFACT_POWER["relic"]}
 EXPERIENCE_WEIGHT = 1.2
+PRISON_BASE = 2500
 POINT_POWER = 1500
 SPELL_POWER = 500
 FREE_BELOW = 1000
@@ -58,6 +59,8 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
         return round(payload.gold + stacks) + hero_power(catalog, payload)
     if isinstance(payload, Scroll):
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
+    if isinstance(payload, Prison):
+        return PRISON_BASE + round(EXPERIENCE_WEIGHT * payload.experience)
     if payload is None and catalog.can_roll_late(kind):
         return catalog.hero_gain(kind)
     return 0

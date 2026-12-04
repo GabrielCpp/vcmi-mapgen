@@ -35,6 +35,7 @@ ACTIVE_CONTEXTS: frozenset[PlacementContext] = frozenset(
         PlacementContext.MARITIME_SUPPORT,
         PlacementContext.KEY_BARRIER,
         PlacementContext.QUEST_GIVER,
+        PlacementContext.GUARDED_RESCUE,
         PlacementContext.TWO_WAY_PORTAL,
         PlacementContext.GRAIL,
         PlacementContext.GUARDED_PICKUP,

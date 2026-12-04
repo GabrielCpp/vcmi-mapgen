@@ -11,9 +11,12 @@ from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.conftest import gameplay_mined, vegetation_mined
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
+from vcmi_mapgen.core.model import Prison
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.context import MapConditions
+from vcmi_mapgen.core.placement.power import power
 from vcmi_mapgen.corpus.priors import load_priors
+from vcmi_mapgen.vcmi.options import options_of, payload_of
 
 needs_stats = pytest.mark.skipif(not vegetation_mined(), reason="data/pp stats not mined")
 
@@ -142,3 +145,43 @@ def test_invariant_i9_random_monsters_and_late_roll_pickups(
     assert tier_guards >= 1
     assert fixed_guards >= 1
     assert open_multi >= 1
+
+
+@needs_stats
+def test_slice5_prison_roundtrip_guarded_and_priced(catalog: Catalog, settings: Settings) -> None:
+    """Prison payloads round-trip through VCMI options, price positive hero power, and every
+    placed prison stands with an adjacent L4+ guard covering its visit tile."""
+    encoded = options_of(Prison(5000))
+    assert encoded == {"experience": 5000, "gender": -1}
+    assert payload_of(encoded) == Prison(5000)
+    assert power(catalog, "avxprsn0", Prison(5000)) == 8500
+    if not gameplay_mined():
+        pytest.skip("gameplay stats not mined")
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    prisons = 0
+    for seed in (1, 5, 7, 11, 13):
+        pipe = Pipeline(catalog, 72)
+        for _name, step in build_steps(
+            priors, StepConfig(seed=seed, size=72, players=2, water_mode="none")
+        ):
+            _ = pipe.add_step(step)
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = pipe.run()
+        guards = [
+            (o.level, o.x, o.y, catalog.creature_level(o.kind) or 0)
+            for o in state.objs
+            if catalog.context_of(o.kind)
+            in (PlacementContext.EXACT_FLOOR_GUARD, PlacementContext.TIER_GUARD)
+        ]
+        for o in state.objs:
+            if catalog.context_of(o.kind) is not PlacementContext.GUARDED_RESCUE:
+                continue
+            prisons += 1
+            assert isinstance(o.payload, Prison)
+            near = [
+                lv
+                for glv, gx, gy, lv in guards
+                if glv == o.level and max(abs(gx - o.x), abs(gy - o.y)) <= 1
+            ]
+            assert any(lv >= 4 for lv in near), f"prison at {(o.x, o.y)} lacks adjacent L4+ guard"
+    assert prisons >= 1

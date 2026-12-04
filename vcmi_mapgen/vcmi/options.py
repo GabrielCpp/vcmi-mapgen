@@ -26,6 +26,7 @@ from vcmi_mapgen.core.model import (
     Keeper,
     Payload,
     Pile,
+    Prison,
     Quest,
     Reward,
     Scroll,
@@ -311,6 +312,16 @@ def _scrolled(scroll: Scroll) -> dict[str, JsonValue]:
     return {"spell": scroll.spell, **guarded}
 
 
+def _structure_options(payload: Town | Dwelling | Prison) -> dict[str, JsonValue]:
+    match payload:
+        case Town():
+            return _town(payload)
+        case Dwelling(town=(x, y, level)):
+            return {FOLLOWS: [x, y, level]}
+        case Prison(experience=experience):
+            return {"experience": experience, "gender": -1}
+
+
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
@@ -327,10 +338,8 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             return _carried(payload)
         case Quest() | Gift():
             return _seat_options(payload)
-        case Town():
-            return _town(payload)
-        case Dwelling(town=(x, y, level)):
-            return {FOLLOWS: [x, y, level]}
+        case Town() | Dwelling() | Prison():
+            return _structure_options(payload)
         case None:
             return None
 
@@ -453,9 +462,15 @@ def _dwelling_of(raw: JsonValue) -> Dwelling | None:
     return None
 
 
-def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | None:
+def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | Prison | None:
     if "events" in options:
         return _town_of(options)
+    if (
+        "experience" in options
+        and isinstance(exp := options.get("experience"), int)
+        and "gender" in options
+    ):
+        return Prison(exp)
     return _dwelling_of(options.get(FOLLOWS))
 
 

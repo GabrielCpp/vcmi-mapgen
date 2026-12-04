@@ -108,4 +108,13 @@ class Dwelling:
     town: tuple[int, int, int]
 
 
-type Payload = Guard | Joiner | Pile | Keeper | Reward | Quest | Gift | Scroll | Town | Dwelling
+@dataclass(frozen=True, slots=True)
+class Prison:
+    """A prison holding a random unowned hero starting at `experience`."""
+
+    experience: int = 5000
+
+
+type Payload = (
+    Guard | Joiner | Pile | Keeper | Reward | Quest | Gift | Scroll | Town | Dwelling | Prison
+)
