@@ -34,7 +34,9 @@ from vcmi_mapgen.core.reading.families import (
 )
 from vcmi_mapgen.core.reading.mines import MapMeasure
 from vcmi_mapgen.core.steps.gameplay.bands import BandPlan, Slot, slot_order, stretched
+from vcmi_mapgen.core.steps.gameplay.exclusion import HardRadiusExclusion, SpacingRule
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
+from vcmi_mapgen.core.steps.gameplay.kind_pool import KindPool
 from vcmi_mapgen.core.steps.gameplay.pick import Picker
 from vcmi_mapgen.core.steps.gameplay.quota import (
     CONTEXT_VISITABLES,
@@ -49,7 +51,6 @@ from vcmi_mapgen.core.steps.gameplay.quota import (
 )
 from vcmi_mapgen.core.steps.gameplay.reach import Reach
 from vcmi_mapgen.core.steps.gameplay.result import Shortfall, SlotRanking
-from vcmi_mapgen.core.steps.gameplay.roster import roster
 from vcmi_mapgen.core.steps.gameplay.siting import (
     GOLD_FAMILY,
     Siting,
@@ -133,6 +134,7 @@ class Placement:
     effort: EffortPriors
     demand: Demand
     rng: random.Random
+    spacing_rules: tuple[SpacingRule, ...] = ()
 
     def plan(
         self,
@@ -239,12 +241,29 @@ class Placement:
         siting.held.extend((f, o, 0) for f, o in stood)
         picker.see(o for _f, o in stood)
         rest = slot_order([*rest, *self._pairs(plan, len(new), len(stood), price())], RANKS)
-        rest, counts = roster(picker, self.sites, rest, self.rng)
-        siting.spacing = SpotWeight(self.demand.spacing, counts, self.demand.land)
+        pool = KindPool.build(picker, self.sites, rest, self.rng)
+        spot_weight = SpotWeight(self.demand.spacing, pool.expected_counts, self.demand.land)
+        exclusion = HardRadiusExclusion(
+            spot_weight,
+            lambda kind, _n: pool.expected(kind, len(picker.stood.get(kind, ()))),
+        )
+        siting.spacing = spot_weight
+        siting.exclusion = exclusion
+        siting.pool = pool
         shares = self._cap(siting, rest)
-        placed += place_slots(siting, rest, rank, price)
+        for rule in self.spacing_rules:
+            rule.arm(exclusion)
+        try:
+            placed += place_slots(siting, rest, rank, price)
+        finally:
+            for rule in self.spacing_rules:
+                rule.disarm()
         self._report(siting, shares)
-        short = Shortfall(Counter(s.family for s in [*towns, *rest]), placed)
+        short = Shortfall(
+            Counter(s.family for s in [*towns, *rest]),
+            placed,
+            dict(siting.spacing_shortfall),
+        )
         return short, tuple(siting.ranking)
 
     def _cap(self, siting: Siting, rest: Sequence[Slot]) -> dict[str, int]:

@@ -16,6 +16,8 @@ from vcmi_mapgen.core.priors.spacing import SpacingFit, SpacingPriors
 from vcmi_mapgen.core.reading.families import dwelling_family, family_purpose, mine_family
 from vcmi_mapgen.core.reading.repeats import Kind, Spot, kind_key
 from vcmi_mapgen.core.steps.gameplay.bands import Slot
+from vcmi_mapgen.core.steps.gameplay.exclusion import HardRadiusExclusion, SpacingRule
+from vcmi_mapgen.core.steps.gameplay.kind_pool import KindPool
 from vcmi_mapgen.core.steps.gameplay.pick import Pick, Picker
 from vcmi_mapgen.core.steps.gameplay.reach import Reach
 from vcmi_mapgen.core.steps.gameplay.siting import (
@@ -397,3 +399,67 @@ def test_an_uncrowded_open_zone_beats_a_crowded_sided_spot_beside_a_copy(
         assert stood is not None
         zids.add(siting.ranking[i].groups[stood.group].zid)
     assert zids == {1, 2}
+
+
+def test_hard_exclusion_refuses_stacking_when_no_legal_tile_remains(
+    catalog: Catalog,
+) -> None:
+    size = 30
+    grid = [[int(Terrain.SNOW)] * size for _ in range(size)]
+    spacing = SpacingRule(catalog, 0)
+    lf = LevelField.build(0, grid, [], rules=(spacing,))
+    ts = frozenset((x, y) for x in range(4, 24) for y in range(4, 24))
+    site = ZoneSite(
+        catalog, 1, SiteZone("snow", _ST, ts, frozenset(), frozenset({(4, 4)}), ts, ts), lf, 3
+    )
+    kind: Kind = ("waterWheel", "waterWheel")
+    fit = SpacingFit("gamma", (3.0, 0.5), 100, 0.776, 2.0, 4.777, 0.0, 0.5)
+    law = SpotWeight(SpacingPriors({"waterWheel:waterWheel": fit}), {kind: 2}, {0: 4000})
+    rule = HardRadiusExclusion(law, lambda _k, n: float(max(2, n + 1)))
+    spacing.arm(rule)
+    picker = Picker(catalog, random.Random(0))
+    fam = mine_family("waterWheel")
+    pool = KindPool.build(
+        picker, [site], [Slot(fam), Slot(fam), Slot(Purpose.BONUS_TEMP)], random.Random(0)
+    )
+    siting = Siting([site], picker, lambda d: d, random.Random(0), Reach(0))
+    siting.spacing = law
+    siting.exclusion = rule
+    siting.pool = pool
+    siting.price([])
+    assert siting.stand(Slot(fam)) is not None
+    assert siting.stand(Slot(fam)) is None
+    assert siting.stand(Slot(Purpose.BONUS_TEMP)) is not None
+    assert siting.stand(Slot(fam)) is None
+    assert siting.ranking[-1].stood is None
+    assert siting.spacing_shortfall[fam] == 2
+
+
+def test_kind_pool_substitutes_sibling_kind_when_first_kind_exhausts_spacing(
+    catalog: Catalog,
+) -> None:
+    size = 30
+    grid = [[int(Terrain.GRASS)] * size for _ in range(size)]
+    spacing = SpacingRule(catalog, 0)
+    lf = LevelField.build(0, grid, [], rules=(spacing,))
+    ts = frozenset((x, y) for x in range(4, 24) for y in range(4, 24))
+    site = ZoneSite(
+        catalog, 1, SiteZone("grass", _ST, ts, frozenset(), frozenset({(4, 4)}), ts, ts), lf, 3
+    )
+    fit = SpacingFit("gamma", (3.0, 0.5), 100, 0.8, 2.0, 5.0, 0.0, 0.5)
+    priors = SpacingPriors(pools={Purpose.BONUS_TEMP: fit})
+    picker = Picker(catalog, random.Random(0))
+    slots = [Slot(Purpose.BONUS_TEMP)] * 3
+    pool = KindPool.build(picker, [site], slots, random.Random(0))
+    law = SpotWeight(priors, pool.expected_counts, {0: 5000})
+    rule = HardRadiusExclusion(law, lambda k, _n: pool.expected(k, len(picker.stood.get(k, ()))))
+    spacing.arm(rule)
+    siting = Siting([site], picker, lambda d: d, random.Random(0), Reach(0))
+    siting.spacing = law
+    siting.exclusion = rule
+    siting.pool = pool
+    siting.price([])
+    placed = [siting.stand(s) for s in slots]
+    assert all(p is not None for p in placed)
+    kinds = {catalog.identity_of(p[1].kind).type for p in placed if p is not None}
+    assert len(kinds) == 3

@@ -1,5 +1,6 @@
 import contextlib
 import io
+import math
 from dataclasses import dataclass, replace
 
 import pytest
@@ -11,6 +12,7 @@ from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.footprint import anchored_cells, interactive_cells
 from vcmi_mapgen.core.placement.guards import guard_spaced, guard_zoc
 from vcmi_mapgen.core.priors.bundle import Priors
+from vcmi_mapgen.core.reading.repeats import REPEATED, SIDE, kind_of
 from vcmi_mapgen.core.steps import (
     GameplayStep,
     GatedStep,
@@ -21,6 +23,7 @@ from vcmi_mapgen.core.steps import (
     TreasureStep,
     VegetationStep,
 )
+from vcmi_mapgen.core.steps.gameplay.result import GameplayResult
 from vcmi_mapgen.core.steps.terrain_gen.coastline import NoiseForm
 from vcmi_mapgen.core.steps.terrain_gen.model import TerrainOptions
 from vcmi_mapgen.core.steps.terrain_gen.places import PlacesTerrain
@@ -248,3 +251,32 @@ def test_every_guard_is_a_named_stack_with_a_count(pipeline_run: PipelineRun) ->
         else:
             assert o.payload.count >= 1, o
             assert pipeline_run.catalog.creature_level(o.kind) is not None, o
+
+
+def test_spaced_gameplay_pass_commits_no_crowded_or_adjacent_duplicates(
+    pipeline_run: PipelineRun,
+) -> None:
+    ranking = pipeline_run.ctx.require(GameplayResult).ranking
+    crowded = [
+        (d.order, d.family)
+        for d in ranking
+        if d.stood is not None
+        and "crowded" in d.keys
+        and (step := next((g for g in d.groups if g.index == d.stood.group), None)) is not None
+        and dict(zip(d.keys, step.values, strict=True)).get("crowded")
+    ]
+    assert crowded == []
+    catalog = pipeline_run.catalog
+    by_key: dict[tuple[int, str | None, str | None], list[PlacedObject]] = {}
+    for o in pipeline_run.added_by("gameplay"):
+        if o.purpose in REPEATED:
+            k = kind_of(catalog.identity_of(o.kind))
+            by_key.setdefault((o.level, k[0], k[1]), []).append(o)
+    too_close = [
+        (key, (a.x, a.y), (b.x, b.y))
+        for key, objs in by_key.items()
+        for i, a in enumerate(objs)
+        for b in objs[i + 1 :]
+        if math.hypot(a.x - b.x, a.y - b.y) < SIDE
+    ]
+    assert too_close == []

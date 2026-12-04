@@ -64,6 +64,7 @@ from vcmi_mapgen.core.steps.gameplay.allocate import (
     site_variants,
 )
 from vcmi_mapgen.core.steps.gameplay.economy import tie_dwellings
+from vcmi_mapgen.core.steps.gameplay.exclusion import SpacingRule
 from vcmi_mapgen.core.steps.gameplay.gate_pairs import place_gate_pairs
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
 from vcmi_mapgen.core.steps.gameplay.homes import player_towns
@@ -202,6 +203,7 @@ class GameplayStep(PipelineStep):
         self._homes: dict[tuple[int, int], PlacedObject] = {}
         self._moved: list[PlacedObject] = []
         self._ways: dict[int, WayRule] = {}
+        self._spacing: dict[int, SpacingRule] = {}
         self._content = ContentPlan()
         self._accents = Accents()
         self._loot = LootZones()
@@ -341,7 +343,14 @@ class GameplayStep(PipelineStep):
             objs = [o for o in view.objs if families.family(catalog, o) is not None]
             return player_maps(catalog, unguarded(catalog, view, objs), toll)
 
-        placement = Placement(catalog, sites, self.priors.effort, demand, rng)
+        placement = Placement(
+            catalog,
+            sites,
+            self.priors.effort,
+            demand,
+            rng,
+            spacing_rules=tuple(self._spacing[lv] for lv in sorted(self._spacing)),
+        )
         sea = [o for _level, pl in sorted(self._plan.levels.items()) for o in pl.sea]
         plan = placement.plan(homes, sea, price())
         has_water = any(Terrain.WATER in row for grid in self._grids.values() for row in grid)
@@ -484,11 +493,17 @@ class GameplayStep(PipelineStep):
     ) -> SiteIndex:
         self._starts[level] = StartRoomRule(map_state, level)
         self._ways[level] = WayRule()
+        self._spacing[level] = SpacingRule(catalog, level)
         lf = LevelField.build(
             level,
             self._grids[level],
             [o for o in map_state.objs if o.level == level],
-            rules=(self._starts[level], self._ways[level], KeepOutRule(self._loot_tiles(level))),
+            rules=(
+                self._starts[level],
+                self._ways[level],
+                KeepOutRule(self._loot_tiles(level)),
+                self._spacing[level],
+            ),
         )
         idx = SiteIndex(lf)
         stacks = Stacks.of(self.priors, self.seed)

@@ -161,6 +161,8 @@ class CoverIndex:
         rules: Sequence[PlacementRule] = (),
     ) -> None:
         self._at: dict[Tile, list[Cover]] = {}
+        self._objs: dict[int, PlacedObject] = {}
+        self._version: int = 0
         self._claimed: set[Tile] = set(claims)
         self._log: list[PlacedObject | frozenset[Tile] | _Lifted] = []
         self._rules: tuple[PlacementRule, ...] = tuple(rules)
@@ -170,6 +172,14 @@ class CoverIndex:
     @property
     def claims(self) -> AbstractSet[Tile]:
         return self._claimed
+
+    @property
+    def version(self) -> int:
+        return self._version
+
+    @property
+    def objs(self) -> tuple[PlacedObject, ...]:
+        return tuple(self._objs.values())
 
     def covers_at(self, tile: Tile) -> Sequence[Cover]:
         return self._at.get(tile, ())
@@ -183,10 +193,16 @@ class CoverIndex:
         self._log.append(_Lifted(obj))
 
     def _put(self, obj: PlacedObject) -> None:
+        if obj.purpose:
+            self._objs[id(obj)] = obj
+            self._version += 1
         for tile, role in footprint(obj):
             self._at.setdefault(tile, []).append(Cover(obj, role))
 
     def _drop(self, obj: PlacedObject) -> None:
+        if obj.purpose:
+            _ = self._objs.pop(id(obj), None)
+            self._version += 1
         for tile, _role in footprint(obj):
             kept = [c for c in self._at[tile] if c.obj is not obj]
             if kept:

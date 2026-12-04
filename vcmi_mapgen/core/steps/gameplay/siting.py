@@ -59,7 +59,13 @@ from vcmi_mapgen.core.reading.routes import Spot
 from vcmi_mapgen.core.reading.supply import NEAR
 from vcmi_mapgen.core.steps.gameplay.allocate import keeps_even, promised_guard
 from vcmi_mapgen.core.steps.gameplay.bands import Slot
+from vcmi_mapgen.core.steps.gameplay.exclusion import (
+    NO_OP_EXCLUSION,
+    ExclusionRule,
+    spacing_purpose,
+)
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
+from vcmi_mapgen.core.steps.gameplay.kind_pool import KindPool
 from vcmi_mapgen.core.steps.gameplay.pick import Pick, Picker
 from vcmi_mapgen.core.steps.gameplay.reach import SLACK, Bands, Reach
 from vcmi_mapgen.core.steps.gameplay.result import (
@@ -90,14 +96,6 @@ CONTESTED_MIN_GUARD: dict[str, int] = {
     PlacementContext.GUARDED_RESCUE: 4,
 }
 PROMISED = {mine_family(r): r for r in BASIC_MINE_RES}
-
-
-def _spacing_purpose(purpose: str) -> str:
-    try:
-        _ = PlacementContext(purpose)
-    except ValueError:
-        return purpose
-    return Purpose.BONUS_TEMP
 
 
 type Days = tuple[int | None, ...]
@@ -252,6 +250,10 @@ class Siting:
         default_factory=dict[int, tuple[NDArray[np.bool_], Codes, Codes]]
     )
     spacing: SpotWeight | None = None
+    exclusion: ExclusionRule = NO_OP_EXCLUSION
+    pool: KindPool | None = None
+    spacing_shortfall: Counter[str] = field(default_factory=Counter[str])
+    _excluded_any: bool = False
     _kind: Kind | None = None
     _offers: dict[tuple[str, Kind, int], bool] = field(
         default_factory=dict[tuple[str, Kind, int], bool]
@@ -303,13 +305,46 @@ class Siting:
         snug for its size, then for a spot with one closed side, then for any spot in the open.
         It then gives way to a smaller object of the same family, which looks for the same
         spots in the same order. A large object, and any object in the open, tries the most
-        open ground of a group first. Every object tries every group in rank order. None when no
-        site takes any, and nothing stands."""
+        open ground of a group first. Every object tries every group in rank order. When a
+        live kind pool is attached and the slot has no pre-chosen kind, an exhausted kind is
+        retired and another kind from the same family is drawn. None when no site takes any,
+        and nothing stands."""
         purpose = family_purpose(slot.family)
         floor = CONTESTED_MIN_GUARD.get(slot.family, 0)
         guard = min(max(self.draws.draw(self.rng, slot.family), floor), self._top())
+        if slot.kind is None and self.pool is not None and self.pool.is_spaced(slot.family):
+            return self._stand_from_pool(slot, purpose, guard)
+        stood = self._attempt(slot, purpose, guard)
+        if stood is None and self._excluded_any:
+            self.spacing_shortfall[slot.family] += 1
+        self.record(slot, guard, self._stood)
+        return stood
+
+    def _stand_from_pool(
+        self, slot: Slot, purpose: str, guard: int
+    ) -> tuple[str, PlacedObject] | None:
+        assert self.pool is not None
         self._first_view = self._last_view = self._stood = None
         self._walk, self._ranked = ((), 0), ()
+        excluded_any = False
+        tried = slot
+        while (kind := self.pool.draw(slot.family)) is not None:
+            tried = replace(slot, kind=kind)
+            stood = self._attempt(tried, purpose, guard)
+            if stood is not None:
+                self.record(tried, guard, self._stood)
+                return stood
+            excluded_any = excluded_any or self._excluded_any
+            self.pool.exhaust(slot.family, kind, by_spacing=self._excluded_any)
+        if excluded_any or self.pool.spacing_exhausted(slot.family):
+            self.spacing_shortfall[slot.family] += 1
+        self.record(tried, guard, self._stood)
+        return None
+
+    def _attempt(self, slot: Slot, purpose: str, guard: int) -> tuple[str, PlacedObject] | None:
+        self._first_view = self._last_view = self._stood = None
+        self._walk, self._ranked = ((), 0), ()
+        self._excluded_any = False
         stood = self._stand_drawn(slot, purpose, guard)
         if stood is None and self._capping(purpose, slot.family):
             self._lax = True
@@ -318,8 +353,10 @@ class Siting:
             finally:
                 self._lax = False
             self.overflow += stood is not None
-        self.record(slot, guard, self._stood)
         return stood
+
+    def _count_for(self, kind: Kind, stood: int) -> float | None:
+        return None if self.pool is None else self.pool.expected(kind, stood)
 
     def record(self, slot: Slot, guard: int, stood: Stood | None) -> None:
         """Append the ranking of ``slot``: the tiles of the group it stood in, or of the first
@@ -632,11 +669,13 @@ class Siting:
             names = ("spread", "arrival", "target")
             if slot.kind is not None and self.spacing is not None:
                 spaced = True
+                copies = self.picker.stood.get(slot.kind, ())
                 weight, tight = self.spacing.spots(
                     slot.kind,
-                    _spacing_purpose(purpose),
+                    spacing_purpose(purpose),
                     self._cells_of(tiles),
-                    self.picker.stood.get(slot.kind, ()),
+                    copies,
+                    count=self._count_for(slot.kind, len(copies)),
                 )
                 key = np.log(np.maximum(r, np.finfo(np.float64).tiny)) / weight
                 crowded, shown = tight.astype(np.int64), (weight * 1000).astype(np.int64)
@@ -719,7 +758,11 @@ class Siting:
         if slot.kind is not None and self.spacing is not None:
             copies = self.picker.stood.get(slot.kind, ())
             weight, crowded = self.spacing.spots(
-                slot.kind, _spacing_purpose(purpose), cells, copies
+                slot.kind,
+                spacing_purpose(purpose),
+                cells,
+                copies,
+                count=self._count_for(slot.kind, len(copies)),
             )
         tier = crowded.astype(np.int64) * (BANDS + 1) + off
         key = np.log(np.maximum(r, np.finfo(np.float64).tiny)) / weight
@@ -748,7 +791,8 @@ class Siting:
         return self._cells
 
     def _open(self, slot: Slot, purpose: str, tiles: Tiles) -> NDArray[np.bool_]:
-        """Per tile, whether its site offers the slot's kind and, while capping, is not full."""
+        """Per tile, whether its site offers the slot's kind, is not full while capping, and is
+        admitted by the spacing exclusion rule."""
         capping = self._capping(purpose, slot.family)
         coastal_only = slot.family == PlacementContext.MARITIME_SUPPORT
         site_ok = np.ones(len(self.sites), dtype=np.bool_)
@@ -759,7 +803,16 @@ class Siting:
                 site_ok[i] = False
             elif slot.kind is not None:
                 site_ok[i] = self._offers_kind(slot, i, site)
-        return site_ok[tiles.site]
+        ok = site_ok[tiles.site]
+        if slot.kind is not None:
+            copies = self.picker.stood.get(slot.kind, ())
+            admitted = self.exclusion.admits_cells(
+                slot.kind, purpose, self._cells_of(tiles), copies
+            )
+            if np.any(ok & ~admitted):
+                self._excluded_any = True
+            ok = ok & admitted
+        return ok
 
     def _offers_kind(self, slot: Slot, i: int, site: ZoneSite) -> bool:
         assert slot.kind is not None

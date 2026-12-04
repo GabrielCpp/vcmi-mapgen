@@ -29,17 +29,22 @@ class TownsIndex:
 
 @dataclass(frozen=True, slots=True)
 class Shortfall:
-    """Per family, the objects the plan asked for and the objects that stood."""
+    """Per family, the objects the plan asked for, the objects that stood, and the count
+    refused after spacing exclusion emptied every legal spot."""
 
     wanted: Mapping[str, int]
     placed: Mapping[str, int]
+    spacing_exhausted: Mapping[str, int] = field(default_factory=dict[str, int])
 
     def lines(self) -> list[str]:
-        return [
-            f"{f}: {self.placed.get(f, 0)}/{n}"
-            for f, n in sorted(self.wanted.items())
-            if self.placed.get(f, 0) < n
-        ]
+        out: list[str] = []
+        for f, n in sorted(self.wanted.items()):
+            got = self.placed.get(f, 0)
+            if got < n:
+                spaced = self.spacing_exhausted.get(f, 0)
+                note = f" ({spaced} spacing_exhausted)" if spaced else ""
+                out.append(f"{f}: {got}/{n}{note}")
+        return out
 
 
 RANKED_KEEP = 10

@@ -69,3 +69,11 @@ def test_a_spot_beside_a_copy_is_crowded_and_a_far_one_is_not() -> None:
     at = np.array([(0, 51, 50), (0, 90, 50), (0, 5000, 50)], dtype=np.int64)
     _weight, crowded = spread.spots(KIND, "BONUS", at, [(0, 50, 50)])
     assert crowded.tolist() == [True, False, False]
+
+
+def test_hard_radius_uses_p10_with_six_tile_floor_outside_dwellings() -> None:
+    tight = _fit("gamma", (3.0, 0.5))
+    spread = SpotWeight(SpacingPriors({KEY: tight}), {KIND: 20}, {0: 100})
+    assert spread.hard_radius(KIND, "MINE", 20.0) == 6.0
+    assert spread.hard_radius(KIND, "DWELLING", 20.0) < 6.0
+    assert spread.hard_radius(KIND, "MINE", 1.0) == 0.0

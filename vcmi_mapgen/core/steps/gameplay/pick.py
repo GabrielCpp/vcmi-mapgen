@@ -1,5 +1,5 @@
 """Which object of a family stands on a site's terrain: each sprite is drawn in proportion to its
-corpus count on that terrain. The roster names the kind of a spaced slot first, and the picker
+corpus count on that terrain. The kind pool names the kind of a spaced slot, and the picker
 then draws only a sprite of that kind. A town's creatures come only from a random
 dwelling, which takes the faction of the town nearest in hero-days, so only a dwelling of
 neutral creatures stands fixed."""

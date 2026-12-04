@@ -18,8 +18,8 @@ from vcmi_mapgen.core.reading.repeats import Kind
 @dataclass(frozen=True, slots=True)
 class Slot:
     """One object to place: its family, the player and band it serves, its target effort in
-    days, and the kind the roster drew for it. A map without players leaves the player, band
-    and target None, and a slot the roster leaves out has no kind."""
+    days, and the kind drawn for it. A map without players leaves the player, band and target
+    None, and a slot drawn live from the kind pool starts with no kind."""
 
     family: str
     player: int | None = None
