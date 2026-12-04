@@ -18,6 +18,56 @@ exactly this many in a compact 2x2 square. Anything smaller, and every narrow fo
 shape, merges into its dominant land neighbour. Hardcoded, not mined."""
 
 _NB4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+_NB8 = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
+
+
+def _rock_pinches(ids: list[list[int]]) -> list[Tile]:
+    """Rock tiles whose 8-neighbourhood forms an opposing-side pinch (two non-rock corners
+    across an interior rock tile, or a straight rock edge with a non-rock notch on the
+    opposite side) that no H3 rock border sprite can draw seamlessly."""
+    grid = np.array(ids, dtype=np.int64)
+    is_rock: NDArray[np.bool_] = np.equal(grid, int(Terrain.ROCK))
+    if not bool(np.any(is_rock)):
+        return []
+    pad: NDArray[np.bool_] = np.pad(is_rock, 1, constant_values=True)
+    nw, n, ne = pad[:-2, :-2], pad[:-2, 1:-1], pad[:-2, 2:]
+    w, e = pad[1:-1, :-2], pad[1:-1, 2:]
+    sw, s, se = pad[2:, :-2], pad[2:, 1:-1], pad[2:, 2:]
+    nn, ns, nw_, ne_ = (
+        np.logical_not(n),
+        np.logical_not(s),
+        np.logical_not(w),
+        np.logical_not(e),
+    )
+    cnw, cne, csw, cse = (
+        np.logical_not(nw),
+        np.logical_not(ne),
+        np.logical_not(sw),
+        np.logical_not(se),
+    )
+    diag_open = (
+        cnw.astype(np.int64) + cne.astype(np.int64) + csw.astype(np.int64) + cse.astype(np.int64)
+    )
+    all4 = np.logical_and(np.logical_and(n, s), np.logical_and(w, e))
+    p_diag = np.logical_and(all4, np.greater(diag_open, 1))
+    p_n = np.logical_and(
+        np.logical_and(nn, np.logical_and(w, np.logical_and(e, s))), np.logical_or(csw, cse)
+    )
+    p_s = np.logical_and(
+        np.logical_and(ns, np.logical_and(w, np.logical_and(e, n))), np.logical_or(cnw, cne)
+    )
+    p_w = np.logical_and(
+        np.logical_and(nw_, np.logical_and(n, np.logical_and(s, e))), np.logical_or(cne, cse)
+    )
+    p_e = np.logical_and(
+        np.logical_and(ne_, np.logical_and(n, np.logical_and(s, w))), np.logical_or(cnw, csw)
+    )
+    pinch = np.logical_or(
+        p_diag,
+        np.logical_or(np.logical_or(p_n, p_s), np.logical_or(p_w, p_e)),
+    )
+    ys, xs = np.nonzero(np.logical_and(is_rock, pinch))
+    return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
 
 
 def _thin_tiles(ids: list[list[int]], thin_drawable: Collection[int]) -> list[Tile]:
@@ -89,13 +139,15 @@ class _Despeckler:
                 cid += 1
         return comps
 
-    def dominant_neighbour(self, tiles: list[Tile], t: int) -> int | None:
+    def dominant_neighbour(
+        self, tiles: list[Tile], t: int, steps: tuple[Tile, ...] = _NB4
+    ) -> int | None:
         ids = self.ids
         H, W = len(ids), len(ids[0])
         nbr_land: collections.Counter[int] = collections.Counter()
         nbr_all: collections.Counter[int] = collections.Counter()
         for x, y in tiles:
-            for dx, dy in _NB4:
+            for dx, dy in steps:
                 nx, ny = x + dx, y + dy
                 if 0 <= nx < W and 0 <= ny < H and ids[ny][nx] != t:
                     nbr_all[ids[ny][nx]] += 1
@@ -129,6 +181,47 @@ class _Despeckler:
                 changed = True
         return changed
 
+    def _pinch_bridge(self, x: int, y: int) -> Tile | None:
+        ids = self.ids
+        H, W = len(ids), len(ids[0])
+        rock = int(Terrain.ROCK)
+        for dx, dy, ox, oy in (
+            (-1, -1, 0, -1),
+            (1, -1, 0, -1),
+            (-1, 1, 0, 1),
+            (1, 1, 0, 1),
+        ):
+            cx, cy = x + dx, y + dy
+            bx, by = x + ox, y + oy
+            if (
+                0 <= cx < W
+                and 0 <= cy < H
+                and ids[cy][cx] != rock
+                and 0 <= bx < W
+                and 0 <= by < H
+                and ids[by][bx] == rock
+                and (bx, by) not in self.protect
+            ):
+                return (bx, by)
+        return None
+
+    def erode_rock_pinches(self) -> bool:
+        changed = False
+        for x, y in _rock_pinches(self.ids):
+            if (x, y) in self.protect:
+                continue
+            t = self.ids[y][x]
+            newt = self.dominant_neighbour([(x, y)], t, _NB4)
+            if newt is None:
+                newt = self.dominant_neighbour([(x, y)], t, _NB8)
+                bridge = self._pinch_bridge(x, y)
+                if newt is not None and bridge is not None:
+                    self.ids[bridge[1]][bridge[0]] = newt
+            if newt is not None:
+                self.ids[y][x] = newt
+                changed = True
+        return changed
+
 
 def despeckle(
     ids: list[list[int]],
@@ -136,18 +229,20 @@ def despeckle(
     protect: Collection[Tile] = (),
     min_patch: int = MIN_TERRAIN_PATCH,
 ) -> list[list[Terrain]]:
-    """Reassign every connected same-terrain patch failing ``keep_patch``, and every tile
-    outside ``thin_drawable`` in no 2x2 same-terrain square, to the land terrain it borders
-    most. Water or rock takes it only when no land borders it, so a sliver enclosed by
-    barriers becomes barrier. It repeats until no small patch or thin tile remains, since a
-    merge can expose new ones. ``protect`` tiles are never merged: an underground tunnel can
-    flank rock on both long sides, and a short stretch of it would otherwise out-vote to rock
-    and sever a connection the generator built on purpose."""
+    """Reassign every connected same-terrain patch failing ``keep_patch``, every tile
+    outside ``thin_drawable`` in no 2x2 same-terrain square, and every rock pinch with no
+    seamless border sprite to the land terrain it borders most. Water or rock takes it only
+    when no land borders it, so a sliver enclosed by barriers becomes barrier. It repeats
+    until no small patch, thin tile, or rock pinch remains, since a merge can expose new
+    ones. ``protect`` tiles are never merged: an underground tunnel can flank rock on both
+    long sides, and a short stretch of it would otherwise out-vote to rock and sever a
+    connection the generator built on purpose."""
     work = [row[:] for row in ids]
     despeckler = _Despeckler(work, frozenset(int(t) for t in thin_drawable), min_patch, protect)
     for _ in range(24):
         patched = despeckler.absorb_patches()
         thinned = despeckler.erode_thin()
-        if not (patched or thinned):
+        pinched = despeckler.erode_rock_pinches()
+        if not (patched or thinned or pinched):
             break
     return [[Terrain(t) for t in row] for row in work]

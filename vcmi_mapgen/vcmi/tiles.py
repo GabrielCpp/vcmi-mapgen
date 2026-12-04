@@ -72,6 +72,51 @@ _TILE_RE = re.compile(
 _NO_ROADS: Mapping[Tile, Road] = MappingProxyType({})
 
 _N8 = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
+_DIAG_IDXS = (0, 2, 5, 7)
+_ZERO4 = (0, 0, 0, 0)
+_SAND_BORDER = frozenset({int(Terrain.SAND), int(Terrain.WATER), int(Terrain.ROCK)})
+_BARRIER_TERRAIN = frozenset({int(Terrain.WATER), int(Terrain.ROCK)})
+
+
+def border_class(center: int, nb: int) -> int:
+    """VCMI's transition border class for neighbour ``nb`` around ``center`` (from
+    ``terrainViewPatterns.json``): 0 for native (no transition drawn on ``center``),
+    1 for dirt border, and 2 for sand border."""
+    if center == int(Terrain.SAND):
+        return 0
+    if center in _BARRIER_TERRAIN:
+        return 0 if nb == center else 2
+    if center == int(Terrain.DIRT):
+        return 2 if nb in _SAND_BORDER else 0
+    if nb == center:
+        return 0
+    return 2 if nb in _SAND_BORDER else 1
+
+
+def border_sig(center: int, sig: tuple[int, ...]) -> tuple[int, ...]:
+    """Map an 8- or 4-neighbour terrain signature to VCMI's canonical border classes."""
+    return tuple(border_class(center, v) for v in sig)
+
+
+def _build_class_tables(exact: SigTable, four: SigTable) -> tuple[SigTable, SigTable]:
+    cls_exact: dict[tuple[int, tuple[int, ...]], collections.Counter[ViewMirror]] = (
+        collections.defaultdict(collections.Counter)
+    )
+    cls_four: dict[tuple[int, tuple[int, ...]], collections.Counter[ViewMirror]] = (
+        collections.defaultdict(collections.Counter)
+    )
+    for (t, sig), cnt in exact.items():
+        cs = border_sig(t, sig)
+        cls_exact[(t, cs)].update(cnt)
+        if not four:
+            f4 = four_of(cs)
+            if f4 != _ZERO4:
+                cls_four[(t, f4)].update(cnt)
+    for (t, sig4), cnt in four.items():
+        f4 = border_sig(t, sig4)
+        if f4 != _ZERO4:
+            cls_four[(t, f4)].update(cnt)
+    return dict(cls_exact), dict(cls_four)
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,15 +136,24 @@ class Cell:
 class TilerTables:
     """The frames the corpus uses, counted per tile: ``exact`` keyed by terrain and the eight
     neighbour terrains, ``four`` keyed by terrain and the N, W, E, S neighbours, and
-    ``clean`` keyed by terrain for tiles whose eight neighbours all share it. The road frames
-    are counted per road tile: ``road_exact`` keyed by the ``road_mask`` of its eight
-    neighbours and ``road_four`` keyed by the mask of its N, W, E, S neighbours alone."""
+    ``clean`` keyed by terrain for tiles whose eight neighbours all share it. ``class_exact``
+    and ``class_four`` aggregate those counts under VCMI's canonical border classes so mixed
+    neighbours that share a transition art class resolve identically. The road frames are
+    counted per road tile: ``road_exact`` keyed by the ``road_mask`` of its eight neighbours
+    and ``road_four`` keyed by the mask of its N, W, E, S neighbours alone."""
 
     exact: SigTable
     four: SigTable
     clean: dict[int, collections.Counter[ViewMirror]]
     road_exact: MaskTable = field(default_factory=dict[int, collections.Counter[ViewMirror]])
     road_four: MaskTable = field(default_factory=dict[int, collections.Counter[ViewMirror]])
+    class_exact: SigTable = field(init=False, repr=False, compare=False)
+    class_four: SigTable = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        cls_exact, cls_four = _build_class_tables(self.exact, self.four)
+        object.__setattr__(self, "class_exact", cls_exact)
+        object.__setattr__(self, "class_four", cls_four)
 
 
 def neighbours8(grid: Sequence[Sequence[int]], x: int, y: int) -> tuple[int, ...]:
@@ -145,15 +199,38 @@ def _clean_cell(t: int, x: int, y: int) -> Cell:
     return Cell(t=t, view=vs[(x * 7 + y * 13) % len(vs)])
 
 
+def _border_hit(
+    t: int, cs: tuple[int, ...], tables: TilerTables
+) -> collections.Counter[ViewMirror] | None:
+    hit = tables.class_exact.get((t, cs))
+    if hit:
+        return hit
+    f4 = four_of(cs)
+    if f4 != _ZERO4:
+        hit = tables.class_four.get((t, f4))
+        if not hit and 1 in f4 and 2 in f4:
+            dom = 2 if f4.count(2) >= f4.count(1) else 1
+            hit = tables.class_four.get((t, tuple(dom if v else 0 for v in f4)))
+        return hit
+    for idx in _DIAG_IDXS:
+        if cs[idx] != 0:
+            single = tuple(cs[i] if i == idx else 0 for i in range(8))
+            hit = tables.class_exact.get((t, single))
+            if hit:
+                return hit
+    return None
+
+
 def _tile_cell(t: int, sig: tuple[int, ...], x: int, y: int, tables: TilerTables) -> Cell:
-    if all(v == t for v in sig):
+    cs = border_sig(t, sig)
+    if all(v == 0 for v in cs):
         cc = tables.clean.get(t)
         if cc:
             opts = [vm for vm, _ in cc.most_common(8)]
             view, mm = opts[(x * 7 + y * 13) % len(opts)]
             return Cell(t=t, view=view, m=mm)
         return _clean_cell(t, x, y)
-    hit = tables.exact.get((t, sig)) or tables.four.get((t, four_of(sig)))
+    hit = _border_hit(t, cs, tables)
     if not hit:
         return _clean_cell(t, x, y)
     view, mm = hit.most_common(1)[0][0]

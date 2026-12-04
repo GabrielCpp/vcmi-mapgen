@@ -77,3 +77,60 @@ def test_despeckle_absorbs_tiny_zones() -> None:
     # no surviving land patch violates the rule
     for tiles in _land_patches(out):
         assert keep_patch(tiles), f"sliver patch survived: {sorted(tiles)}"
+
+
+def test_despeckle_erodes_rock_diagonal_and_step_pinches() -> None:
+    """Rock tiles that form a 1-tile diagonal pinch or a 2-wide step notch have no seamless
+    H3 rock border sprite, so despeckle erodes them into land without oscillating until every
+    remaining rock tile has an unobstructed border."""
+    R, S, D = int(Terrain.ROCK), int(Terrain.SUBTERRANEAN), int(Terrain.DIRT)
+    grids = (
+        [
+            [R, R, R, S, S, S, S],
+            [R, R, R, R, R, S, S],
+            [S, S, R, R, R, R, S],
+            [S, S, S, S, R, R, S],
+            [S, S, S, S, S, S, S],
+        ],
+        [
+            [D, D, R, R, R, R],
+            [D, D, R, R, R, R],
+            [R, R, R, R, R, R],
+            [R, R, R, S, S, S],
+            [R, R, R, S, S, S],
+        ],
+    )
+    for ids in grids:
+        out = despeckle(ids, THIN_DRAWABLE)
+        assert out == despeckle([[int(t) for t in row] for row in out], THIN_DRAWABLE)
+        h, w = len(out), len(out[0])
+        for y in range(h):
+            for x in range(w):
+                if out[y][x] is not Terrain.ROCK:
+                    continue
+                r = [
+                    out[y + dy][x + dx] is Terrain.ROCK
+                    if 0 <= x + dx < w and 0 <= y + dy < h
+                    else True
+                    for dx, dy in (
+                        (-1, -1),
+                        (0, -1),
+                        (1, -1),
+                        (-1, 0),
+                        (1, 0),
+                        (-1, 1),
+                        (0, 1),
+                        (1, 1),
+                    )
+                ]
+                nw, n, ne, w_, e, sw, s, se = r
+                if n and w_ and e and s:
+                    assert (not nw) + (not ne) + (not sw) + (not se) <= 1, (x, y, r)
+                if not n and w_ and e and s:
+                    assert sw and se, (x, y, r)
+                if not s and w_ and e and n:
+                    assert nw and ne, (x, y, r)
+                if not w_ and n and s and e:
+                    assert ne and se, (x, y, r)
+                if not e and n and s and w_:
+                    assert nw and sw, (x, y, r)

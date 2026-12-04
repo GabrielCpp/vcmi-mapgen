@@ -2,13 +2,16 @@ import collections
 
 import pytest
 
+from vcmi_mapgen.conftest import corpus_tiler
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.tiles import (
+    CLEAN_VIEWS,
     Cell,
     TilerTables,
     decode_tile_string,
     road_mask,
+    tile,
     tile_string,
     tile_strings,
 )
@@ -56,3 +59,44 @@ def test_tile_strings_draws_each_road_with_the_frame_of_its_neighbours() -> None
 def test_a_hota_tile_decodes_to_its_stand_in() -> None:
     assert decode_tile_string("hl3_").t == Terrain.GRASS
     assert decode_tile_string("ws7|").t == Terrain.ROUGH
+
+
+def test_rock_border_between_two_land_terrains_never_draws_black_interior() -> None:
+    R, G, S = Terrain.ROCK, Terrain.GRASS, Terrain.SUBTERRANEAN
+    grid = [
+        [G, G, G, S, S],
+        [G, R, R, S, S],
+        [G, R, R, S, S],
+        [S, R, R, G, G],
+        [S, S, S, G, G],
+    ]
+    cells = tile(grid, corpus_tiler())
+    black_views = set(CLEAN_VIEWS[int(R)])
+    for y, row in enumerate(grid):
+        for x, t in enumerate(row):
+            if t is R:
+                assert cells[y][x].view not in black_views, (
+                    f"border rock at {(x, y)} fell back to solid black {tile_string(cells[y][x])}"
+                )
+
+
+def test_rock_diagonal_pinch_never_draws_black_interior() -> None:
+    R, S = Terrain.ROCK, Terrain.SAND
+    grid = [
+        [R, R, S],
+        [R, R, R],
+        [S, R, R],
+    ]
+    cells = tile(grid, corpus_tiler())
+    assert cells[1][1].view not in CLEAN_VIEWS[int(R)]
+
+
+def test_grass_bordering_both_subterranean_and_rock_draws_transition() -> None:
+    R, G, S = Terrain.ROCK, Terrain.GRASS, Terrain.SUBTERRANEAN
+    grid = [
+        [G, G, S],
+        [G, G, S],
+        [R, R, S],
+    ]
+    cells = tile(grid, corpus_tiler())
+    assert cells[1][1].view not in CLEAN_VIEWS[int(G)]
