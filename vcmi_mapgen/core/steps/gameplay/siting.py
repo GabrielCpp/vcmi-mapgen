@@ -415,7 +415,11 @@ class Siting:
     ) -> tuple[str, PlacedObject] | None:
         self._kind = slot.kind
         groups = self._pool = self._groups(slot, purpose, guard)
-        return self._stand(slot.family, groups, {})
+        uncrowded = [g for g in groups if g[0][0] <= BANDS]
+        crowded = [g for g in groups if g[0][0] > BANDS]
+        if uncrowded and (stood := self._stand(slot.family, uncrowded, {})) is not None:
+            return stood
+        return self._stand(slot.family, crowded, {}) if crowded else None
 
     def _stand_gold(self, slot: Slot, purpose: str, guard: int) -> tuple[str, PlacedObject] | None:
         self._kind = slot.kind
@@ -693,13 +697,13 @@ class Siting:
     def _drawn(
         self, slot: Slot, purpose: str, how: tuple[int, int], r: NDArray[np.float64]
     ) -> list[Group]:
-        """The tiles of an object of no player, band by band. A tile where the slot's kind would
-        stand crowded ranks one band further out. Inside a band the open tiles come in a
-        weighted random order without replacement, a tile weighing the spacing weight of the
-        slot's kind there, from the draw ``r`` of each tile. A band's walk takes at most
-        CENTRES tiles for each site it holds, cut into blocks of CENTRES tiles, each block split
-        by site, so a block is a group and a failed spot leaves the pool. ``how`` is the level
-        the tiles are priced at and the guard."""
+        """The tiles of an object of no player, uncrowded tiles ahead of crowded ones and band by
+        band inside each. Inside a tier the open tiles come in a weighted random order without
+        replacement, a tile weighing the spacing weight of the slot's kind there, from the draw
+        ``r`` of each tile. A tier's walk takes at most CENTRES tiles for each site it holds,
+        cut into blocks of CENTRES tiles, each block split by site, so a block is a group and a
+        failed spot leaves the pool. ``how`` is the level the tiles are priced at and the
+        guard."""
         tiles = self.tiles
         assert tiles is not None
         level, guard = how
@@ -717,7 +721,7 @@ class Siting:
             weight, crowded = self.spacing.spots(
                 slot.kind, _spacing_purpose(purpose), cells, copies
             )
-        tier = off + crowded.astype(np.int64)
+        tier = crowded.astype(np.int64) * (BANDS + 1) + off
         key = np.log(np.maximum(r, np.finfo(np.float64).tiny)) / weight
         order = cast(NDArray[np.intp], np.lexsort((-key, tier)))
         kept = order[self._open(slot, purpose, tiles)[order]]

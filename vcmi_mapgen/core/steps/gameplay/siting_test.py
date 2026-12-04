@@ -13,7 +13,7 @@ from vcmi_mapgen.core.placement.late import LATE_DAY
 from vcmi_mapgen.core.placement.site import LevelField, OpenFooting, SiteZone, ZoneSite
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 from vcmi_mapgen.core.priors.spacing import SpacingFit, SpacingPriors
-from vcmi_mapgen.core.reading.families import dwelling_family, family_purpose
+from vcmi_mapgen.core.reading.families import dwelling_family, family_purpose, mine_family
 from vcmi_mapgen.core.reading.repeats import Kind, Spot, kind_key
 from vcmi_mapgen.core.steps.gameplay.bands import Slot
 from vcmi_mapgen.core.steps.gameplay.pick import Pick, Picker
@@ -323,3 +323,77 @@ def test_an_upgrader_stands_behind_the_holding_guard_whatever_guard_was_drawn(
     guards = [o for o in site.objs if o.purpose == Purpose.GUARD]
     assert [catalog.creature_level(g.kind) for g in guards] == [holding]
     assert siting.held == [(Purpose.STAT_PERMANENT, obj, holding)]
+
+
+def test_an_uncrowded_far_band_ranks_ahead_of_a_crowded_near_band() -> None:
+    kind: Kind = ("mana", None)
+    fit = SpacingFit("gamma", (3.0, 0.5), 100, 0.3, 1.4, 3.0, 0.0, 0.5)
+    law = SpotWeight(SpacingPriors({kind_key(kind): fit}), {kind: 2}, {0: 1000})
+    sites = [cast(ZoneSite, cast(object, _Grown(i))) for i in (7, 9)]
+    keys = [(0, x, 0) for x in range(1, 7)] + [(0, x, 0) for x in range(50, 56)]
+    days = np.array([[[2]] * 6 + [[4]] * 6], dtype=np.int64)
+    tiles = Tiles(
+        keys,
+        np.array([0] * 6 + [1] * 6, dtype=np.intp),
+        days,
+        TileGrid(
+            (1, 1, 56),
+            (
+                np.zeros(12, dtype=np.intp),
+                np.zeros(12, dtype=np.intp),
+                np.array([k[1] for k in keys], dtype=np.intp),
+            ),
+        ),
+    )
+    siting = Siting(
+        sites,
+        cast(Picker, cast(object, _Standing({kind: [(0, 1, 0)]}))),
+        lambda d: d,
+        random.Random(0),
+        Reach(0),
+        tiles=tiles,
+    )
+    siting._band = np.arange(6, dtype=np.int64)  # pyright: ignore[reportPrivateUsage]
+    siting.spacing = law
+    groups = siting._groups(Slot(Purpose.MANA, band=1, kind=kind), Purpose.MANA, 0)  # pyright: ignore[reportPrivateUsage]
+    assert groups
+    assert groups[0][1].zid == 9
+
+
+def test_an_uncrowded_open_zone_beats_a_crowded_sided_spot_beside_a_copy(
+    catalog: Catalog,
+) -> None:
+    size = 80
+    grid = [[int(Terrain.GRASS)] * size for _ in range(size)]
+    lf = LevelField.build(0, grid, [])
+    zones = [
+        (1, frozenset((x, y) for x in range(5, 21) for y in range(5, 21)), (5, 5)),
+        (2, frozenset((x, y) for x in range(55, 71) for y in range(55, 71)), (55, 55)),
+    ]
+    sites = [
+        ZoneSite(
+            catalog,
+            zid,
+            SiteZone("grass", _ST, ts, frozenset(), frozenset({ent}), ts, ts),
+            lf,
+            3,
+        )
+        for zid, ts, ent in zones
+    ]
+    kind: Kind = ("waterWheel", "waterWheel")
+    fit = SpacingFit("gamma", (3.0, 0.5), 100, 0.5, 2.0, 4.5, 0.0, 0.5)
+    law = SpotWeight(SpacingPriors({"waterWheel:waterWheel": fit}), {kind: 2}, {0: 6000})
+    picker = Picker(catalog, random.Random(0))
+    siting = Siting(sites, picker, lambda d: d, random.Random(0), Reach(0))
+    siting.spacing = law
+    siting.price([])
+    fam = mine_family("waterWheel")
+    first = siting.stand(Slot(fam, kind=kind))
+    second = siting.stand(Slot(fam, kind=kind))
+    assert first is not None and second is not None
+    zids: set[int] = set()
+    for i in (0, 1):
+        stood = siting.ranking[i].stood
+        assert stood is not None
+        zids.add(siting.ranking[i].groups[stood.group].zid)
+    assert zids == {1, 2}

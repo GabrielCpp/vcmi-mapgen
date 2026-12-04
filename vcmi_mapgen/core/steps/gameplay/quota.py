@@ -3,8 +3,9 @@ the rule the group rules choose, times a density multiplier, then per family by 
 count of each family the map can offer.
 
 The towns follow their corpus curve over the map's land area and player count, the resource
-mines theirs over its land area. The weekly producers follow the mine rate per tile times
-their corpus share of the mines. Every other purpose follows the corpus curve of each of its
+mines theirs over its land area. The weekly producers follow each producer's per-terrain
+corpus rate when the catalog and terrains are given, and the mine rate per tile times their
+corpus share otherwise. Every other purpose follows the corpus curve of each of its
 families when the corpus fitted one for every family it offers, and its own corpus rate per
 tile otherwise."""
 
@@ -92,6 +93,30 @@ class CurveRule:
         if self.curve.poisson and scale > 0:
             return poisson(rng, factored)
         return stoch_round(rng, factored)
+
+
+@dataclass(frozen=True, slots=True)
+class ProducerRateRule:
+    """Each terrain's area times its corpus rate per tile of one weekly producer."""
+
+    grounds: Grounds
+    terrains: Sequence[str]
+    catalog: Catalog
+    resource: str
+
+    def expected(self) -> float:
+        total = 0.0
+        for (area, st), terrain in zip(self.grounds, self.terrains, strict=True):
+            if st.tiles > 0:
+                ids = self.catalog.mines_by_resource(terrain).get(self.resource, ())
+                if ids:
+                    weights = st.anim_w.get(str(Purpose.MINE), {})
+                    count = sum(weights.get(i.kind.lower(), 0) for i in ids)
+                    total += area * count / st.tiles
+        return total
+
+    def draw(self, rng: random.Random, mean: float, _scale: float, /) -> int:
+        return stoch_round(rng, mean)
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,9 +221,20 @@ def group_rules(
     supplied = {mine_family(r) for r in SUPPLY}
     mines_of = {mine_family(r) for r in RESOURCE_MINES}
     resource = tuple(f for f in offered if f in mines_of and f not in supplied)
-    producers = tuple(f for f in offered if f not in mines_of)
+    producer_res = tuple(r for r in sorted(count.resources) if mine_family(r) not in mines_of)
+    producers = tuple(mine_family(r) for r in producer_res)
     weight = count.weight(offered)
     share = count.weight(producers) / weight if weight > 0 else 0.0
+    if count.catalog is not None and count.terrains:
+        producer_groups = [
+            Group(
+                (mine_family(r),),
+                ProducerRateRule(count.grounds, count.terrains, count.catalog, r),
+            )
+            for r in producer_res
+        ]
+    else:
+        producer_groups = [Group(producers, RateRule(count.grounds, Purpose.MINE, share))]
     others = [
         p for p in RANKS if p not in (Purpose.TOWN, Purpose.MINE) and p not in CONTEXT_VISITABLES
     ]
@@ -213,7 +249,7 @@ def group_rules(
     return [
         Group((Purpose.TOWN,), CurveRule(towns, count.measure)),
         Group(resource, CurveRule(mines, count.measure), len(SUPPLY)),
-        Group(producers, RateRule(count.grounds, Purpose.MINE, share)),
+        *producer_groups,
         *(g for p in others for g in _purpose_groups(p, count, families)),
         *ctx_groups,
     ]

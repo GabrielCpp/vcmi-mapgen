@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.priors.counts import (
     MINE_CURVE,
@@ -136,3 +137,40 @@ def test_a_family_the_corpus_never_saw_needs_no_curve() -> None:
     groups = group_rules(MINE_CURVE, TOWN_CURVE, count, fits)
     assert _rule_of(groups, dwelling_family(1)).expected() == pytest.approx(400)
     assert all(dwelling_family(2) not in g.families for g in groups)
+
+
+def test_terrain_restricted_producers_scale_only_with_their_eligible_terrain(
+    catalog: Catalog,
+) -> None:
+    ww_snow = catalog.mines_by_resource("snow")["waterWheel"][0].kind.lower()
+    wm_snow = catalog.mines_by_resource("snow")["windmill"][0].kind.lower()
+    wm_sand = catalog.mines_by_resource("sand")["windmill"][0].kind.lower()
+    sand_st = TerrainStats(
+        1000, {Purpose.MINE: 5}, {Purpose.MINE: {wm_sand: 1}}, {}, {}, {}, [], [], [], 0.0, {}
+    )
+    snow_st = TerrainStats(
+        1000,
+        {Purpose.MINE: 5},
+        {Purpose.MINE: {ww_snow: 1, wm_snow: 1}},
+        {},
+        {},
+        {},
+        [],
+        [],
+        [],
+        0.0,
+        {},
+    )
+    ww, wm = mine_family("waterWheel"), mine_family("windmill")
+    corpus = {ww: [400], wm: [750], GEMS: [700]}
+    count = MapCount(
+        [(16000, sand_st), (500, snow_st)],
+        MapMeasure(16500, 4),
+        ["gemPond", "waterWheel", "windmill"],
+        corpus,
+        catalog,
+        ("sand", "snow"),
+    )
+    groups = group_rules(MINE_CURVE, TOWN_CURVE, count)
+    assert _rule_of(groups, ww).expected() == pytest.approx(0.5)
+    assert _rule_of(groups, wm).expected() == pytest.approx(16.5)
