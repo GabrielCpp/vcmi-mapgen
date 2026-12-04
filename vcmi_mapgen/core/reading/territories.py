@@ -22,7 +22,7 @@ from numpy.typing import NDArray
 
 from vcmi_mapgen.core.catalog import Catalog, Crossing
 from vcmi_mapgen.core.grid.splits import MIN_AREA
-from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject, Tile
+from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject, QuestBarrier, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.reading.ground import TownKey, purpose_of, read_ground
 from vcmi_mapgen.core.reading.places import read_places
@@ -168,6 +168,8 @@ def _barrier(
         level = catalog.creature_level(obj.kind)
         return Barrier(BarrierKind.GUARD, (obj.x, obj.y), level, frozenset(ring & walk))
     if crossing is not None and crossing[0] is Crossing.BARRIER:
+        if isinstance(obj.payload, QuestBarrier):
+            return Barrier(BarrierKind.GATE, (obj.x, obj.y), None, frozenset(set(visits) & walk))
         level = (
             obj.payload.guard_level
             if isinstance(obj.payload, Garrison) and obj.payload.guard_level > 0

@@ -50,6 +50,7 @@ SEAT_GIFT = "avzevnt0"
 CROSSINGS: dict[str, Crossing] = {
     "borderGate": Crossing.GATE,
     "borderGuard": Crossing.GATE,
+    "questGuard": Crossing.BARRIER,
     "keymasterTent": Crossing.TENT,
     "monolithTwoWay": Crossing.TELEPORT,
     "whirlpool": Crossing.TELEPORT,

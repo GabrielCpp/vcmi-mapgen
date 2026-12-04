@@ -7,7 +7,7 @@ from typing import final, override
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.reach import land_reach
-from vcmi_mapgen.core.model import MapState, PlacedObject, Tile
+from vcmi_mapgen.core.model import MapState, PlacedObject, QuestBarrier, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
 from vcmi_mapgen.core.placement.stack import Stacks
@@ -35,12 +35,13 @@ def _reached(map_state: MapState, gate_xy: set[Tile]) -> dict[int, frozenset[Til
 
 def _report_loot(level: int, new: Sequence[PlacedObject], loot_zids: set[int]) -> None:
     if loot_zids:
-        gates = sum(o.purpose == Purpose.QUEST_GATE for o in new) // 2
+        barriers = sum(isinstance(o.payload, QuestBarrier) for o in new)
+        gates = (sum(o.purpose == Purpose.QUEST_GATE for o in new) - barriers) // 2
         pairs = sum(o.purpose == Purpose.TRANSPORT for o in new) // 2
         zid_str = ", ".join(str(z) for z in sorted(loot_zids))
         print(
-            f"  L{level} loot zones: {gates} gate+key, {pairs} sealed+monolith"
-            + f" zones=[{zid_str}]"
+            f"  L{level} loot zones: {gates} gate+key, {barriers} quest guard,"
+            + f" {pairs} sealed+monolith zones=[{zid_str}]"
         )
 
 

@@ -125,6 +125,15 @@ class Garrison:
     removable: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class QuestBarrier:
+    """A quest guard passable once a hero reaches `hero_level`, priced at `guard_level`
+    on route maps."""
+
+    hero_level: int = 8
+    guard_level: int = 4
+
+
 type Payload = (
     Guard
     | Joiner
@@ -138,4 +147,5 @@ type Payload = (
     | Dwelling
     | Prison
     | Garrison
+    | QuestBarrier
 )

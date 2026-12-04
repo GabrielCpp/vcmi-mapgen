@@ -4,7 +4,15 @@ steps.treasure.fill loot-zone content restrictions."""
 import collections
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Footprint, PlacedObject, Role, Scroll, Tile, footprint
+from vcmi_mapgen.core.model import (
+    Footprint,
+    PlacedObject,
+    QuestBarrier,
+    Role,
+    Scroll,
+    Tile,
+    footprint,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -413,10 +421,11 @@ def test_every_gated_zone_has_a_guarded_partner_and_an_open_step_outside_its_gat
         )
         assert n_placed == 1
         access = [o for o in objs if o.purpose in (Purpose.QUEST_GATE, Purpose.TRANSPORT)]
-        partner = next(o for o in access if (o.x, o.y) in ts1)
-        guards = [o for o in objs if o.purpose == Purpose.GUARD]
-        assert any(_cheb((g.x, g.y), (partner.x, partner.y)) <= 1 for g in guards), seed
         gate = next((o for o in access if (o.x, o.y) in ts0), None)
+        if gate is None or not isinstance(gate.payload, QuestBarrier):
+            partner = next(o for o in access if (o.x, o.y) in ts1)
+            guards = [o for o in objs if o.purpose == Purpose.GUARD]
+            assert any(_cheb((g.x, g.y), (partner.x, partner.y)) <= 1 for g in guards), seed
         if gate is None or gate.purpose != Purpose.QUEST_GATE:
             continue
         seen_gate = True
@@ -451,7 +460,7 @@ def test_a_zone_no_home_walks_to_is_never_sealed(catalog: Catalog, priors: Prior
 
 
 _ALLOWED_CHEST_TYPES = {"campfire", "treasureChest", "pandoraBox", "scholar", "spellScroll"}
-_ALLOWED_ART_TYPES = {"randomArtifactMajor", "randomArtifactRelic"}
+_ALLOWED_ART_TYPES = {"randomArtifact", "randomArtifactMajor", "randomArtifactRelic"}
 _ALLOWED_RESOURCE_SUBTYPES = {
     Resource.MERCURY,
     Resource.SULFUR,

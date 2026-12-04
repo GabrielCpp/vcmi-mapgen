@@ -29,6 +29,7 @@ from vcmi_mapgen.core.model import (
     Pile,
     Prison,
     Quest,
+    QuestBarrier,
     Reward,
     Scroll,
     Town,
@@ -279,7 +280,23 @@ def _gift(gift: Gift) -> dict[str, JsonValue]:
     }
 
 
-def _seat_options(payload: Quest | Gift) -> dict[str, JsonValue]:
+def _quest_barrier(barrier: QuestBarrier) -> dict[str, JsonValue]:
+    limiter: dict[str, JsonValue] = {**RW_LIMITER, "heroLevel": barrier.hero_level}
+    prompt = f"Only a hero of level {barrier.hero_level} or higher may pass this gate."
+    done = "Your experience proves you worthy. The gate opens before you."
+    return {
+        "quest": {
+            "firstVisitText": raw_text(prompt),
+            "nextVisitText": raw_text(prompt),
+            "completedText": raw_text(done),
+            "limiter": limiter,
+        }
+    }
+
+
+def _seat_options(payload: Quest | Gift | QuestBarrier) -> dict[str, JsonValue]:
+    if isinstance(payload, QuestBarrier):
+        return _quest_barrier(payload)
     return _quest(payload) if isinstance(payload, Quest) else _gift(payload)
 
 
@@ -342,7 +359,7 @@ def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
             return _keeper(payload)
         case Reward() | Scroll():
             return _carried(payload)
-        case Quest() | Gift():
+        case Quest() | Gift() | QuestBarrier():
             return _seat_options(payload)
         case Town() | Dwelling() | Prison() | Garrison():
             return _structure_options(payload)
@@ -407,10 +424,15 @@ def _primary_of(raw: JsonValue) -> tuple[int, int, int, int]:
     return 0, 0, 0, 0
 
 
-def _quest_of(options: dict[str, JsonValue]) -> Quest | None:
+def _quest_of(options: dict[str, JsonValue]) -> Quest | QuestBarrier | None:
     block = options.get("quest")
     limiter = block.get("limiter") if isinstance(block, dict) else None
     if not isinstance(limiter, dict):
+        return None
+    if "rewardable" not in options:
+        hero_level = limiter.get("heroLevel")
+        if isinstance(hero_level, int) and hero_level > 0:
+            return QuestBarrier(hero_level, max(1, min(7, hero_level // 2)))
         return None
     artifacts = _names(limiter.get("artifacts"))
     reward = _reward_of(options, None)

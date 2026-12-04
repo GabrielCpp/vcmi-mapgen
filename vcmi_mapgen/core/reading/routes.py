@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Crossing, HeroPace
-from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject
+from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject, QuestBarrier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 
@@ -145,6 +145,12 @@ def _barrier_level(catalog: Catalog, obj: PlacedObject) -> int:
             catalog.creature_level(catalog.monster(c).kind) or 1 for c, _n in payload.creatures
         ]
         return max(levels, default=3)
+    if isinstance(payload, QuestBarrier):
+        return (
+            payload.guard_level
+            if payload.guard_level > 0
+            else max(1, min(7, payload.hero_level // 2))
+        )
     return 3
 
 

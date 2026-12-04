@@ -10,8 +10,10 @@ import pytest
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import StepConfig, build_steps
 from vcmi_mapgen.conftest import gameplay_mined, vegetation_mined
-from vcmi_mapgen.core.catalog import Catalog, PlacementContext
-from vcmi_mapgen.core.model import Garrison, Prison
+from vcmi_mapgen.core.catalog import Catalog, Crossing, PlacementContext
+from vcmi_mapgen.core.grid.reach import STEPS8, reach
+from vcmi_mapgen.core.model import Garrison, Prison, QuestBarrier
+from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.placement.context import MapConditions
 from vcmi_mapgen.core.placement.power import power
@@ -237,3 +239,78 @@ def test_invariant_i3_directional_garrison_chokepoints(
                 vert += 1
     assert horiz >= 1
     assert vert >= 1
+
+
+def _check_one_way_return(
+    open0: set[tuple[int, int]],
+    ins: dict[int, list[tuple[int, int]]],
+    outs: dict[int, list[tuple[int, int]]],
+    homes: list[tuple[int, int]],
+) -> int:
+    assert set(ins) == set(outs)
+    pairs = 0
+    for ch, exit_tiles in outs.items():
+        pairs += len(exit_tiles)
+        ent_tile = ins[ch][0]
+        for ox, oy in exit_tiles:
+            starts = [(ox + dx, oy + dy) for dx, dy in STEPS8 if (ox + dx, oy + dy) in open0]
+            assert starts, f"one-way exit {(ox, oy)} has no open neighbor"
+            comp = reach(open0, starts, STEPS8)
+            assert any((ent_tile[0] + dx, ent_tile[1] + dy) in comp for dx, dy in STEPS8), (
+                f"one-way exit {(ox, oy)} cannot walk back to entrance {ent_tile}"
+            )
+            assert any((hx + dx, hy + dy) in comp for hx, hy in homes for dx, dy in STEPS8), (
+                f"one-way exit {(ox, oy)} cannot walk back to any home town"
+            )
+    return pairs
+
+
+@needs_stats
+def test_invariant_i5_quest_barriers_and_safe_one_way_monoliths(
+    catalog: Catalog, settings: Settings
+) -> None:
+    """Invariant I5: QuestBarrier round-trips and gates RouteMap at L4+; every one-way monolith
+    pair matches channels and has a walkable land return path from its exit back to its entrance
+    and a home town (zero soft-locks)."""
+    encoded = options_of(QuestBarrier(hero_level=8, guard_level=4))
+    decoded = payload_of(encoded)
+    assert isinstance(decoded, QuestBarrier)
+    assert decoded.hero_level == 8
+    if not gameplay_mined():
+        pytest.skip("gameplay stats not mined")
+    priors = load_priors(settings.pp_dir, settings.pockets_file)
+    quest_guards = 0
+    one_way_pairs_found = 0
+    for seed in (1, 2, 3, 4, 5):
+        pipe = Pipeline(catalog, 72)
+        for _name, step in build_steps(
+            priors, StepConfig(seed=seed, size=72, players=2, water_mode="none")
+        ):
+            _ = pipe.add_step(step)
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = pipe.run()
+        rm = route_map(catalog, state)
+        open0 = {
+            (x, y)
+            for y in range(rm.size)
+            for x in range(rm.size)
+            if rm.open[0][y][x] and not rm.water[0][y][x]
+        }
+        ins: dict[int, list[tuple[int, int]]] = {}
+        outs: dict[int, list[tuple[int, int]]] = {}
+        homes = [(o.x, o.y) for o in state.objs if o.purpose == Purpose.TOWN and o.level == 0]
+        for o in state.objs:
+            ctx = catalog.context_of(o.kind)
+            if ctx is PlacementContext.QUEST_BARRIER:
+                quest_guards += 1
+                assert isinstance(o.payload, QuestBarrier)
+                assert rm.open[o.level][o.y][o.x]
+                assert rm.guard[o.level][o.y][o.x] >= 3
+            elif ctx is PlacementContext.ONE_WAY_PORTAL:
+                crossing = catalog.crossing(o.kind)
+                assert crossing is not None
+                ck, ch = crossing
+                (ins if ck is Crossing.ONE_WAY_IN else outs).setdefault(ch, []).append((o.x, o.y))
+        one_way_pairs_found += _check_one_way_return(open0, ins, outs, homes)
+    assert quest_guards >= 1
+    assert one_way_pairs_found >= 1

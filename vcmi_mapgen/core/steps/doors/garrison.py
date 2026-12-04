@@ -19,6 +19,7 @@ from vcmi_mapgen.core.model import (
     Identity,
     MapState,
     PlacedObject,
+    QuestBarrier,
     Role,
     Tile,
 )
@@ -33,6 +34,9 @@ GARRISON_SHARE = 0.65
 MAX_GARRISONS_PER_LEVEL = 3
 MIN_GARRISON_LEVEL = 2
 MAX_GARRISON_LEVEL = 7
+QUEST_GUARD_SHARE = 0.40
+MAX_QUEST_GUARDS_PER_LEVEL = 1
+MIN_QUEST_LEVEL = 3
 CHOKEPOINT_RADIUS = 7
 MIN_SIDE_TILES = 4
 
@@ -40,7 +44,7 @@ MIN_SIDE_TILES = 4
 @dataclass(frozen=True, slots=True)
 class GarrisonUpgrade:
     """Updated door guards together with any border decorations lifted or refilled to seat
-    the garrisons."""
+    the garrisons and quest barriers."""
 
     doors: list[DoorGuard]
     lifted: list[PlacedObject]
@@ -54,6 +58,7 @@ class _LevelState:
     walkable: set[Tile]
     cover: CoverIndex
     placed: int = 0
+    quests_placed: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +233,72 @@ def _try_door(
     return None
 
 
+def _seal_open_flanks(
+    catalog: Catalog,
+    flanks: frozenset[Tile],
+    lv: _LevelState,
+    rng: random.Random,
+) -> list[PlacedObject] | None:
+    sealed: list[PlacedObject] = []
+    for t in sorted(flanks & lv.walkable):
+        tname = catalog.terrain_name(lv.ground[t[1]][t[0]]) if lv.ground else ""
+        pool = [
+            i
+            for i in catalog.decor(tname, blocking=True, max_cells=1)
+            if not lv.ground or stands(catalog, i, t, lv.ground)
+        ]
+        if not pool:
+            return None
+        plant = PlacedObject.at(rng.choice(pool), t, level=lv.level, purpose="")
+        if not lv.cover.try_add(plant):
+            return None
+        sealed.append(plant)
+    return sealed
+
+
+def _try_quest_door(
+    catalog: Catalog,
+    guard: DoorGuard,
+    lv: _LevelState,
+    rng: random.Random,
+) -> tuple[DoorGuard, list[PlacedObject], list[PlacedObject]] | None:
+    tx, ty = guard.tile
+    terrain = catalog.terrain_name(lv.ground[ty][tx]) if lv.ground else ""
+    pool = catalog.by_context(PlacementContext.QUEST_BARRIER, terrain)
+    if not pool:
+        return None
+    ident = rng.choice(pool)
+    if lv.ground and not stands(catalog, ident, guard.tile, lv.ground):
+        return None
+    orientations: list[tuple[frozenset[Tile], tuple[Tile, Tile]]] = [
+        (frozenset({(tx - 1, ty), (tx + 1, ty)}), ((tx, ty - 1), (tx, ty + 1))),
+        (frozenset({(tx, ty - 1), (tx, ty + 1)}), ((tx - 1, ty), (tx + 1, ty))),
+    ]
+    rng.shuffle(orientations)
+    hero_level = max(4, min(14, guard.guard_level * 2))
+    payload = QuestBarrier(hero_level=hero_level, guard_level=guard.guard_level)
+    lv.cover.lift(guard.obj)
+    for flanks, ends in orientations:
+        if not is_sealed_chokepoint(lv.walkable, guard.tile, flanks, ends):
+            continue
+        mark = lv.cover.mark()
+        obj = PlacedObject.at(
+            ident, guard.tile, level=guard.level, purpose=Purpose.QUEST_GATE, payload=payload
+        )
+        if not lv.cover.try_add(obj):
+            lv.cover.rollback(mark)
+            continue
+        sealed = _seal_open_flanks(catalog, flanks, lv, rng)
+        if sealed is None:
+            lv.cover.rollback(mark)
+            continue
+        lv.walkable -= flanks
+        lv.quests_placed += 1
+        return replace(guard, obj=obj), [], sealed
+    _ = lv.cover.try_add(guard.obj)
+    return None
+
+
 def upgrade_to_garrisons(
     catalog: Catalog,
     map_state: MapState,
@@ -236,7 +307,8 @@ def upgrade_to_garrisons(
     rng: random.Random,
 ) -> GarrisonUpgrade:
     """Upgrade a random subset of eligible inter-zone door guards into axis-aligned neutral
-    garrisons whenever the local corridor seals cleanly with zero bypass."""
+    garrisons or level-gated quest guards whenever the local corridor seals cleanly with zero
+    bypass."""
     by_level: dict[int, _LevelState] = {}
     for g in posted:
         if g.level not in by_level:
@@ -254,12 +326,7 @@ def upgrade_to_garrisons(
     refilled: list[PlacedObject] = []
     for g in posted:
         lv = by_level[g.level]
-        eligible = (
-            MIN_GARRISON_LEVEL <= g.guard_level <= MAX_GARRISON_LEVEL
-            and lv.placed < MAX_GARRISONS_PER_LEVEL
-            and rng.random() < GARRISON_SHARE
-        )
-        upgraded = _try_door(catalog, g, lv, stacks, rng) if eligible else None
+        upgraded = _upgrade_one(catalog, g, lv, stacks, rng)
         if upgraded is not None:
             out.append(upgraded[0])
             lifted.extend(upgraded[1])
@@ -267,3 +334,27 @@ def upgrade_to_garrisons(
         else:
             out.append(g)
     return GarrisonUpgrade(out, lifted, refilled)
+
+
+def _upgrade_one(
+    catalog: Catalog,
+    guard: DoorGuard,
+    lv: _LevelState,
+    stacks: Stacks,
+    rng: random.Random,
+) -> tuple[DoorGuard, list[PlacedObject], list[PlacedObject]] | None:
+    if (
+        MIN_QUEST_LEVEL <= guard.guard_level <= MAX_GARRISON_LEVEL
+        and lv.quests_placed < MAX_QUEST_GUARDS_PER_LEVEL
+        and rng.random() < QUEST_GUARD_SHARE
+    ):
+        hit = _try_quest_door(catalog, guard, lv, rng)
+        if hit is not None:
+            return hit
+    if (
+        MIN_GARRISON_LEVEL <= guard.guard_level <= MAX_GARRISON_LEVEL
+        and lv.placed < MAX_GARRISONS_PER_LEVEL
+        and rng.random() < GARRISON_SHARE
+    ):
+        return _try_door(catalog, guard, lv, stacks, rng)
+    return None

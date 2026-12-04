@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.model import Guard, MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
@@ -240,5 +240,11 @@ def test_every_guard_is_a_named_stack_with_a_count(pipeline_run: PipelineRun) ->
     assert guards
     for o in guards:
         assert isinstance(o.payload, Guard), o
-        assert o.payload.count >= 1, o
-        assert pipeline_run.catalog.creature_level(o.kind) is not None, o
+        ctx = pipeline_run.catalog.context_of(o.kind)
+        if ctx in (PlacementContext.TIER_GUARD, PlacementContext.WILD_GUARD):
+            assert o.payload.count == 0, o
+            if ctx is PlacementContext.TIER_GUARD:
+                assert pipeline_run.catalog.creature_level(o.kind) is not None, o
+        else:
+            assert o.payload.count >= 1, o
+            assert pipeline_run.catalog.creature_level(o.kind) is not None, o

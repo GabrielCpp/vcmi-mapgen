@@ -12,9 +12,17 @@ from functools import partial
 from operator import itemgetter
 from typing import Self, final
 
-from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.catalog import Catalog, PlacementContext
 from vcmi_mapgen.core.grid.reach import reach
-from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, PlacementRule, Tile
+from vcmi_mapgen.core.model import (
+    CoverIndex,
+    Identity,
+    Payload,
+    PlacedObject,
+    PlacementRule,
+    QuestBarrier,
+    Tile,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
@@ -28,6 +36,9 @@ from vcmi_mapgen.core.priors.gameplay import GameplayStats, TerrainStats
 from vcmi_mapgen.core.steps.gated.result import LootAccess
 
 _DIRS8 = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+QUEST_BARRIER_SHARE = 0.45
+QUEST_HERO_LEVEL = 8
+QUEST_GUARD_LEVEL = 4
 
 type _Cells = Sequence[tuple[int, int, bool]]
 type _Spot = tuple[ZoneRecord, Tile]
@@ -424,14 +435,18 @@ class GatedPlacer:
         return nb_zr is None or t not in self.cover.claims
 
     def _commit_gate(
-        self, gate_ident: Identity, g: Tile, cells: _Cells, interactive: AbstractSet[Tile]
+        self,
+        gate_ident: Identity,
+        g: Tile,
+        sited: _Sited,
+        payload: Payload | None = None,
     ) -> bool:
-        gate_obj = PlacedObject.at(gate_ident, g, purpose=Purpose.QUEST_GATE)
-        solid = [(cx, cy) for cx, cy, blk in cells if blk or (cx, cy) in interactive]
+        gate_obj = PlacedObject.at(gate_ident, g, purpose=Purpose.QUEST_GATE, payload=payload)
+        solid = [(cx, cy) for cx, cy, blk in sited.cells if blk or (cx, cy) in sited.interactive]
         if not self.cover.try_claim(gate_obj, solid):
             return False
         self.objs.append(gate_obj)
-        self.blocked |= {(cx, cy) for cx, cy, blk in cells if blk}
+        self.blocked |= {(cx, cy) for cx, cy, blk in sited.cells if blk}
         return True
 
     def _gate_sites(
@@ -476,7 +491,23 @@ class GatedPlacer:
             if doors:
                 yield doors[self.gate_count % len(doors)]
 
+    def _try_quest_barrier(self, zone: _LootZone, aim: _GateAim) -> bool:
+        pool = self.catalog.by_context(PlacementContext.QUEST_BARRIER, zone.terrain)
+        if not pool:
+            return False
+        gate_ident = pool[self.gate_count % len(pool)]
+        payload = QuestBarrier(QUEST_HERO_LEVEL, QUEST_GUARD_LEVEL)
+        sited = self._seal_gate(zone, aim, gate_ident, payload)
+        if sited is None:
+            return False
+        self.n_placed += 1
+        self.gate_count += 1
+        self._record_access(zone.zid, sited)
+        return True
+
     def _place_gate(self, zone: _LootZone, aim: _GateAim) -> bool:
+        if zone.rng.random() < QUEST_BARRIER_SHARE and self._try_quest_barrier(zone, aim):
+            return True
         for gate_ident, key_ident in self._doors():
             if self._find_ext_spot(zone.zid, key_ident, zone.ext_pools) is None:
                 continue
@@ -490,13 +521,19 @@ class GatedPlacer:
             return True
         return False
 
-    def _seal_gate(self, zone: _LootZone, aim: _GateAim, gate_ident: Identity) -> _Sited | None:
+    def _seal_gate(
+        self,
+        zone: _LootZone,
+        aim: _GateAim,
+        gate_ident: Identity,
+        payload: Payload | None = None,
+    ) -> _Sited | None:
         mark = self.cover.mark()
         n0 = len(self.objs)
         blocked = set(self.blocked)
         for g, sited in self._gate_sites(zone, aim, gate_ident):
             for keep_doorstep in (True, False):
-                if self._commit_gate(gate_ident, g, sited.cells, sited.interactive):
+                if self._commit_gate(gate_ident, g, sited, payload):
                     doorstep = self._doorstep(zone.ts, sited.interactive, frozenset())
                     self._seal(zone, sited, doorstep if keep_doorstep else frozenset())
                     if self._finish(zone, sited, blocked) and self._doorstep(

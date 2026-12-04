@@ -2,7 +2,12 @@
 
 import pytest
 
-from vcmi_mapgen.cli.audit import ACTIVE_CONTEXTS, audit_inventory, audit_variety
+from vcmi_mapgen.cli.audit import (
+    ACTIVE_CONTEXTS,
+    ALL_PLACED_CONTEXTS,
+    audit_inventory,
+    audit_variety,
+)
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.conftest import gameplay_mined, vegetation_mined
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
@@ -22,11 +27,12 @@ def test_audit_variety_green(catalog: Catalog, settings: Settings) -> None:
 
 @needs_stats
 def test_audit_inventory_active_green(catalog: Catalog, settings: Settings) -> None:
-    """Every corpus object type in an active context must resolve to a reachable animation,
-    and every excluded type must carry an explicit reason."""
+    """Every corpus object type across all 168 types must resolve to a reachable animation
+    in an active placement context or carry an explicit exclusion reason."""
     if not (settings.pp_dir / INVENTORY_FILE).exists():
         pytest.skip("corpus_inventory.json not mined")
-    gaps = audit_inventory(catalog, settings.pp_dir, ACTIVE_CONTEXTS)
+    assert ACTIVE_CONTEXTS == ALL_PLACED_CONTEXTS
+    gaps = audit_inventory(catalog, settings.pp_dir, ALL_PLACED_CONTEXTS, include_pending=True)
     assert gaps == [], f"inventory gaps: {gaps}"
 
 

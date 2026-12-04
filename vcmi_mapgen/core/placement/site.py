@@ -46,6 +46,7 @@ from vcmi_mapgen.core.model import (
     PlacedObject,
     PlacementRule,
     Prison,
+    QuestBarrier,
     Role,
     Tile,
     Town,
@@ -206,9 +207,9 @@ class LevelField:
         near: set[Tile] = set()
         for o in objs:
             tiles = list(o.footprint.at(o.x, o.y))
-            garrison = isinstance(o.payload, Garrison)
+            pass_through = isinstance(o.payload, (Garrison, QuestBarrier))
             unwalkable.update(
-                t for t, role in tiles if role.blocks and not (garrison and role.interactive)
+                t for t, role in tiles if role.blocks and not (pass_through and role.interactive)
             )
             if not o.purpose:
                 continue

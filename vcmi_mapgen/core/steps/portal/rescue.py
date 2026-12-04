@@ -9,7 +9,16 @@ from typing import final
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.geometry import centre_key
 from vcmi_mapgen.core.grid.reach import STEPS4, STEPS8, land_reach, reach
-from vcmi_mapgen.core.model import CoverIndex, Garrison, Guard, Identity, PlacedObject, Tile, Zone
+from vcmi_mapgen.core.model import (
+    CoverIndex,
+    Garrison,
+    Guard,
+    Identity,
+    PlacedObject,
+    QuestBarrier,
+    Tile,
+    Zone,
+)
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement import footprint as FP
@@ -23,14 +32,14 @@ from vcmi_mapgen.core.steps.portal.crossing import Side, may_join, pair_guard_le
 from vcmi_mapgen.core.steps.terrain_gen.result import TerritoryPlan
 
 
-def _walk_and_hard_cells(objs: Sequence[PlacedObject]) -> tuple[set[Tile], set[Tile]]:
+def walk_and_hard_cells(objs: Sequence[PlacedObject]) -> tuple[set[Tile], set[Tile]]:
     walk: set[Tile] = set()
     hard: set[Tile] = set()
     for o in objs:
         soft = o.purpose in (Purpose.RESOURCE_PILE, Purpose.REWARD_PICKUP, Purpose.GUARD)
-        garrison = isinstance(o.payload, Garrison)
+        barrier = isinstance(o.payload, (Garrison, QuestBarrier))
         for (cx, cy), role in o.footprint.at(o.x, o.y):
-            if role.blocks and not soft and not (garrison and role.interactive):
+            if role.blocks and not soft and not (barrier and role.interactive):
                 (hard if o.purpose else walk).add((cx, cy))
     return walk, hard
 
@@ -49,7 +58,7 @@ def unreachable_targets(
     That land path joins tiles along their edges, as ``land_reach`` and the passage plan do,
     so land that touches only at a corner is another island."""
     land = {(x, y) for y in range(size) for x in range(size) if grid[y][x] < 8}
-    walk, hard = _walk_and_hard_cells(objs)
+    walk, hard = walk_and_hard_cells(objs)
     open_set = land - walk - hard
     targets_in = [t for t in targets if t in open_set]
     if not targets_in:

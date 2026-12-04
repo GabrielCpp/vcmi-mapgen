@@ -24,6 +24,7 @@ from vcmi_mapgen.core.steps.gameplay.result import (
 )
 from vcmi_mapgen.core.steps.portal import rescue as RS
 from vcmi_mapgen.core.steps.portal.hoard import HoardPricing, fill_hoards
+from vcmi_mapgen.core.steps.portal.one_way import place_safe_one_way
 from vcmi_mapgen.core.steps.portal.result import PortalResult
 from vcmi_mapgen.core.steps.terrain_gen.result import PlaceMap, Segmentation
 from vcmi_mapgen.core.steps.treasure.result import TreasureResult
@@ -149,6 +150,7 @@ class PortalStep(PipelineStep):
             gate_xy = {(o.x, o.y) for o in self._gate_objs if o.level == 0}
             departure = RS.Departure(start, gate_xy, self._priced)
             rescued = RS.rescue_unreachable_zones(catalog, world, departure, self.seed)
+        _ = place_safe_one_way(catalog, world, self._player_zids, self.seed)
         places = self._prizes(catalog, map_state, world, rescued)
         for lvl, cover in covers.items():
             self._claims[lvl] = frozenset(cover.claims)

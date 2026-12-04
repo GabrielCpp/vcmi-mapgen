@@ -52,26 +52,35 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     `run.py` runs the slots in a process pool.
   - `core/`: the pure generator. It imports nothing from `vcmi/`, `corpus/` or `renderers/`.
     - `pipeline.py`: `PipelineStep`, `Pipeline` and `ProviderRegistry`.
-    - `catalog.py`: the `Catalog` port, the only way the core learns about objects.
+    - `catalog.py`: the `Catalog` port, the only way the core learns about objects, plus
+      `PlacementContext` (29 contexts driving every object type's placement or explicit exclusion)
+      and `Crossing` (including `Crossing.BARRIER` for garrisons and quest guards).
     - `model/`: `MapState`, the map's tile grid and object list, its `CoverIndex` that
-      owns claims, plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
+      owns claims, the payloads (`Guard`, `Keeper`, `Prison`, `Garrison`, `QuestBarrier`, `Pile`,
+      `Town`, `Gift`, ...), plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
       for the values it publishes. A named artifact stands at most once on a map.
-      `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without).
+      `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without). `roads/step.py` also places non-blocking `LAND_OVERLAY` terrain modifiers and `NON_BLOCKING_DRESSING` holes via `planning/overlays.py`.
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
       `doors/way_out.py` weakens the door from a short land to neutral land, by up to two levels.
+      `doors/garrison.py` upgrades eligible inter-zone chokepoint doors into axis-matched neutral `Garrison`s or level-gated `QuestBarrier`s with zero local 8-connected bypass.
+      `vegetation/ponds.py` places decorative `INTERIOR_POND` lakes inside zone interiors before island checks.
+      `scatter/wild.py` places off-route `WILD_GUARD` random monsters and open blocking pickups (`corpse`, `wagon`, `leanTo`).
+      `portal/one_way.py` places safe matched `(monolithOneWayEntrance, monolithOneWayExit)` pairs whose exit shares the main connected land component so no hero can soft-lock.
     - `grid/`: pure grid algorithms: segmentation (`segment.py`), the quota flood (`quota.py`), components, geodesic
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground
       rule that every solid cell stands on terrain its identity allows (`ground.py`),
       guards, sites, `place_one` and scatter. `stack.py` turns a guard level into the named
-      creature and starting count of each guard the generator posts. `power.py` prices a prize in
-      army strength, and `keeper.py` gives a prize its own `Keeper` guard when the front guard
+      creature and starting count of each guard the generator posts, mixing tier-only guards (`randomMonsterLevel1..7`) with fixed monsters when `allow_random=True`. `power.py` prices a prize in
+      army strength (including `Prison`, `warriorTomb`, `randomArtifact`, `corpse`, `wagon`, `leanTo` and `refugeeCamp`), and `keeper.py` gives a prize its own `Keeper` guard when the front guard
       leaves the price short, and a late prize keeps its whole day-40 guard on itself. `late.py` names the prizes no seat may hold before day 40: a relic,
-      a scroll of a fifth-level spell and a place that upgrades an army. `pile.py` fixes the resource
+      a scroll of a fifth-level spell, a place that upgrades an army and any `Catalog.can_roll_late` object (`randomArtifact`, `warriorTomb`). `pile.py` fixes the resource
       of one resource pile and sets its amount, as a `Pile` payload. `rewards.py` also makes the `ArmyPay` of a seat. A dwelling's guard stands at least at `front_floor(dwelling_power(...))`, the price of its week of creatures.
-    - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the entrance
+    - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the map-wide
+      placement conditions (`conditions.py`, `MapConditions` for navigable sea and coastal zones),
+      non-blocking terrain overlays (`overlays.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
       (`content.py`), and the guard level in front of each prize in a cut-off place
@@ -116,7 +125,8 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     build a playable map, `load.py` `load_map` reads a `.vmap` back into a `MapState`
     with its roads, its guard, keeper and box payloads and the town each random dwelling follows. `map_owners` seats the players in the game's colour order, the order export uses, and `seat_homes` gives the `player_towns` list of those seats. `config.py`
     finds the local VCMI install. No artifact and no spell is banned by default, and `export.py` writes no `allowedArtifacts` or `allowedSpells` header list, so the game rolls from all of them. `--ban` keeps a name off the objects the generator places.
-  - `corpus/`: the corpus loader (`maps.py`), the priors loader (`priors.py`), the
+  - `corpus/`: the corpus loader (`maps.py`), the 168-type corpus object inventory (`inventory.py`,
+    backed by `data/pp/corpus_inventory.json` and audited by `cli/audit.py`), the priors loader (`priors.py`), the
     corpus-versus-generated tally (`match.py`) and the miners in `mine/`.
   - `renderers/`: `PngRenderer` with real H3 sprites (`png.py`, `sprites.py`), the
     terrain colours (`palette.py`), `VmapRenderer` for playable `.vmap` export
@@ -172,7 +182,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
   `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `upgraders`, `garrison`,
   `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`, `seat_gift`,
-  `dwelling_week`, `dwelling_one`.
+  `dwelling_week`, `dwelling_one`, `context_of`, `exclusion_reason`, `by_context`, `can_roll_late`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and

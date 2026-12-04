@@ -5,7 +5,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Garrison, MapState, PlacedObject, Tile, footprint
+from vcmi_mapgen.core.model import (
+    Garrison,
+    MapState,
+    PlacedObject,
+    QuestBarrier,
+    Tile,
+    footprint,
+)
 from vcmi_mapgen.core.model.purpose import COUNTED, Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 
@@ -85,11 +92,11 @@ def read_ground(catalog: Catalog, map_state: MapState, level: int) -> Ground | N
     towns: list[TownSite] = []
     rewards: list[Tile] = []
     for obj in map_state.objs_by_level([level])[level]:
-        garrison = isinstance(obj.payload, Garrison)
+        barrier = isinstance(obj.payload, (Garrison, QuestBarrier))
         blocked.update(
             t
             for t, role in obj.footprint.at(obj.x, obj.y)
-            if role.blocks and not (garrison and role.interactive)
+            if role.blocks and not (barrier and role.interactive)
         )
         purpose = purpose_of(catalog, obj)
         if purpose == Purpose.GUARD:
