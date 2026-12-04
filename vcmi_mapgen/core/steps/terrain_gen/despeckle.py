@@ -19,6 +19,7 @@ shape, merges into its dominant land neighbour. Hardcoded, not mined."""
 
 _NB4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _NB8 = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
+_SAND_BORDER = (int(Terrain.SAND), int(Terrain.WATER), int(Terrain.ROCK))
 
 
 def _rock_pinches(ids: list[list[int]]) -> list[Tile]:
@@ -90,6 +91,29 @@ def _thin_tiles(ids: list[list[int]], thin_drawable: Collection[int]) -> list[Ti
     return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
 
 
+def _thin_dirt_against_sand_border(ids: list[list[int]]) -> list[Tile]:
+    """``DIRT`` tiles belonging to no 2x2 square of non-sand-border land. Dirt draws no
+    transition against normal land terrains, so thin dirt inland renders clean, but
+    against sand, water, or rock dirt draws its own sand border and has no 1-wide
+    peninsula sprite."""
+    grid = np.array(ids, dtype=np.int64)
+    is_dirt: NDArray[np.bool_] = np.equal(grid, int(Terrain.DIRT))
+    if not bool(np.any(is_dirt)):
+        return []
+    padded = np.pad(grid, 1, constant_values=-1)
+    non_sand = np.isin(padded, _SAND_BORDER, invert=True)
+    ns_sq = np.logical_and(
+        np.logical_and(non_sand[:-1, :-1], non_sand[1:, :-1]),
+        np.logical_and(non_sand[:-1, 1:], non_sand[1:, 1:]),
+    )
+    ns_thick = np.logical_or(
+        np.logical_or(ns_sq[:-1, :-1], ns_sq[1:, :-1]),
+        np.logical_or(ns_sq[:-1, 1:], ns_sq[1:, 1:]),
+    )
+    ys, xs = np.nonzero(np.logical_and(is_dirt, np.logical_not(ns_thick)))
+    return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
+
+
 def _blank_or(corner: NDArray[np.int64], top: NDArray[np.int64]) -> NDArray[np.bool_]:
     return np.logical_or(np.equal(corner, -1), np.equal(corner, top))
 
@@ -113,6 +137,7 @@ class _Despeckler:
     thin_drawable: Collection[int]
     min_patch: int
     protect: Collection[Tile]
+    keep_barriers: bool = False
 
     def components(self) -> list[tuple[list[Tile], int]]:
         ids = self.ids
@@ -158,13 +183,27 @@ class _Despeckler:
             return nbr.most_common(1)[0][0]
         return None
 
+    def dominant_sand_border(self, x: int, y: int) -> int | None:
+        ids = self.ids
+        H, W = len(ids), len(ids[0])
+        counts: collections.Counter[int] = collections.Counter()
+        for dx, dy in _NB4:
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < W and 0 <= ny < H and ids[ny][nx] in _SAND_BORDER:
+                if self.keep_barriers and Terrain(ids[ny][nx]).is_barrier:
+                    continue
+                counts[ids[ny][nx]] += 1
+        return counts.most_common(1)[0][0] if counts else None
+
     def absorb_patches(self) -> bool:
         changed = False
         for tiles, t in self.components():
+            if self.keep_barriers and Terrain(t).is_barrier:
+                continue
             if keep_patch(tiles, self.min_patch) or any(tp in self.protect for tp in tiles):
                 continue
             newt = self.dominant_neighbour(tiles, t)
-            if newt is not None:
+            if newt is not None and not (self.keep_barriers and Terrain(newt).is_barrier):
                 for x, y in tiles:
                     self.ids[y][x] = newt
                 changed = True
@@ -175,7 +214,17 @@ class _Despeckler:
         for x, y in _thin_tiles(self.ids, self.thin_drawable):
             if (x, y) in self.protect:
                 continue
-            newt = self.dominant_neighbour([(x, y)], self.ids[y][x])
+            t = self.ids[y][x]
+            if self.keep_barriers and Terrain(t).is_barrier:
+                continue
+            newt = self.dominant_neighbour([(x, y)], t)
+            if newt is not None and not (self.keep_barriers and Terrain(newt).is_barrier):
+                self.ids[y][x] = newt
+                changed = True
+        for x, y in _thin_dirt_against_sand_border(self.ids):
+            if (x, y) in self.protect:
+                continue
+            newt = self.dominant_sand_border(x, y)
             if newt is not None:
                 self.ids[y][x] = newt
                 changed = True
@@ -228,21 +277,25 @@ def despeckle(
     thin_drawable: Collection[Terrain],
     protect: Collection[Tile] = (),
     min_patch: int = MIN_TERRAIN_PATCH,
+    keep_barriers: bool = False,
 ) -> list[list[Terrain]]:
     """Reassign every connected same-terrain patch failing ``keep_patch``, every tile
-    outside ``thin_drawable`` in no 2x2 same-terrain square, and every rock pinch with no
-    seamless border sprite to the land terrain it borders most. Water or rock takes it only
-    when no land borders it, so a sliver enclosed by barriers becomes barrier. It repeats
-    until no small patch, thin tile, or rock pinch remains, since a merge can expose new
-    ones. ``protect`` tiles are never merged: an underground tunnel can flank rock on both
-    long sides, and a short stretch of it would otherwise out-vote to rock and sever a
-    connection the generator built on purpose."""
+    outside ``thin_drawable`` in no 2x2 same-terrain square, every thin ``DIRT`` tile
+    against sand/water/rock, and every rock pinch with no seamless border sprite to the
+    neighbouring terrain it borders most. Water or rock takes a land tile only when no
+    land borders it (or when thin dirt protrudes into water/rock), unless ``keep_barriers``
+    holds the barrier mask fixed. It repeats until no small patch, thin tile, or rock pinch
+    remains, since a merge can expose new ones. ``protect`` tiles are never merged: an
+    underground tunnel can flank rock on both long sides, and a short stretch of it would
+    otherwise out-vote to rock and sever a connection the generator built on purpose."""
     work = [row[:] for row in ids]
-    despeckler = _Despeckler(work, frozenset(int(t) for t in thin_drawable), min_patch, protect)
+    despeckler = _Despeckler(
+        work, frozenset(int(t) for t in thin_drawable), min_patch, protect, keep_barriers
+    )
     for _ in range(24):
         patched = despeckler.absorb_patches()
         thinned = despeckler.erode_thin()
-        pinched = despeckler.erode_rock_pinches()
+        pinched = False if keep_barriers else despeckler.erode_rock_pinches()
         if not (patched or thinned or pinched):
             break
     return [[Terrain(t) for t in row] for row in work]

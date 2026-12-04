@@ -134,3 +134,74 @@ def test_despeckle_erodes_rock_diagonal_and_step_pinches() -> None:
                     assert ne and se, (x, y, r)
                 if not e and n and s and w_:
                     assert nw and sw, (x, y, r)
+
+
+def test_despeckle_erodes_thin_dirt_against_water_sand_or_rock_but_keeps_backed_dirt() -> None:
+    """Dirt draws its own sand border against water, sand, and rock and has no 1-wide
+    peninsula sprite, so a 1-wide dirt nose into water/sand/rock is eroded while a 1-wide
+    dirt strip backed by normal land (which draws the dirt transition itself) stays."""
+    D, G, W_, S, R = (
+        int(Terrain.DIRT),
+        int(Terrain.GRASS),
+        int(Terrain.WATER),
+        int(Terrain.SAND),
+        int(Terrain.ROCK),
+    )
+    nose_water = [
+        [D, D, D, W_, W_, W_],
+        [D, D, D, W_, W_, W_],
+        [D, D, D, D, W_, W_],
+        [D, D, D, W_, W_, W_],
+        [D, D, D, W_, W_, W_],
+    ]
+    out_w = despeckle(nose_water, THIN_DRAWABLE)
+    assert out_w[2][3] is Terrain.WATER
+
+    nose_rock = [
+        [D, D, D, R, R, R],
+        [D, D, D, R, R, R],
+        [D, D, D, D, R, R],
+        [D, D, D, R, R, R],
+        [D, D, D, R, R, R],
+    ]
+    out_r = despeckle(nose_rock, THIN_DRAWABLE)
+    assert out_r[2][3] is Terrain.ROCK
+
+    nose_sand = [
+        [D, D, D, S, S, S],
+        [D, D, D, S, S, S],
+        [D, D, D, D, S, S],
+        [D, D, D, S, S, S],
+        [D, D, D, S, S, S],
+    ]
+    out_s = despeckle(nose_sand, THIN_DRAWABLE)
+    assert out_s[2][3] is Terrain.SAND
+
+    backed_coast = [
+        [G, G, D, W_, W_],
+        [G, G, D, W_, W_],
+        [G, G, D, W_, W_],
+        [G, G, D, W_, W_],
+        [G, G, D, W_, W_],
+    ]
+    out_b = despeckle(backed_coast, THIN_DRAWABLE)
+    assert all(out_b[y][2] is Terrain.DIRT for y in range(5))
+
+
+def test_despeckle_keep_barriers_holds_water_and_land_fixed_and_avoids_strait_oscillation() -> None:
+    """``keep_barriers=True`` never turns water into land or land into water, and a narrow
+    dirt-water-swamp strait converges cleanly instead of oscillating."""
+    D, W_, SW = int(Terrain.DIRT), int(Terrain.WATER), int(Terrain.SWAMP)
+    strait = [
+        [D, D, W_, W_, SW, SW],
+        [D, D, W_, W_, SW, SW],
+        [D, D, W_, SW, SW, SW],
+        [D, D, W_, W_, SW, SW],
+        [D, D, W_, W_, SW, SW],
+    ]
+    settled = despeckle(strait, THIN_DRAWABLE)
+    assert settled == despeckle([[int(t) for t in row] for row in settled], THIN_DRAWABLE)
+    kept = despeckle(strait, THIN_DRAWABLE, min_patch=0, keep_barriers=True)
+    for y in range(len(strait)):
+        for x in range(len(strait[0])):
+            assert kept[y][x].is_barrier == Terrain(strait[y][x]).is_barrier

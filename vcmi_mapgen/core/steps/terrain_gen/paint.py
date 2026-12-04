@@ -314,11 +314,13 @@ def restore_floor(
 def settle(canvas: Canvas, theta: float, thin: Collection[Terrain]) -> list[list[Terrain]]:
     """The tiler's erosion of tiles no 2x2 square holds, then the floor restored and the
     grid eroded again until erosion keeps every place at ``theta`` or the rounds run out."""
-    grid = despeckle(canvas.work, thin, min_patch=0)
+    grid = despeckle(canvas.work, thin, min_patch=0, keep_barriers=True)
     for _ in range(MAX_RESTORE_ROUNDS):
         if not restore_floor(grid, canvas.label, canvas.dominant, theta):
             break
-        grid = despeckle([[t.value for t in row] for row in grid], thin, min_patch=0)
+        grid = despeckle(
+            [[t.value for t in row] for row in grid], thin, min_patch=0, keep_barriers=True
+        )
     return grid
 
 

@@ -35,12 +35,14 @@ type SigTable = dict[tuple[int, tuple[int, ...]], collections.Counter[ViewMirror
 type MaskTable = dict[int, collections.Counter[ViewMirror]]
 
 THIN_DRAWABLE: frozenset[Terrain] = frozenset({Terrain.DIRT, Terrain.SAND, Terrain.SUBTERRANEAN})
-"""Dirt and sand are the base terrains: the neighbour draws the transition on its own tile,
-so a base tile always renders clean. Subterranean is the tunnel terrain, and real
-undergrounds are full of one-wide tunnels. The corpus shares of interior tiles in no 2x2
-square of their own terrain are dirt 0.065%, sand 0.59% and subterranean 0.45%, against
-about 0.00% for every other terrain, whose unseen one-wide signatures would render as an
-abrupt untransitioned square."""
+"""Sand has no transitions of its own, so a sand tile always renders clean. Dirt draws no
+transition against normal land terrains (the neighbour draws the dirt border), while
+despeckle still erodes 1-wide dirt shapes against sand, water, or rock where dirt must
+draw its own sand border. Subterranean is the tunnel terrain, and real undergrounds are
+full of one-wide tunnels. The corpus shares of interior tiles in no 2x2 square of their
+own terrain are dirt 0.065%, sand 0.59% and subterranean 0.45%, against about 0.00% for
+every other terrain, whose unseen one-wide signatures would render as an abrupt
+untransitioned square."""
 
 CLEAN_VIEWS: dict[int, list[int]] = {
     0: [21, 22, 23, 24, 25, 26, 27, 28, 29],
