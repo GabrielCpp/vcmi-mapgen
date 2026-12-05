@@ -172,7 +172,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
 - **`Catalog` (`core/catalog.py`) is the only way the core learns about objects.**
   A step receives one `Catalog` in `run` and passes it first to every function that asks
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
-  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `upgraders`, `garrison`,
+  `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `heroes`, `upgraders`, `garrison`,
   `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`, `seat_gift`,
   `dwelling_week`, `dwelling_one`, `context_of`, `exclusion_reason`, `by_context`, `can_roll_late`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,

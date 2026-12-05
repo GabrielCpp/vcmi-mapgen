@@ -152,12 +152,14 @@ def test_invariant_i9_random_monsters_and_late_roll_pickups(
 
 @needs_stats
 def test_slice5_prison_roundtrip_guarded_and_priced(catalog: Catalog, settings: Settings) -> None:
-    """Prison payloads round-trip through VCMI options, price positive hero power, and every
-    placed prison stands with an adjacent L4+ guard covering its visit tile."""
-    encoded = options_of(Prison(5000))
-    assert encoded == {"experience": 5000, "gender": -1}
-    assert payload_of(encoded) == Prison(5000)
-    assert power(catalog, "avxprsn0", Prison(5000)) == 8500
+    """Prison payloads round-trip through VCMI options with a hero identifier, price positive
+    hero power, and every placed prison stands with a unique valid hero and an adjacent L4+
+    guard covering its visit tile."""
+    sample = Prison(5000, "orrin")
+    encoded = options_of(sample)
+    assert encoded == {"type": "core:orrin", "experience": 5000, "gender": -1}
+    assert payload_of(encoded) == sample
+    assert power(catalog, "avxprsn0", sample) == 8500
     if not gameplay_mined():
         pytest.skip("gameplay stats not mined")
     priors = load_priors(settings.pp_dir, settings.pockets_file)
@@ -176,11 +178,19 @@ def test_slice5_prison_roundtrip_guarded_and_priced(catalog: Catalog, settings: 
             if catalog.context_of(o.kind)
             in (PlacementContext.EXACT_FLOOR_GUARD, PlacementContext.TIER_GUARD)
         ]
+        seen_heroes: set[str] = set()
         for o in state.objs:
             if catalog.context_of(o.kind) is not PlacementContext.GUARDED_RESCUE:
                 continue
             prisons += 1
             assert isinstance(o.payload, Prison)
+            encoded_obj = options_of(o.payload)
+            assert encoded_obj is not None
+            hero_type = encoded_obj.get("type")
+            assert isinstance(hero_type, str) and hero_type.startswith("core:")
+            hero_id = hero_type.removeprefix("core:")
+            assert hero_id and hero_id not in seen_heroes
+            seen_heroes.add(hero_id)
             near = [
                 lv
                 for glv, gx, gy, lv in guards

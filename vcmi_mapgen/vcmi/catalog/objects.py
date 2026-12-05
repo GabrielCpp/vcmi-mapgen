@@ -30,6 +30,7 @@ from vcmi_mapgen.vcmi.catalog.tables import (
     artifact_sets,
     artifact_tiers,
     class_names,
+    hero_ids,
     leaf_meta,
     monster_levels,
     spell_levels,
@@ -323,6 +324,11 @@ def spell_level(name: str) -> int | None:
 def spells_by_level(level: int) -> list[str]:
     """Sorted list of spell identifiers at mage-guild `level` (1-5)."""
     return sorted(n for n, lvl in spell_levels().items() if lvl == level)
+
+
+def heroes() -> list[str]:
+    """Sorted list of standard base-game hero identifiers."""
+    return sorted(hero_ids())
 
 
 def artifact_tier(name: str) -> ArtifactTier | None:

@@ -184,6 +184,9 @@ class VcmiCatalog:
     def spells(self, level: int) -> list[str]:
         return self._kept(OB.spells_by_level(level))
 
+    def heroes(self) -> list[str]:
+        return self._kept(OB.heroes())
+
     def spell_level(self, spell: str) -> int:
         return OB.spell_level(spell) or 0
 

@@ -2,10 +2,11 @@
 nearest town."""
 
 import math
+import random
 from collections.abc import Mapping, Sequence
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
-from vcmi_mapgen.core.model import Dwelling, Identity, MapState, PlacedObject
+from vcmi_mapgen.core.model import Dwelling, Identity, MapState, PlacedObject, Prison
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.reading.effort import EffortMap, effort_map
 from vcmi_mapgen.core.reading.homes import town_spots
@@ -50,3 +51,25 @@ def tie_dwellings(catalog: Catalog, map_state: MapState, toll: Sequence[int]) ->
     for o in dwellings:
         _em, town = min(zip(maps, towns, strict=True), key=lambda p: _distance(p[0], p[1], o))
         o.payload = Dwelling((town.x, town.y, town.level))
+
+
+def assign_prisons(catalog: Catalog, map_state: MapState, rng: random.Random) -> list[PlacedObject]:
+    """Assign each prison a distinct deterministic hero from `catalog.heroes()`. Any prison
+    left unassigned after the hero pool is exhausted is lifted from `map_state` and returned."""
+    prisons = [o for o in map_state.objs if isinstance(o.payload, Prison)]
+    if not prisons:
+        return []
+    used = {o.payload.hero for o in prisons if isinstance(o.payload, Prison) and o.payload.hero}
+    pool = [h for h in catalog.heroes() if h not in used]
+    rng.shuffle(pool)
+    excess: list[PlacedObject] = []
+    for o in sorted(prisons, key=lambda p: (p.level, p.y, p.x)):
+        if not isinstance(o.payload, Prison) or o.payload.hero:
+            continue
+        if pool:
+            o.payload = Prison(o.payload.experience, pool.pop())
+        else:
+            excess.append(o)
+    if excess:
+        map_state.lift(excess)
+    return excess

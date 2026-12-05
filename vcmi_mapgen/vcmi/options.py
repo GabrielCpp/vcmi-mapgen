@@ -336,8 +336,10 @@ def _structure_options(payload: Town | Dwelling | Prison | Garrison) -> dict[str
             return _town(payload)
         case Dwelling(town=(x, y, level)):
             return {FOLLOWS: [x, y, level]}
-        case Prison(experience=experience):
-            return {"experience": experience, "gender": -1}
+        case Prison(experience=experience, hero=hero):
+            if not hero:
+                raise ValueError("Prison payload requires a non-empty hero identifier")
+            return {"type": f"core:{hero}", "experience": experience, "gender": -1}
         case Garrison(creatures=creatures, removable=removable):
             army: list[JsonValue] = [
                 {"type": f"core:{creature}", "amount": amount} for creature, amount in creatures
@@ -508,9 +510,10 @@ def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | Prison | Garri
     if (
         "experience" in options
         and isinstance(exp := options.get("experience"), int)
-        and "gender" in options
+        and isinstance(hero := options.get("type"), str)
+        and hero
     ):
-        return Prison(exp)
+        return Prison(exp, hero.removeprefix("core:"))
     return _dwelling_of(options.get(FOLLOWS))
 
 

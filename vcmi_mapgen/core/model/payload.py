@@ -110,9 +110,10 @@ class Dwelling:
 
 @dataclass(frozen=True, slots=True)
 class Prison:
-    """A prison holding a random unowned hero starting at `experience`."""
+    """A prison holding unowned `hero` starting at `experience`."""
 
     experience: int = 5000
+    hero: str = ""
 
 
 @dataclass(frozen=True, slots=True)

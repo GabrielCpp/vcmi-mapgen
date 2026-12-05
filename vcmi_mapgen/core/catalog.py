@@ -189,6 +189,10 @@ class Catalog(Protocol):
         """The spells of one mage-guild level, sorted."""
         ...
 
+    def heroes(self) -> list[str]:
+        """The standard hero identifiers that may occupy a prison, sorted."""
+        ...
+
     def spell_level(self, spell: str) -> int:
         """The mage-guild level of the named spell, 0 when the catalog does not know it."""
         ...

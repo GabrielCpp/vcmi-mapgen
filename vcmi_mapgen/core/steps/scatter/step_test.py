@@ -94,6 +94,10 @@ class FakeCatalog:
         self.asked.append(("spells", str(level)))
         return []
 
+    def heroes(self) -> list[str]:
+        self.asked.append(("heroes",))
+        return []
+
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         self.asked.append(("artifacts", tier))
         return []

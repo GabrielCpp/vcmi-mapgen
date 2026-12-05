@@ -1,5 +1,7 @@
 """Tests for the game-time options a payload exports."""
 
+import pytest
+
 from vcmi_mapgen.core.model import (
     Dwelling,
     Gift,
@@ -8,6 +10,7 @@ from vcmi_mapgen.core.model import (
     JsonValue,
     Keeper,
     Pile,
+    Prison,
     Quest,
     Reward,
     Scroll,
@@ -258,3 +261,17 @@ def test_a_dwelling_reads_back_with_the_town_it_follows() -> None:
 
 def test_a_town_that_is_not_a_tile_reads_as_no_dwelling() -> None:
     assert payload_of({"sameAsTown": [9, 11]}) is None
+
+
+def test_a_prison_exports_its_hero_identifier_and_round_trips() -> None:
+    """Defect caught: prison exported without `type` fails VCMI hero identifier resolution."""
+    prison = Prison(5000, "orrin")
+    options = options_of(prison)
+    assert options == {"type": "core:orrin", "experience": 5000, "gender": -1}
+    assert payload_of(options) == prison
+
+
+def test_a_prison_without_a_hero_refuses_to_export() -> None:
+    """Defect caught: an unassigned prison silently exports an unloadable .vmap."""
+    with pytest.raises(ValueError, match="hero"):
+        _ = options_of(Prison(5000))

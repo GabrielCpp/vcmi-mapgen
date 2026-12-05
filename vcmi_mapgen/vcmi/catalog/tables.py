@@ -134,6 +134,12 @@ def spell_levels() -> dict[str, int]:
 
 
 @cache
+def hero_ids() -> list[str]:
+    """Standard base-game hero identifiers from VCMI's faction configs (`config/heroes/`)."""
+    return _load_json(DATA_DIR / "heroes.json", list[str])
+
+
+@cache
 def artifact_tiers() -> dict[str, ArtifactTier]:
     return _load_json(DATA_DIR / "artifact_tiers.json", dict[str, ArtifactTier])
 

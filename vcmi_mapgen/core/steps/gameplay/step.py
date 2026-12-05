@@ -63,7 +63,7 @@ from vcmi_mapgen.core.steps.gameplay.allocate import (
     promised_guard,
     site_variants,
 )
-from vcmi_mapgen.core.steps.gameplay.economy import tie_dwellings
+from vcmi_mapgen.core.steps.gameplay.economy import assign_prisons, tie_dwellings
 from vcmi_mapgen.core.steps.gameplay.exclusion import SpacingRule
 from vcmi_mapgen.core.steps.gameplay.gate_pairs import place_gate_pairs
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
@@ -94,6 +94,7 @@ from vcmi_mapgen.core.steps.vegetation.result import LootZones, VegetationResult
 NO_TILES: frozenset[Tile] = frozenset()
 PLACER_SALT = 0x61A7
 PROMISE_SALT = 0x9B0D
+PRISON_SALT = 0x51C3
 TOWN_MIN_AREA = 150
 
 
@@ -631,6 +632,12 @@ class GameplayStep(PipelineStep):
         map_state.add_objs(self.objs)
         map_state.player_towns = self._player_towns(towns)
         tie_dwellings(catalog, map_state, self.priors.effort.toll)
+        dropped = {
+            id(o)
+            for o in assign_prisons(catalog, map_state, random.Random(self.seed ^ PRISON_SALT))
+        }
+        if dropped:
+            self.objs = [o for o in self.objs if id(o) not in dropped]
         self._ctx.provide(
             GameplayResult(
                 zones, landings, town_of_zone, tuple(self._log), self._short, self._ranking

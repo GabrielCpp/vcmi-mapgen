@@ -160,8 +160,9 @@ class Placement:
             PlacementContext.OPEN_VISITABLE,
             PlacementContext.CONTESTED_VISITABLE,
             PlacementContext.GUARDED_PICKUP,
-            PlacementContext.GUARDED_RESCUE,
         ]
+        if catalog.heroes():
+            contexts.append(PlacementContext.GUARDED_RESCUE)
         if demand.conditions.has_navigable_sea and demand.conditions.coastal_zids:
             contexts.append(PlacementContext.MARITIME_SUPPORT)
         count = MapCount(
