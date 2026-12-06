@@ -6,7 +6,8 @@
 include .agents/agents.mk
 
 .PHONY: check lint test sweep golden golden-update delete-vcmi-maps
-check: lint test
+check:
+	$(MAKE) --no-print-directory -j2 -O lint test
 
 lint:
 	uv run ruff check vcmi_mapgen
@@ -15,7 +16,7 @@ lint:
 	uv run lint-imports
 
 test:
-	uv run python -m pytest -q -n auto --dist loadfile
+	uv run python -m pytest -q -n auto --dist worksteal
 
 sweep:
 	uv run python -m pytest -q -n auto -m slow
