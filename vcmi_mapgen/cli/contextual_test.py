@@ -116,13 +116,14 @@ def test_invariant_i9_random_monsters_and_late_roll_pickups(
     catalog: Catalog, settings: Settings
 ) -> None:
     """Invariant I9: tier-only guards mix randomMonsterLevel1..7 with fixed monsters,
-    warriorTomb/randomArtifact are classified late and held until day 40 even for flyers,
-    and open multi-tile pickups (corpse/wagon/leanTo) appear on maps."""
+    randomArtifact is classified late and held until day 40 even for flyers, warriorTomb
+    is priced by the worth of its roll, and open multi-tile pickups (corpse/wagon/leanTo)
+    appear on maps."""
     if not gameplay_mined():
         pytest.skip("gameplay stats not mined")
     priors = load_priors(settings.pp_dir, settings.pockets_file)
     assert catalog.can_roll_late("avarand")
-    assert catalog.can_roll_late("avxtomb0")
+    assert not catalog.can_roll_late("avxtomb0")
     assert not catalog.can_roll_late("avxskds0")
     assert not catalog.can_roll_late("avtwagn0")
     assert not catalog.can_roll_late("avmlean0")

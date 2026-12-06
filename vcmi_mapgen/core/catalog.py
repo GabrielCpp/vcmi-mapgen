@@ -205,6 +205,11 @@ class Catalog(Protocol):
         """Whether ``kind`` can grant a late-tier reward (relic, upgrader, untiered relic roll)."""
         ...
 
+    def rolls_prize(self, kind: str) -> bool:
+        """Whether the game rolls what ``kind`` pays when the match starts, so the map prices
+        it by its `hero_gain`, the worth of the roll, and not by its best outcome."""
+        ...
+
     def pile_resource(self, kind: str) -> Resource | None:
         """The resource a fixed resource pile gives. None for the random pile and for any kind
         that is not a pile."""

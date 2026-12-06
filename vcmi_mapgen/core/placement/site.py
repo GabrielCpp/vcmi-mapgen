@@ -664,17 +664,15 @@ class ZoneSite:
         tail = (approach[0], approach[1] + 1)
         self.approaches.append(tail)
         self.reserved.update((approach, tail))
-        self._guard_front(approach, level, self._dwelling_floor(obj))
+        self._guard_front(approach, level, self._prize_floor(obj))
         return tail
 
-    def _dwelling_floor(self, obj: PlacedObject) -> float:
-        """The least strength the guard of a dwelling or prison stands at, priced as a prize.
-        0 for any other object."""
-        if isinstance(obj.payload, Prison):
-            return front_floor(power(self.catalog, obj.kind, obj.payload))
-        if obj.purpose != Purpose.DWELLING:
-            return 0.0
-        return front_floor(dwelling_power(self.catalog, obj.kind))
+    def _prize_floor(self, obj: PlacedObject) -> float:
+        """The least strength the guard in front of ``obj`` stands at: a dwelling priced by its
+        week of creatures, any other object by its power, 0 for an object of no power."""
+        if obj.purpose == Purpose.DWELLING:
+            return front_floor(dwelling_power(self.catalog, obj.kind))
+        return front_floor(power(self.catalog, obj.kind, obj.payload))
 
     def add_guard(self, level: int, tile: Tile, floor: float = 0.0) -> PlacedObject:
         stack = self.stacks.post(self.catalog, level, tile, floor, allow_random=True)

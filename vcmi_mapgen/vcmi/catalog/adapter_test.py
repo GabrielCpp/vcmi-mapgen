@@ -281,3 +281,12 @@ def test_a_kind_that_recruits_nothing_offers_nothing() -> None:
     catalog = VcmiCatalog()
     assert catalog.dwelling_week("avwpikes") == 0
     assert catalog.dwelling_one("avwpikes") == 0
+
+
+def test_a_warrior_tomb_is_priced_by_its_roll_and_is_not_late() -> None:
+    catalog = VcmiCatalog()
+    assert catalog.rolls_prize("avxtomb0")
+    assert not catalog.can_roll_late("avxtomb0")
+    assert catalog.rolls_prize("avarand")
+    assert catalog.can_roll_late("avarand")
+    assert not catalog.rolls_prize("avtwagn0")

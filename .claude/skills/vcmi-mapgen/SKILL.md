@@ -76,7 +76,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       creature and starting count of each guard the generator posts, mixing tier-only guards (`randomMonsterLevel1..7`) with fixed monsters when `allow_random=True`. `power.py` prices a prize in
       army strength (including `Prison`, `warriorTomb`, `randomArtifact`, `corpse`, `wagon`, `leanTo` and `refugeeCamp`), and `keeper.py` gives a prize its own `Keeper` guard when the front guard
       leaves the price short, and a late prize keeps its whole day-40 guard on itself. `late.py` names the prizes no seat may hold before day 40: a relic,
-      a scroll of a fifth-level spell, a place that upgrades an army and any `Catalog.can_roll_late` object (`randomArtifact`, `warriorTomb`). `pile.py` fixes the resource
+      a scroll of a fifth-level spell, a place that upgrades an army and any `Catalog.can_roll_late` object (`randomArtifact`). A `Catalog.rolls_prize` object (`randomArtifact`, `warriorTomb`) is priced by its `hero_gain`, the worth of the roll the game makes. `pile.py` fixes the resource
       of one resource pile and sets its amount, as a `Pile` payload. `rewards.py` also makes the `ArmyPay` of a seat. A dwelling's guard stands at least at `front_floor(dwelling_power(...))`, the price of its week of creatures.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the map-wide
       placement conditions (`conditions.py`, `MapConditions` for navigable sea and coastal zones),
@@ -182,7 +182,7 @@ through `VCMI_HOME`. The rendering tests skip when those files are absent.
   about an object: `identity_of`, `spec`, `allowed_on`, `candidates`, `decor`,
   `decor_category`, `decor_categories`, `mines_by_resource`, `spells`, `spell_level`, `heroes`, `upgraders`, `garrison`,
   `pile_resource`, `pile_amounts`, `mine_yield`, `pickup_gold`, `terrain_name`, `seat_gift`,
-  `dwelling_week`, `dwelling_one`, `context_of`, `exclusion_reason`, `by_context`, `can_roll_late`.
+  `dwelling_week`, `dwelling_one`, `context_of`, `exclusion_reason`, `by_context`, `can_roll_late`, `rolls_prize`.
   No module under `core/` imports `vcmi.catalog`. `vcmi/catalog/` is the production source,
   `VcmiCatalog` in `adapter.py`. Its identity, footprint mask, terrain coupling and
   decoration category come from `data/catalog/taxonomy.json` and

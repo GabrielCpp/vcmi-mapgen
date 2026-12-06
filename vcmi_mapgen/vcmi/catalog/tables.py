@@ -197,7 +197,8 @@ HERO_GAIN: dict[str, int] = {
     "wagon": 1200,
 }
 UPGRADER_TYPES: frozenset[str] = frozenset({"hillFort"})
-LATE_ROLL_TYPES: frozenset[str] = frozenset({"randomArtifact", "warriorTomb"})
+LATE_ROLL_TYPES: frozenset[str] = frozenset({"randomArtifact"})
+ROLLED_PRIZE_TYPES: frozenset[str] = frozenset({"randomArtifact", "warriorTomb"})
 GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
     "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1)),
     "pyramid": (("goldGolem", 40), ("diamondGolem", 20)),

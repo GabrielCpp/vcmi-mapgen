@@ -56,6 +56,9 @@ class PileCatalog:
     def can_roll_late(self, _kind: str) -> bool:
         return False
 
+    def rolls_prize(self, _kind: str) -> bool:
+        return False
+
     def random_resource(self) -> Identity:
         return Identity("randomResource", None, "avtrndm0", FOOT)
 

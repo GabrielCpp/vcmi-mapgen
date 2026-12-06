@@ -205,6 +205,9 @@ class VcmiCatalog:
         type_name = OB.static_type(kind.lower())[0]
         return type_name in TB.LATE_ROLL_TYPES or type_name in TB.UPGRADER_TYPES
 
+    def rolls_prize(self, kind: str) -> bool:
+        return OB.static_type(kind.lower())[0] in TB.ROLLED_PRIZE_TYPES
+
     def pile_resource(self, kind: str) -> Resource | None:
         type_name, _cls, sub = OB.static_type(kind.lower())
         name = TB.RESOURCE.get(sub) if type_name == RO.PILE_TYPE and sub is not None else None

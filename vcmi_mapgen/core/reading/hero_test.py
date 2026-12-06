@@ -63,6 +63,9 @@ class HeroCatalog:
     def can_roll_late(self, _kind: str) -> bool:
         return False
 
+    def rolls_prize(self, _kind: str) -> bool:
+        return False
+
     def garrison(self, _kind: str) -> float:
         return 0.0
 

@@ -10,7 +10,8 @@ tiles furthest from every town already standing. A gold mine stands where the go
 it, behind a guard raised where the walk from home alone falls short of the far floor, the best
 of its rank first, and where the loose gold rule admits it when no such tile takes it. A place
 that upgrades an army stands behind the guard that holds it until the late day, whatever guard
-its family drew, and where no spot takes it with that guard it does not stand.
+its family drew, and where no spot takes it with that guard it does not stand. A prize of
+its own power, such as a warrior's tomb, stands behind at least the guard of its price.
 
 A tile's tier code is its spread change times ARRIVALS plus its arrival rank, so codes order
 as the pair does and a code below ARRIVALS widens no gap."""
@@ -32,6 +33,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
 from vcmi_mapgen.core.placement.late import late_guard
+from vcmi_mapgen.core.placement.power import front_floor, power
 from vcmi_mapgen.core.placement.site import (
     NEIGHBOURHOOD,
     Footing,
@@ -595,7 +597,8 @@ class Siting:
         for ident in idents:
             spec = site.catalog.spec(ident.kind)
             obj_purpose = spec.purpose if spec is not None and spec.purpose else purpose
-            held = max(guard, late_guard(site.catalog, site.stacks, ident) or 0)
+            priced = site.stacks.ladder.level_of(front_floor(power(site.catalog, ident.kind, None)))
+            held = max(guard, priced, late_guard(site.catalog, site.stacks, ident) or 0)
             opens = large(ident) or shape is OpenFooting
             at = self._open_first(site, centres) if opens else centres
             obj = site.place(obj_purpose, ident, at, shape(footing_for(obj_purpose, held)), held)

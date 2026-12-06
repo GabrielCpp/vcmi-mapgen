@@ -40,8 +40,11 @@ class _Catalog:
     def can_roll_late(self, _kind: str) -> bool:
         return False
 
-    def hero_gain(self, _kind: str) -> int:
-        return 0
+    def rolls_prize(self, kind: str) -> bool:
+        return kind == "avxtomb0"
+
+    def hero_gain(self, kind: str) -> int:
+        return 6000 if kind == "avxtomb0" else 0
 
 
 def _power(kind: str, payload: Guard | Keeper | Reward | Scroll | None = None) -> int:
@@ -119,3 +122,8 @@ def test_an_artifact_the_catalog_does_not_know_adds_no_power() -> None:
 def test_a_hut_has_the_power_of_what_it_pays_besides_its_gold_and_stacks() -> None:
     reward = Reward(gold=2000, primary=(0, 0, 0, 2))
     assert _power("avaseer", reward) == 2000 + 2 * POINT_POWER
+
+
+def test_a_prize_the_game_rolls_has_the_worth_of_its_roll() -> None:
+    assert _power("avxtomb0") == 6000
+    assert _power("avawolf") == ARTIFACT_POWER["treasure"]

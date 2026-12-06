@@ -48,7 +48,7 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
     """The power of a prize, 0 for an object the rule gives none. An artifact, random or
     named, has its class's power. A scroll has the power of its spell's level. A box with a
     reward has its gold, 1.2 times its experience and the strength of its creatures. A joining stack
-    has the strength of its creatures."""
+    has the strength of its creatures. A prize the game rolls has the worth of its roll."""
     tier = catalog.artifact_tier(kind)
     if tier is not None:
         return ARTIFACT_POWER[tier]
@@ -61,7 +61,7 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
     if isinstance(payload, Prison):
         return PRISON_BASE + round(EXPERIENCE_WEIGHT * payload.experience)
-    if payload is None and catalog.can_roll_late(kind):
+    if payload is None and catalog.rolls_prize(kind):
         return catalog.hero_gain(kind)
     return 0
 

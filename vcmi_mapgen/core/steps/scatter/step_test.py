@@ -114,6 +114,10 @@ class FakeCatalog:
         self.asked.append(("can_roll_late", kind))
         return False
 
+    def rolls_prize(self, kind: str) -> bool:
+        self.asked.append(("rolls_prize", kind))
+        return False
+
     def pile_resource(self, kind: str) -> Resource | None:
         self.asked.append(("pile_resource", kind))
         return None
