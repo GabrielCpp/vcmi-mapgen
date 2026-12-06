@@ -18,6 +18,7 @@ from vcmi_mapgen.core.reading.army import PAY_LEVELS
 
 FAIR_FLOORS: Final[Mapping[int, float]] = {2: 0.5, 3: 0.5, 4: 0.4}
 MANY_SEATS_FLOOR: Final = 0.33
+PILLAR_RATIO: Final = 0.75
 PAY_DAYS: Final = (8, 15, 22, 29, 36)
 GOLD: Final = "gold"
 EPSILON: Final = 1e-9
@@ -28,6 +29,11 @@ type Rows = Sequence[Sequence[float]]
 def fair_floor(players: int) -> float:
     """The least fair share a map of ``players`` seats must reach."""
     return FAIR_FLOORS.get(players, MANY_SEATS_FLOOR)
+
+
+def pillar_floor(players: int) -> float:
+    """The least fair share each individual pillar (town, hero, army) must reach."""
+    return round(fair_floor(players) * PILLAR_RATIO, 3)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +69,7 @@ def owed(town: Rows, hero: Rows, army: Rows) -> tuple[Owed, ...]:
         return ()
     seats = len(town[0])
     floor = fair_floor(seats)
+    p_floor = pillar_floor(seats)
     total = [
         [t + h + a for t, h, a in zip(*rows, strict=True)]
         for rows in zip(town, hero, army, strict=True)
@@ -71,8 +78,8 @@ def owed(town: Rows, hero: Rows, army: Rows) -> tuple[Owed, ...]:
     creatures = [[0.0] * len(town) for _ in range(seats)]
     for date in range(len(town)):
         for seat in range(seats):
-            gap_t = _gap(floor / 2, town[date], seat)
-            gap_a = _gap(floor / 2, army[date], seat)
+            gap_t = _gap(p_floor, town[date], seat)
+            gap_a = _gap(p_floor, army[date], seat)
             rest = max(0.0, _gap(floor, total[date], seat) - gap_t - gap_a)
             resources[seat][date] = gap_t + rest / 2
             creatures[seat][date] = gap_a + rest / 2

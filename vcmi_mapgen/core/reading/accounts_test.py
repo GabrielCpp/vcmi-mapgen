@@ -20,6 +20,8 @@ from vcmi_mapgen.core.reading.accounts import (
     TOWN,
     TOWN_GOLD,
     Income,
+    demand_gold,
+    market_rate,
     plain_gold,
     share,
     town_account,
@@ -136,7 +138,32 @@ def test_a_home_pay_counts_its_resources_for_its_seat_alone_and_plain_leaves_it_
     state.player_towns = homes
     maps = [effort_map(grid_route(["." * 80]), [Spot(0, x, 0)], TOLL) for x in (0, 79)]
     incomes = town_incomes(pile_catalog(), state, maps, LADDER)
-    assert [(i.once, i.daily, i.kind, i.days) for i in incomes] == [(1100, 0, PAY, (None, 8))]
+    assert [(i.once, i.daily, i.kind, i.days) for i in incomes] == [
+        (1000, 0, PAY, (None, 8)),
+        (100, 0, PAY, (None, 8)),
+    ]
     assert town_account(incomes, 14, 2) == (0, 1100)
     assert town_account(incomes, 7, 2) == (0, 0)
     assert town_incomes(pile_catalog(), state, maps, LADDER, plain=True) == []
+
+
+def test_surplus_non_gold_resources_follow_vcmi_market_rate_over_time() -> None:
+    assert market_rate(14) == 0.1
+    assert market_rate(28) == 0.2
+    assert market_rate(40) == 0.3
+    assert market_rate(14, markets=5) == 0.3
+    assert market_rate(40, markets=9) == 0.5
+    assert market_rate(40, markets=12) == 0.5
+
+    raw_wood = 400 * 250
+    incomes = [Income(raw_wood, 0, (1, None), PILE, Resource.WOOD)]
+    d14 = town_account(incomes, 14, 2)[0]
+    d28 = town_account(incomes, 28, 2)[0]
+    d40 = town_account(incomes, 40, 2)[0]
+    assert demand_gold(Resource.WOOD, 14) < d14 < d28 < d40 < raw_wood
+    assert d14 == demand_gold(Resource.WOOD, 14) + round(
+        (raw_wood - demand_gold(Resource.WOOD, 14)) * 0.1
+    )
+    assert d40 == demand_gold(Resource.WOOD, 40) + round(
+        (raw_wood - demand_gold(Resource.WOOD, 40)) * 0.3
+    )

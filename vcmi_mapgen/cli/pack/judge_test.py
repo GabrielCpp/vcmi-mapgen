@@ -10,6 +10,7 @@ from vcmi_mapgen.cli.pack.judge import (
     PlayJudge,
     ReadingJudge,
     Verdict,
+    pillar_reason,
     reading_reason,
     seats_out,
 )
@@ -40,6 +41,11 @@ def test_a_share_at_the_floor_passes() -> None:
     assert reading_reason(3, 3, 0.5, 0.5, 9) == ""
 
 
+def test_a_pillar_under_its_floor_fails_even_when_total_passes() -> None:
+    assert "pillar share" in pillar_reason(0.25, 0.3)
+    assert pillar_reason(0.30, 0.3) == ""
+
+
 @pytest.mark.parametrize("days", [15, None])
 def test_a_broken_mine_promise_fails(days: int | None) -> None:
     assert "wood or ore" in reading_reason(3, 3, 0.9, 0.5, days)
@@ -55,16 +61,27 @@ def test_the_fair_floor_follows_the_seat_count(players: int, floor: float) -> No
 
 
 def reading_verdict(
-    monkeypatch: pytest.MonkeyPatch, players: int, share: float, override: float | None
+    monkeypatch: pytest.MonkeyPatch,
+    players: int,
+    share: float,
+    override: float | None,
+    pillar: float | None = None,
 ) -> Verdict:
     claimed = CLAIMED
     owners = {i: i for i in range(players)}
+    pillar_val = share if pillar is None else pillar
 
     def fake_args(*_args: object) -> None:
         return None
 
+    def fake_pillars(*_args: object) -> SimpleNamespace:
+        return SimpleNamespace(town={}, hero={}, army={}, total={})
+
     def fake_share(*_args: object) -> float:
         return share
+
+    def fake_pillar_share(*_args: object) -> float:
+        return pillar_val
 
     def fake_claimed(*_args: object) -> float:
         return claimed
@@ -87,8 +104,9 @@ def reading_verdict(
     monkeypatch.setattr(judge_module, "claims_of", fake_args)
     monkeypatch.setattr(judge_module, "worst_share", fake_claimed)
     monkeypatch.setattr(judge_module, "seat_homes", fake_homes)
-    monkeypatch.setattr(judge_module, "development", fake_args)
+    monkeypatch.setattr(judge_module, "pillars_of", fake_pillars)
     monkeypatch.setattr(judge_module, "weakest_share", fake_share)
+    monkeypatch.setattr(judge_module, "weakest_pillar_share", fake_pillar_share)
     monkeypatch.setattr(judge_module, "promise_from", fake_args)
     monkeypatch.setattr(judge_module, "worst_mine_days", fake_days)
     recipe = Recipe(72, players, "none", False)
@@ -114,6 +132,15 @@ def test_the_table_fails_a_two_seat_map_at_045(monkeypatch: pytest.MonkeyPatch) 
     verdict = reading_verdict(monkeypatch, 2, 0.45, None)
     assert not verdict.passed
     assert verdict.facts["fair_floor"] == 0.5
+
+
+def test_the_judge_fails_a_map_with_a_skewed_pillar_despite_high_total(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    verdict = reading_verdict(monkeypatch, 4, 0.684, None, pillar=0.25)
+    assert not verdict.passed
+    assert verdict.facts["pillar_share"] == 0.25
+    assert verdict.facts["pillar_floor"] == 0.3
 
 
 @pytest.mark.parametrize("players", [2, 4, 6])

@@ -12,10 +12,14 @@ from typing import Protocol, final
 from vcmi_mapgen.cli.pack.lineup import Recipe
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import JsonValue
-from vcmi_mapgen.core.planning.town_pay import fair_floor
+from vcmi_mapgen.core.planning.town_pay import PILLAR_RATIO, fair_floor
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.claimed import claims_of, owner_maps, worst_share
-from vcmi_mapgen.core.reading.development import development, weakest_share
+from vcmi_mapgen.core.reading.development import (
+    pillars_of,
+    weakest_pillar_share,
+    weakest_share,
+)
 from vcmi_mapgen.core.reading.promise import OWN_MINE_RES, PROMISE_DAYS, Promise, promise_from
 from vcmi_mapgen.vcmi.formats import json_value as jv
 from vcmi_mapgen.vcmi.load import load_map, map_owners, seat_homes
@@ -44,9 +48,8 @@ def reading_reason(
     seats: int, players: int, fair_share: float | None, floor: float, worst_days: int | None
 ) -> str:
     """The first failed check of the reading judge, empty when the map passes: the town owners
-    differ from the players asked for, the weakest seat's town, hero and army accounts add to
-    under ``floor`` of the strongest seat's, or a seat reaches no sawmill or ore pit within
-    PROMISE_DAYS."""
+    differ from the players asked for, the weakest seat's development sum falls under ``floor``,
+    or a seat reaches no sawmill or ore pit within PROMISE_DAYS."""
     if seats != players:
         return f"{seats} seats, {players} asked"
     if fair_share is None or fair_share < floor:
@@ -55,6 +58,15 @@ def reading_reason(
     if worst_days is None or worst_days > PROMISE_DAYS:
         reached = "never" if worst_days is None else f"{worst_days} days"
         return f"a seat reaches its wood or ore {reached}, limit {PROMISE_DAYS}"
+    return ""
+
+
+def pillar_reason(pillar_share: float | None, p_floor: float) -> str:
+    """Non-empty reason when the weakest individual pillar (town, hero or army) falls under
+    ``p_floor``."""
+    if pillar_share is None or pillar_share < p_floor:
+        share = "none" if pillar_share is None else f"{pillar_share:.3f}"
+        return f"pillar share {share} under {p_floor}"
     return ""
 
 
@@ -87,17 +99,24 @@ class ReadingJudge:
         maps = owner_maps(self.catalog, state, owners, self.ladder.toll)
         claims = claims_of(self.catalog, state, maps, self.ladder)
         claimed = worst_share(claims, CLAIM_HORIZON)
-        share = weakest_share(development(self.catalog, state, maps, self.ladder))
+        pillars = pillars_of(self.catalog, state, maps, self.ladder)
+        share = weakest_share(pillars.total)
+        p_share = weakest_pillar_share(pillars)
         days = worst_mine_days(promise_from(self.catalog, state.objs, maps, OWN_MINE_RES))
         seats = len(set(owners.values()))
         floor = fair_floor(recipe.players) if self.floor is None else self.floor
-        reason = reading_reason(seats, recipe.players, share, floor, days)
+        p_floor = round(floor * PILLAR_RATIO, 3)
+        reason = reading_reason(seats, recipe.players, share, floor, days) or pillar_reason(
+            p_share, p_floor
+        )
         facts: dict[str, float | int | str] = {
             "seats": seats,
             "fair_share": -1.0 if share is None else round(share, 3),
+            "pillar_share": -1.0 if p_share is None else round(p_share, 3),
             "claimed_share": -1.0 if claimed is None else round(claimed, 3),
             "worst_mine_days": -1 if days is None else days,
             "fair_floor": floor,
+            "pillar_floor": p_floor,
         }
         if reason:
             facts["reason"] = reason

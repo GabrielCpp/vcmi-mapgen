@@ -39,15 +39,15 @@ def test_a_seat_under_the_floor_on_the_sum_is_owed_the_gap_in_halves() -> None:
     assert paid[1] == Owed((0.0,) * 3, (0.0,) * 3)
 
 
-def test_a_seat_under_half_the_floor_on_the_army_alone_is_owed_creatures_only() -> None:
+def test_a_seat_under_the_pillar_floor_on_the_army_alone_is_owed_creatures_only() -> None:
     paid = owed(_rows(FOUR), _rows((500, 100, 100, 100)), _rows((5, 100, 100, 100)))[0]
-    assert paid.creatures == (15.0, 15.0, 15.0)
+    assert paid.creatures == (25.0, 25.0, 25.0)
     assert paid.resources == (0.0, 0.0, 0.0)
 
 
-def test_a_seat_under_half_the_floor_on_the_town_alone_is_owed_resources_only() -> None:
+def test_a_seat_under_the_pillar_floor_on_the_town_alone_is_owed_resources_only() -> None:
     paid = owed(_rows((5, 100, 100, 100)), _rows((500, 100, 100, 100)), _rows(FOUR))[0]
-    assert paid.resources == (15.0, 15.0, 15.0)
+    assert paid.resources == (25.0, 25.0, 25.0)
     assert paid.creatures == (0.0, 0.0, 0.0)
 
 

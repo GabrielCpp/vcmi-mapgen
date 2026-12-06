@@ -55,8 +55,8 @@ def test_a_poor_seat_gets_the_pay_on_its_home_town_and_a_rich_one_none(catalog: 
     assert [p.day for p in poor.payload.pay] == [8, 15, 22, 29, 36]
     assert state.objs[1].payload is poor.payload
     assert {d.seat for d in decisions} == {1}
-    assert sum(d.worth for d in decisions) >= 0.375 * rich_gold
-    assert sum(d.strength for d in decisions) >= 0.125 * rich_gold
+    assert sum(d.worth for d in decisions) >= 0.4375 * rich_gold
+    assert sum(d.strength for d in decisions) >= 0.0625 * rich_gold
     assert poor.payload.pay[0].raises == (1, 2, 3)
     assert {k for k, _n in poor.payload.pay[0].resources} == set(KINDS)
 
