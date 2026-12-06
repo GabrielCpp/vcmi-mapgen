@@ -167,3 +167,16 @@ def test_surplus_non_gold_resources_follow_vcmi_market_rate_over_time() -> None:
     assert d40 == demand_gold(Resource.WOOD, 40) + round(
         (raw_wood - demand_gold(Resource.WOOD, 40)) * 0.3
     )
+
+
+def test_a_home_pay_city_hall_counts_daily_gold_for_its_seat_alone() -> None:
+    homes = [_object("avctown", Purpose.TOWN, x) for x in (0, 79)]
+    homes[1].payload = Town((TownPay(8, (), (), (), (0, 11, 12, 14, 15, 16)),))
+    state = MapState(size=80)
+    state.objs = list(homes)
+    state.player_towns = homes
+    maps = [effort_map(grid_route(["." * 80]), [Spot(0, x, 0)], TOLL) for x in (0, 79)]
+    incomes = town_incomes(pile_catalog(), state, maps, LADDER)
+    assert town_account(incomes, 14, 2) == (0, 6000)
+    assert town_account(incomes, 28, 2) == (0, 20000)
+    assert town_account(incomes, 40, 2) == (0, 32000)

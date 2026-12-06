@@ -33,6 +33,9 @@ PAY = "from-pay"
 TOWN_GOLD = 1000
 """The gold a neutral town pays a day, a town hall's pay, set after three computer games to day
 28 on seeds 3, 7 and 8."""
+CITY_HALL_BUILDING = 12
+CITY_HALL_DAILY = 1000
+"""VCMI City Hall building id and its daily gold gain above a standard Town Hall."""
 GOLD_PER: Mapping[Resource, int] = {
     Resource.WOOD: 250,
     Resource.ORE: 250,
@@ -139,11 +142,14 @@ def _home_pays(state: MapState, seats: int) -> list[Income]:
         if not isinstance(home.payload, Town):
             continue
         for pay in home.payload.pay:
+            days = home_days(pay.day, seat, seats)
             for kind, n in pay.resources:
                 res = Resource(kind)
                 worth = n * GOLD_PER[res]
                 if worth > 0:
-                    out.append(Income(worth, 0, home_days(pay.day, seat, seats), PAY, res))
+                    out.append(Income(worth, 0, days, PAY, res))
+            if CITY_HALL_BUILDING in pay.buildings:
+                out.append(Income(0, CITY_HALL_DAILY, days, PAY, Resource.GOLD))
     return out
 
 

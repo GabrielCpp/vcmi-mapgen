@@ -50,6 +50,7 @@ LEAN = 0.75
 RICH = 3.0
 HUT_CAP = 16000
 ARMY_CAP = 24000
+CAP_SHARE = 0.40
 
 type Grid = Sequence[Sequence[int]]
 
@@ -214,16 +215,24 @@ def seat_gap(rows: Sequence[Sequence[int]]) -> tuple[float, ...]:
     return tuple(gap)
 
 
+def _mean_account(rows: Sequence[Sequence[int]]) -> float:
+    if not rows or not rows[0]:
+        return 0.0
+    return sum(sum(row) / len(row) for row in rows) / len(rows)
+
+
 def hero_owed(rows: Sequence[Sequence[int]]) -> tuple[int, ...]:
     """Per seat, the hero power its bound hut pays: its gap to the mean account, 0 for a seat
-    under POINT_POWER of it, at most HUT_CAP."""
-    return tuple(0 if g < POINT_POWER else min(HUT_CAP, round(g)) for g in seat_gap(rows))
+    under POINT_POWER of it, capped at max(HUT_CAP, CAP_SHARE * mean account)."""
+    cap = max(HUT_CAP, round(CAP_SHARE * _mean_account(rows)))
+    return tuple(0 if g < POINT_POWER else min(cap, round(g)) for g in seat_gap(rows))
 
 
 def army_owed(rows: Sequence[Sequence[int]]) -> tuple[int, ...]:
     """Per seat, the army strength its boxes and joining stack pay: its gap to the mean account,
-    0 for a seat under ARMY_LEAST of it, at most ARMY_CAP."""
-    return tuple(0 if g < ARMY_LEAST else min(ARMY_CAP, round(g)) for g in seat_gap(rows))
+    0 for a seat under ARMY_LEAST of it, capped at max(ARMY_CAP, CAP_SHARE * mean account)."""
+    cap = max(ARMY_CAP, round(CAP_SHARE * _mean_account(rows)))
+    return tuple(0 if g < ARMY_LEAST else min(cap, round(g)) for g in seat_gap(rows))
 
 
 def seat_plan(

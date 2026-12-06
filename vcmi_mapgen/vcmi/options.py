@@ -201,7 +201,7 @@ def _event(pay: TownPay) -> dict[str, JsonValue]:
         event["resources"] = {kind: n for kind, n in pay.resources}
     padded = [*pay.creatures, *([0] * EVENT_CREATURE_SLOTS)][:EVENT_CREATURE_SLOTS]
     counts: list[JsonValue] = [*padded]
-    event["buildings"] = [DWELLING_BUILDING + level for level in pay.raises]
+    event["buildings"] = [*(DWELLING_BUILDING + level for level in pay.raises), *pay.buildings]
     event["creatures"] = counts if pay.creatures else []
     event["deletedObjectsInstances"] = []
     return event
@@ -468,13 +468,13 @@ def _pay_of(raw: JsonValue) -> TownPay | None:
     counts = (
         tuple(n for n in creatures[:3] if isinstance(n, int)) if isinstance(creatures, list) else ()
     )
-    buildings = raw.get("buildings")
-    raises = (
-        tuple(b - DWELLING_BUILDING for b in buildings if isinstance(b, int))
-        if isinstance(buildings, list)
-        else ()
+    raw_buildings = raw.get("buildings")
+    ids = (
+        [b for b in raw_buildings if isinstance(b, int)] if isinstance(raw_buildings, list) else []
     )
-    return TownPay(first + 1, paid, counts, raises)
+    raises = tuple(b - DWELLING_BUILDING for b in ids if b > DWELLING_BUILDING)
+    buildings = tuple(b for b in ids if b <= DWELLING_BUILDING)
+    return TownPay(first + 1, paid, counts, raises, buildings)
 
 
 def _town_of(options: dict[str, JsonValue]) -> Town:

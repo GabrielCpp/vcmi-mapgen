@@ -60,8 +60,8 @@ def _pay_lines(state: MapState) -> list[str]:
         if not isinstance(home.payload, Town) or not home.payload.pay:
             continue
         pays = home.payload.pay
-        rich = any(p.resources for p in pays)
-        armed = any(p.creatures for p in pays)
+        rich = any(p.resources or any(b != 8 for b in p.buildings) for p in pays)
+        armed = any(p.creatures or 8 in p.buildings for p in pays)
         paid = [w for w, held in (("resources", rich), ("creatures", armed)) if held]
         why = [w for w, held in (("fewer mines", rich), ("a smaller army", armed)) if held]
         unit = "days" if len(pays) > 1 else "day"

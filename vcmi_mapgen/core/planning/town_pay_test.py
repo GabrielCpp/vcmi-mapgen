@@ -1,4 +1,8 @@
 from vcmi_mapgen.core.planning.town_pay import (
+    CITADEL,
+    CITY_HALL_BUILDINGS,
+    LACKING_CAP,
+    MARKET_BUILDINGS,
     PAY_DAYS,
     Market,
     Owed,
@@ -102,3 +106,22 @@ def test_the_pays_bring_a_seat_to_the_floor_and_no_unit_beyond() -> None:
     account, target = 25 * 40 * 2, 0.4 * 300 * 40
     assert account + worth + strength >= target
     assert account + worth + strength < target + 250 + 500 + sum(STRENGTHS) + 1
+
+
+def test_large_resource_pays_cap_lacking_kinds_and_spill_into_gold_and_buildings() -> None:
+    mid = Owed((4000.0, 8000.0, 12000.0), (0.0, 0.0, 0.0))
+    mid_pays = town_pays(mid, _market("wood"))
+    assert mid_pays[0].buildings == MARKET_BUILDINGS
+    wood_total = sum(n for p in mid_pays for k, n in p.resources if k == "wood")
+    gold_total = sum(n for p in mid_pays for k, n in p.resources if k == "gold")
+    assert wood_total * PRICES["wood"] == round(LACKING_CAP)
+    assert gold_total == 12000 - round(LACKING_CAP)
+
+    big = Owed((12000.0, 26000.0, 40000.0), (5000.0, 10000.0, 15000.0))
+    big_pays = town_pays(big, _market("wood"))
+    assert big_pays[0].day == 8
+    assert set(CITY_HALL_BUILDINGS).issubset(big_pays[0].buildings)
+    assert CITADEL in big_pays[0].buildings
+    assert all(p.buildings == () for p in big_pays[1:])
+    cash = sum(n * PRICES[k] for p in big_pays for k, n in p.resources)
+    assert cash >= 40000 - 32000 and cash < 40000 - 32000 + 300

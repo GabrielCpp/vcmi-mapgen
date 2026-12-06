@@ -160,11 +160,14 @@ def _paid_description(*pays: tuple[TownPay, ...]) -> list[str]:
 def test_a_paid_home_town_is_named_in_the_description_with_its_days_and_why() -> None:
     both = (TownPay(8, (("gold", 9),), (1, 1, 1), (1, 2, 3)), TownPay(15, (("gold", 9),)))
     only = (TownPay(8, (), (1, 1, 1), (1, 2, 3)), TownPay(29, (), (1, 1, 1)))
-    assert _paid_description((), both, only) == [
+    hall = (TownPay(8, (), (), (), (0, 11, 12, 14, 15, 16)),)
+    assert _paid_description((), both, only, hall) == [
         "Blue's home town is paid resources and creatures on days 8 and 15, for fewer mines and"
         + " a smaller army in reach than the richest player.",
         "Tan's home town is paid creatures on days 8 and 29, for a smaller army in reach than"
         + " the richest player.",
+        "Green's home town is paid resources on day 8, for fewer mines in reach than the richest"
+        + " player.",
     ]
 
 

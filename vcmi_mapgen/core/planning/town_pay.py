@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from vcmi_mapgen.core.model import TownPay
+from vcmi_mapgen.core.reading.accounts import ACCOUNT_DAYS, CITY_HALL_BUILDING, CITY_HALL_DAILY
 from vcmi_mapgen.core.reading.army import PAY_LEVELS
 
 FAIR_FLOORS: Final[Mapping[int, float]] = {2: 0.5, 3: 0.5, 4: 0.4}
@@ -22,6 +23,25 @@ PILLAR_RATIO: Final = 0.75
 PAY_DAYS: Final = (8, 15, 22, 29, 36)
 GOLD: Final = "gold"
 EPSILON: Final = 1e-9
+LACKING_CAP: Final = 2500.0
+MAGE_GUILD_1: Final = 0
+CITADEL: Final = 8
+TOWN_HALL: Final = 11
+MARKETPLACE: Final = 14
+RESOURCE_SILO: Final = 15
+BLACKSMITH: Final = 16
+MARKET_BUILDINGS: Final = (MARKETPLACE, RESOURCE_SILO)
+CITY_HALL_BUILDINGS: Final = (
+    MAGE_GUILD_1,
+    MARKETPLACE,
+    RESOURCE_SILO,
+    BLACKSMITH,
+    TOWN_HALL,
+    CITY_HALL_BUILDING,
+)
+MARKET_THRESHOLD: Final = 10_000.0
+CITY_HALL_THRESHOLD: Final = 32_000.0
+CITADEL_THRESHOLD: Final = 12_000.0
 
 type Rows = Sequence[Sequence[float]]
 
@@ -112,8 +132,14 @@ def _units(amount: float, price: int) -> int:
 
 
 def _resource_units(worth: float, market: Market) -> dict[str, int]:
-    kinds = market.lacking or (GOLD,)
-    return {kind: _units(worth / len(kinds), market.prices[kind]) for kind in kinds}
+    if not market.lacking:
+        return {GOLD: _units(worth, market.prices[GOLD])}
+    share = min(worth / len(market.lacking), LACKING_CAP)
+    out = {kind: _units(share, market.prices[kind]) for kind in market.lacking}
+    spent = sum(n * market.prices[kind] for kind, n in out.items())
+    if worth - spent > EPSILON:
+        out[GOLD] = _units(worth - spent, market.prices[GOLD])
+    return out
 
 
 def _creature_units(strength: float, market: Market) -> tuple[int, ...]:
@@ -121,21 +147,41 @@ def _creature_units(strength: float, market: Market) -> tuple[int, ...]:
     return tuple(_units(share, s) if s > 0 else 0 for s in market.strengths)
 
 
+def _econ_plan(owed_resources: Sequence[float]) -> tuple[tuple[float, ...], tuple[int, ...]]:
+    total = owed_resources[-1] if owed_resources else 0.0
+    if total >= CITY_HALL_THRESHOLD:
+        net = _rising(
+            [
+                max(0.0, amount - CITY_HALL_DAILY * max(0, day - PAY_DAYS[0]))
+                for amount, day in zip(owed_resources, ACCOUNT_DAYS, strict=True)
+            ]
+        )
+        return net, CITY_HALL_BUILDINGS
+    if total >= MARKET_THRESHOLD:
+        return tuple(owed_resources), MARKET_BUILDINGS
+    return tuple(owed_resources), ()
+
+
 def town_pays(owed_seat: Owed, market: Market) -> tuple[TownPay, ...]:
-    """The pays of one seat's home town on PAY_DAYS. The resources owed so far are spread over
-    the kinds the seat lacks, gold when none, and the creatures owed over the three levels, each
-    bought in whole units rounded up on the total owed so far, so a pay holds what the total
-    holds beyond the pays before it and the rounding never adds up past one unit. A pay with
-    neither is left out, and the first pay that holds creatures raises the dwellings of levels
+    """The pays of one seat's home town on PAY_DAYS. Lacking resource kinds receive up to
+    `LACKING_CAP` gold worth each, with any remainder paid in liquid gold so surplus is never
+    dumped into market markdown. Large resource gaps also raise a Marketplace + Resource Silo
+    (>= `MARKET_THRESHOLD`) or a full City Hall chain (>= `CITY_HALL_THRESHOLD`, deducting its
+    daily gold from the cash schedule), and large creature gaps raise a Citadel beside levels
     1 to 3."""
+    net_resources, econ_buildings = _econ_plan(owed_seat.resources)
+    citadel = (
+        (CITADEL,) if owed_seat.creatures and owed_seat.creatures[-1] >= CITADEL_THRESHOLD else ()
+    )
     out: list[TownPay] = []
     raised = False
+    built_econ = False
     worth = strength = 0.0
     bought: dict[str, int] = {}
     counted = (0,) * len(PAY_LEVELS)
     for day, add_worth, add_strength in zip(
         PAY_DAYS,
-        pay_amounts(owed_seat.resources),
+        pay_amounts(net_resources),
         pay_amounts(owed_seat.creatures),
         strict=True,
     ):
@@ -148,10 +194,14 @@ def town_pays(owed_seat: Owed, market: Market) -> tuple[TownPay, ...]:
         total = _creature_units(strength, market) if strength > EPSILON else counted
         creatures = tuple(max(0, t - c) for t, c in zip(total, counted, strict=True))
         counted = tuple(max(t, c) for t, c in zip(total, counted, strict=True))
-        if not resources and not any(creatures):
-            continue
         held = bool(any(creatures))
+        day_econ = econ_buildings if econ_buildings and not built_econ else ()
+        day_army = citadel if held and not raised else ()
+        buildings = (*day_econ, *day_army)
+        if not resources and not held and not buildings:
+            continue
         raises = PAY_LEVELS if held and not raised else ()
         raised = raised or held
-        out.append(TownPay(day, resources, creatures if held else (), raises))
+        built_econ = built_econ or bool(day_econ)
+        out.append(TownPay(day, resources, creatures if held else (), raises, buildings))
     return tuple(out)

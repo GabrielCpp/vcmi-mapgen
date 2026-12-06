@@ -5,6 +5,7 @@ from vcmi_mapgen.core.placement.power import ARTIFACT_POWER
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.planning.seat_plan import (
     ARMY_CAP,
+    CAP_SHARE,
     HUT_CAP,
     LEAN,
     PILE_FILL,
@@ -166,8 +167,9 @@ def test_a_seat_under_one_point_of_the_mean_owes_nothing() -> None:
     assert hero_owed([[0, 3000]]) == (1500, 0)
 
 
-def test_what_a_seat_owes_is_capped_at_the_hut_cap() -> None:
-    assert hero_owed([[0, 100000]]) == (HUT_CAP, 0)
+def test_what_a_seat_owes_is_capped_at_the_hut_cap_or_scaled_share() -> None:
+    assert hero_owed([[0, 40000]]) == (HUT_CAP, 0)
+    assert hero_owed([[0, 100000]]) == (round(CAP_SHARE * 50000), 0)
     assert hero_owed([]) == ()
 
 
@@ -186,8 +188,9 @@ def test_a_seat_owes_its_gap_to_the_mean_army_account_from_one_thousand_up() -> 
     assert army_owed([[0, 2000]]) == (1000, 0)
 
 
-def test_what_a_seat_owes_in_army_is_capped_and_no_rows_owe_nothing() -> None:
-    assert army_owed([[0, 100000]]) == (ARMY_CAP, 0)
+def test_what_a_seat_owes_in_army_is_capped_and_scales_on_large_accounts() -> None:
+    assert army_owed([[0, 60000]]) == (ARMY_CAP, 0)
+    assert army_owed([[0, 200000]]) == (round(CAP_SHARE * 100000), 0)
     assert army_owed([]) == ()
 
 

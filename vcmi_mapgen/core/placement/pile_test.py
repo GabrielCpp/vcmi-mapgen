@@ -5,7 +5,7 @@ from vcmi_mapgen.core.model import Footprint, Guard, Identity, Pile, PlacedObjec
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
-from vcmi_mapgen.core.placement.pile import deal_pile
+from vcmi_mapgen.core.placement.pile import NON_GOLD_RICH, deal_pile
 
 FOOT = Footprint.one(Role.VISIT)
 FIXED = {
@@ -157,3 +157,21 @@ def test_an_object_that_is_no_pile_is_left_alone() -> None:
     o = PlacedObject(1, 1, 0, Purpose.MINE, "avmgold0", Footprint.one(Role.VISIT))
     deal_pile(CATALOG, o, 3.0, POOL, 1)
     assert o.payload is None
+
+
+def test_a_rich_factor_caps_non_gold_piles_and_biases_random_piles_toward_gold() -> None:
+    for seed in range(40):
+        ore = _pile(kind="avtore0")
+        deal_pile(CATALOG, ore, 3.0, POOL, seed)
+        assert isinstance(ore.payload, Pile)
+        assert ore.payload.amount <= round(NON_GOLD_RICH * 10)
+    plain_gold_hits = 0
+    rich_gold_hits = 0
+    for x in range(120):
+        plain = _pile(x)
+        rich = _pile(x)
+        deal_pile(CATALOG, plain, 1.0, POOL, 19)
+        deal_pile(CATALOG, rich, 2.5, POOL, 19)
+        plain_gold_hits += CATALOG.pile_resource(plain.kind) is Resource.GOLD
+        rich_gold_hits += CATALOG.pile_resource(rich.kind) is Resource.GOLD
+    assert rich_gold_hits > plain_gold_hits

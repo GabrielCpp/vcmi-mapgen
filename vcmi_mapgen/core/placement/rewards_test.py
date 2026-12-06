@@ -193,3 +193,16 @@ def test_an_army_pay_splits_the_rest_into_boxes_of_at_most_the_box_strength(
 
 def test_an_army_pay_is_seed_deterministic(catalog: Catalog) -> None:
     assert army_pay(catalog, random.Random(5), 15000) == army_pay(catalog, random.Random(5), 15000)
+
+
+def test_large_map_hut_and_army_pays_scale_past_small_map_caps(catalog: Catalog) -> None:
+    hut = hut_pay(catalog, random.Random(7), 30000, set())
+    assert hero_power(catalog, hut) >= 29000
+    assert hero_power(catalog, hut) <= 30300
+    gift = teach_pay(random.Random(7), 26000)
+    assert hero_power(catalog, gift) >= 25000
+    army = army_pay(catalog, random.Random(7), 40000)
+    total_strength = sum(
+        _strength(catalog, c, n) for box in army.boxes for c, n in box.creatures
+    ) + (0 if army.joiner is None else _strength(catalog, army.joiner.creature, army.joiner.count))
+    assert total_strength >= 38000

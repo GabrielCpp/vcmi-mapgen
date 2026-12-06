@@ -14,7 +14,10 @@ from vcmi_mapgen.core.planning.town_pay import Market, owed, town_pays
 from vcmi_mapgen.core.priors.army import Ladder
 from vcmi_mapgen.core.reading.accounts import (
     ACCOUNT_DAYS,
+    CITY_HALL_BUILDING,
+    CITY_HALL_DAILY,
     GOLD_PER,
+    HORIZON,
     Income,
     town_account,
     town_incomes,
@@ -87,6 +90,8 @@ def _set_pay(state: MapState, seat: int, pays: tuple[TownPay, ...]) -> None:
 
 def _decision(seat: int, pay: TownPay, strengths: Sequence[int]) -> PayDecision:
     worth = sum(n * PRICES[kind] for kind, n in pay.resources)
+    if CITY_HALL_BUILDING in pay.buildings:
+        worth += CITY_HALL_DAILY * max(0, HORIZON - pay.day)
     strength = sum(n * s for n, s in zip(pay.creatures, strengths, strict=False))
     return PayDecision(seat, pay.day, pay.resources, pay.creatures, worth, strength)
 

@@ -507,11 +507,14 @@ class PlacesTerrain:
         grid1 = despeckle(raw1, catalog.thin_terrains(), tunnels)
         flood = flood_places(grid1, UNDERGROUND_ENTRANCE_W)
         rng = stream(seed, "gates")
-        spacing = (priors.gates.draw_count(size, rng), priors.gates.min_gap(size))
+        drawn_gates = priors.gates.draw_count(size, rng)
+        target_gates = max(drawn_gates, options.players) if options.players >= 2 else drawn_gates
+        spacing = (target_gates, priors.gates.min_gap(size))
         fronts = front_cells(plan0.label) | front_cells(flood.label)
         room = room_offsets(catalog.subterranean_gate().footprint)
         ground = GateGround((plan0.label, flood.label), fronts, room)
-        gates = plan_gates(anchors, ground, spacing, rng)
+        gate_owners = {z: plan0.territories.owners[t] for z, t in plan0.territories.zones.items()}
+        gates = plan_gates(anchors, ground, spacing, rng, gate_owners)
         plan1 = underground_places(
             flood,
             (priors.places[1], priors.territories.get(1, TerritoryStats())),

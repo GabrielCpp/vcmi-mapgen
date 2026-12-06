@@ -5,9 +5,9 @@ planned on them before the underground draws its doors."""
 import collections
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from vcmi_mapgen.core.grid.segment import ZoneLabel
 from vcmi_mapgen.core.model import Tile
@@ -143,17 +143,57 @@ class GateGround:
         return out
 
 
+@dataclass(slots=True)
+class _GatePicker:
+    ground: GateGround
+    count: int
+    min_gap: float
+    out: list[Gate] = field(default_factory=list)
+    used0: set[int] = field(default_factory=set)
+    used1: set[int] = field(default_factory=set)
+
+    def try_add(self, tile: Tile, allowed: Callable[[int], bool] | None = None) -> int | None:
+        if len(self.out) >= self.count:
+            return None
+        zones = self.ground.zones(tile)
+        if zones is None or zones[0] in self.used0 or zones[1] in self.used1:
+            return None
+        if allowed is not None and not allowed(zones[0]):
+            return None
+        if any(math.dist(tile, g) < self.min_gap for g, _ in self.out):
+            return None
+        self.used0.add(zones[0])
+        self.used1.add(zones[1])
+        self.out.append((tile, zones))
+        return zones[0]
+
+
+def _pick_distinct_owners(
+    picker: _GatePicker, candidates: Sequence[Tile], owners: Mapping[int, int | None]
+) -> None:
+    used_seats: set[int] = set()
+    for t in candidates:
+        z = picker.try_add(
+            t, lambda zone: (owner := owners.get(zone)) is not None and owner not in used_seats
+        )
+        if z is not None and (owner := owners.get(z)) is not None:
+            used_seats.add(owner)
+
+
 def plan_gates(
     anchors: Sequence[Tile],
     ground: GateGround,
     spacing: tuple[int, float],
     rng: random.Random,
+    owners: Mapping[int, int | None] | None = None,
 ) -> list[Gate]:
     """Up to ``spacing[0]`` gate anchors, each with its zone on the surface and underground.
     The carved ``anchors`` go first in a drawn order, then every other tile in a place on
     both levels, also in a drawn order. A gate stands where ``ground`` gives its room one
     zone pair. Each zone on either level holds at most one gate, and no two gates sit
-    closer than ``spacing[1]``."""
+    closer than ``spacing[1]``. When ``owners`` maps surface zones to player seats, gates are
+    distributed across distinct seats (or neutral zones when fewer gates than seats fit) so no
+    single seat monopolizes the underground."""
     count, min_gap = spacing
     label0, label1 = ground.labels
     first = list(anchors)
@@ -165,17 +205,21 @@ def plan_gates(
         if z >= 0 and label1[y][x] >= 0
     )
     rng.shuffle(rest)
-    out: list[Gate] = []
-    used: tuple[set[int], set[int]] = (set(), set())
-    for t in (*first, *rest):
-        if len(out) >= count:
-            break
-        zones = ground.zones(t)
-        if zones is None or zones[0] in used[0] or zones[1] in used[1]:
-            continue
-        if any(math.dist(t, g) < min_gap for g, _ in out):
-            continue
-        used[0].add(zones[0])
-        used[1].add(zones[1])
-        out.append((t, zones))
-    return out
+    candidates = (*first, *rest)
+    picker = _GatePicker(ground, count, min_gap)
+    seats: set[int] = {o for o in owners.values() if o is not None} if owners is not None else set()
+    if owners is None or not seats:
+        for t in candidates:
+            _ = picker.try_add(t)
+        return picker.out
+    if count >= len(seats):
+        _pick_distinct_owners(picker, candidates, owners)
+        for t in candidates:
+            _ = picker.try_add(t, lambda z: owners.get(z) is None)
+    else:
+        for t in candidates:
+            _ = picker.try_add(t, lambda z: owners.get(z) is None)
+        _pick_distinct_owners(picker, candidates, owners)
+    for t in candidates:
+        _ = picker.try_add(t)
+    return picker.out

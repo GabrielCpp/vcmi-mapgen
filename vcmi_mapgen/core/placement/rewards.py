@@ -38,8 +38,11 @@ SEERHUT_TIER = RewardTier(
 LEVELS = range(1, 8)
 HUT_ARTIFACT_TIERS: tuple[ArtifactTier, ...] = ("major", "minor")
 HUT_MAX_POINTS = 4
+HUT_SCALED_MAX_POINTS = 8
 HUT_EXPERIENCE_STEP = 500
 HUT_EXPERIENCE_CAP = 5000
+HUT_SCALED_EXPERIENCE_CAP = 25000
+HUT_SCALE_FLOOR = 16000
 ARMY_LEAST = 1000
 JOIN_SHARE = 4
 JOIN_MOST = 2900
@@ -99,9 +102,9 @@ def hut_pay(catalog: Catalog, rng: random.Random, owed: int, used: set[str]) -> 
     """The reward of a hut bound to a seat that is owed ``owed`` hero power. It is a major
     artifact when ``owed`` is `POINT_POWER` over a major's power, else a minor one when what is
     left is `POINT_POWER` over a minor's, never a late prize or a name in ``used``,
-    and the name joins ``used``. Then up to `HUT_MAX_POINTS` skill points, each in a skill
-    drawn by ``rng``, then the rest as experience in steps of `HUT_EXPERIENCE_STEP`. The
-    power of the reward stays within 300 of ``owed``."""
+    and the name joins ``used``. Then skill points and experience fill the remainder, scaling
+    past `HUT_MAX_POINTS` and `HUT_EXPERIENCE_CAP` only when ``owed`` exceeds `HUT_SCALE_FLOOR`.
+    The power of the reward stays within 300 of ``owed``."""
     rest = owed
     artifact = ""
     for tier in HUT_ARTIFACT_TIERS:
@@ -111,22 +114,34 @@ def hut_pay(catalog: Catalog, rng: random.Random, owed: int, used: set[str]) -> 
         if artifact:
             used.add(artifact)
             rest -= ARTIFACT_POWER[tier]
-    return replace(teach_pay(rng, rest), artifact=artifact)
+    scaled = owed > HUT_SCALE_FLOOR
+    return replace(_teach(rng, rest, scaled), artifact=artifact)
+
+
+def _teach(rng: random.Random, owed: int, scaled: bool) -> Reward:
+    max_points = (
+        min(HUT_SCALED_MAX_POINTS, max(HUT_MAX_POINTS, owed // (2 * POINT_POWER)))
+        if scaled
+        else HUT_MAX_POINTS
+    )
+    exp_cap = HUT_SCALED_EXPERIENCE_CAP if scaled else HUT_EXPERIENCE_CAP
+    rest = owed
+    points = [0, 0, 0, 0]
+    for _ in range(max(0, min(max_points, rest // POINT_POWER))):
+        points[rng.randrange(4)] += 1
+    rest -= POINT_POWER * sum(points)
+    steps = round(max(0, rest) / EXPERIENCE_WEIGHT / HUT_EXPERIENCE_STEP)
+    experience = min(exp_cap, steps * HUT_EXPERIENCE_STEP)
+    a, d, p, k = points
+    return Reward(experience=experience, primary=(a, d, p, k))
 
 
 def teach_pay(rng: random.Random, owed: int) -> Reward:
     """A reward of ``owed`` hero power that hands over no artifact: up to `HUT_MAX_POINTS`
-    skill points, each in a skill drawn by ``rng``, then the rest as experience in steps of
-    `HUT_EXPERIENCE_STEP`, held to `HUT_EXPERIENCE_CAP`."""
-    rest = owed
-    points = [0, 0, 0, 0]
-    for _ in range(max(0, min(HUT_MAX_POINTS, rest // POINT_POWER))):
-        points[rng.randrange(4)] += 1
-    rest -= POINT_POWER * sum(points)
-    steps = round(max(0, rest) / EXPERIENCE_WEIGHT / HUT_EXPERIENCE_STEP)
-    experience = min(HUT_EXPERIENCE_CAP, steps * HUT_EXPERIENCE_STEP)
-    a, d, p, k = points
-    return Reward(experience=experience, primary=(a, d, p, k))
+    skill points (scaling up to `HUT_SCALED_MAX_POINTS` when ``owed`` exceeds `HUT_SCALE_FLOOR`),
+    each in a skill drawn by ``rng``, then the rest as experience in steps of
+    `HUT_EXPERIENCE_STEP`."""
+    return _teach(rng, owed, owed > HUT_SCALE_FLOOR)
 
 
 @dataclass(frozen=True, slots=True)

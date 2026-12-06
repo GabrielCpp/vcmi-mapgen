@@ -244,7 +244,8 @@ def test_a_pay_with_no_resource_and_no_creature_leaves_those_keys_empty() -> Non
 
 def test_a_town_pay_reads_back_as_the_same_pays() -> None:
     """Defect caught: the load drops the events and the pays read as nothing."""
-    town = Town((PAY, TownPay(15, (("gold", 900),)), TownPay(22, (), (1, 0, 0))))
+    with_bldg = TownPay(8, (("gold", 500),), (2, 1, 0), (1, 2, 3), (0, 8, 11, 12, 14, 15, 16))
+    town = Town((PAY, with_bldg, TownPay(15, (("gold", 900),)), TownPay(22, (), (1, 0, 0))))
     assert payload_of(options_of(town)) == town
 
 
