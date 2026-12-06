@@ -170,6 +170,7 @@ def surface(
         frozenset(doors),
         wall_depths(territory, doors),
         keep,
+        homes=homes.points,
     )
     layout, water_log = form.flood(shore, priors, seed, options)
     isles = layout.places - len(territory)

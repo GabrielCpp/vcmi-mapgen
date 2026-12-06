@@ -33,13 +33,14 @@ class Coastline:
 class Shore:
     """What the flood reads: the grown shapes, the territory of each place, the doors drawn
     on their borders, the wall width between every zone pair of two territories wider than
-    one tile, and the tiles that stay land."""
+    one tile, the tiles that stay land, and the player home points."""
 
     layout: Layout
     territory: tuple[int, ...]
     doors: frozenset[Pair]
     depths: Mapping[Pair, int]
     keep: frozenset[Tile]
+    homes: tuple[Tile, ...] = ()
 
 
 class SurfaceForm(Protocol):

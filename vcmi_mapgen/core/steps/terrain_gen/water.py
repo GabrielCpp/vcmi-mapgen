@@ -41,15 +41,25 @@ SMOOTH = 2.5
 """The blur, in tiles, that rounds the edge water's coast."""
 TAPER = 4.0
 """How many levels the edge water's arc takes to reach its ends from its crest."""
-WIDTHS = (2.5, 4.0)
-"""The widths, in tiles, a coast-mode channel network is drawn for: corpus channels run two
-to four tiles wide."""
-EDGE_REACH = 6.0
-"""How far, in tiles, the edge sea reaches inland on average, so the inland channels take
-the rest of the water share."""
 LINK = 3
-"""The narrowest land, in tiles, that joins two parts of the land: a thinner strip between
-two waters reads as a tunnel, which hand-made maps leave out."""
+"""The narrowest land, in tiles, that joins two parts of the land on small maps."""
+MAX_LINK = 8
+"""Upper bound on scaled land-bridge width on the largest maps."""
+MAX_HOME_DETOUR = 1.35
+"""Maximum shortest land walk over straight Chebyshev distance between two homes."""
+DETOUR_SLACK = 6.0
+"""Additive tile slack on the home detour check so short local bends around bays pass."""
+MIN_HOME_MASS_SHARE = 0.5
+"""When a multi-mass flood splits homes across landmasses, the smallest home landmass must
+hold at least this share of the largest home landmass."""
+MAX_SPLIT_DEPTH = 4
+"""Maximum recursive bisections per refused piece in a loose flood, preventing pixel-level
+stalls on high-water targets."""
+
+
+def link_width(side: int) -> int:
+    """Bridge width in tiles, scaling from LINK on small maps up to MAX_LINK on large maps."""
+    return min(MAX_LINK, max(LINK, side // 24))
 
 
 def draw_target(targets: Sequence[WaterTarget], rng: random.Random) -> WaterTarget:
@@ -114,20 +124,83 @@ def _big_pieces(mask: Mask, share: float) -> int:
     return big
 
 
-def _wide(mask: Mask) -> Mask:
-    """The tiles of ``mask`` inside a ``LINK`` by ``LINK`` square of ``mask``."""
+def _wide(mask: Mask, width: int = LINK) -> Mask:
+    """The tiles of ``mask`` inside a ``width`` by ``width`` square of ``mask``."""
     out = np.zeros(mask.shape, np.bool_)
     h, w = mask.shape
-    if h < LINK or w < LINK:
+    if h < width or w < width:
         return out
-    square = np.ones((h - LINK + 1, w - LINK + 1), np.bool_)
-    for dy in range(LINK):
-        for dx in range(LINK):
-            square &= mask[dy : dy + h - LINK + 1, dx : dx + w - LINK + 1]
-    for dy in range(LINK):
-        for dx in range(LINK):
-            out[dy : dy + h - LINK + 1, dx : dx + w - LINK + 1] |= square
+    square = np.ones((h - width + 1, w - width + 1), np.bool_)
+    for dy in range(width):
+        for dx in range(width):
+            square &= mask[dy : dy + h - width + 1, dx : dx + w - width + 1]
+    for dy in range(width):
+        for dx in range(width):
+            out[dy : dy + h - width + 1, dx : dx + w - width + 1] |= square
     return out
+
+
+@njit
+def _home_distances(land: Mask, sx: int, sy: int) -> tuple[list[int], int]:
+    h, w = land.shape
+    dist = [-1] * (h * w)
+    dist[sy * w + sx] = 0
+    queue = [sy * w + sx]
+    head = 0
+    while head < len(queue):
+        cur = queue[head]
+        head += 1
+        y, x = divmod(cur, w)
+        nd = dist[cur] + 1
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                ny = y + dy
+                nx = x + dx
+                if 0 <= ny < h and 0 <= nx < w:
+                    idx = ny * w + nx
+                    if land[ny, nx] and dist[idx] == -1:
+                        dist[idx] = nd
+                        queue.append(idx)
+    return dist, len(queue)
+
+
+@njit
+def _homes_detour_ok(
+    land: Mask,
+    homes_x: tuple[int, ...],
+    homes_y: tuple[int, ...],
+    max_detour: float,
+    allow_split: bool,
+) -> bool:
+    h, w = land.shape
+    n = len(homes_x)
+    if n < 2:
+        return True
+    comp_sizes = [0] * n
+    limit = n if allow_split else n - 1
+    for i in range(limit):
+        sx = homes_x[i]
+        sy = homes_y[i]
+        if not (0 <= sx < w and 0 <= sy < h and land[sy, sx]):
+            return False
+        dist, reached = _home_distances(land, sx, sy)
+        comp_sizes[i] = reached
+        for j in range(i + 1, n):
+            jx = homes_x[j]
+            jy = homes_y[j]
+            d = dist[jy * w + jx]
+            if d < 0:
+                if not allow_split:
+                    return False
+                continue
+            cheb = max(abs(sx - jx), abs(sy - jy))
+            if d > max_detour * max(1, cheb) + DETOUR_SLACK:
+                return False
+    if allow_split:
+        biggest = max(comp_sizes)
+        smallest = min(comp_sizes)
+        return biggest == 0 or smallest >= MIN_HOME_MASS_SHARE * biggest
+    return True
 
 
 def _is(label: Labels, value: int) -> Mask:
@@ -236,19 +309,19 @@ class Flood:
     keep: Mask
     loose: bool = False
     masses: int = 1
+    homes: tuple[Tile, ...] = ()
+    max_detour: float = MAX_HOME_DETOUR
 
     def take(self, tiles: Mask) -> Mask:
         """The tiles of ``tiles`` the flood takes: each 4-connected piece in turn that
-        leaves the land one piece through its ``LINK``-wide squares, or a loose flood's land
-        in no more big masses than ``masses``, and every place it touches one piece with half
-        its old tiles or more. A loose flood lets the place fall in pieces while its largest piece
-        keeps half its old tiles, and cuts a refused piece in two across its longer side and
-        tries each half's pieces again, down to single tiles."""
+        leaves the land one piece through its scaled ``LINK``-wide squares (or up to ``masses``
+        big masses), keeps home-to-home land detours within ``max_detour``, and leaves every
+        touched place with half its old tiles or more."""
         tiles = tiles & ~self.keep & (self.label >= 0)
         taken = np.zeros(tiles.shape, np.bool_)
         for piece in _pieces(tiles):
             if self.loose:
-                taken |= self._take_split(piece)
+                taken |= self._take_split(piece, 0)
             elif (got := self._try(piece)) is not None:
                 taken |= got
         return taken
@@ -260,19 +333,28 @@ class Flood:
         touched = cast("list[int]", np.unique(self.label[piece]).tolist())
         trial = self.label.copy()
         trial[piece] = -1
-        if not self._whole(trial >= 0):
-            return None
         if any(self._kept(trial, p) * 2 < self.area.item(p) for p in touched):
+            return None
+        if not self._whole(trial >= 0):
             return None
         got = (trial < 0) & (self.label >= 0)
         self.label = trial
         return got
 
     def _whole(self, land: Mask) -> bool:
-        wide = _wide(land)
+        width = link_width(land.shape[0])
+        wide = _wide(land, width)
         if not self.loose or self.masses <= 1:
-            return _one_piece(wide)
-        return max(_big_pieces(wide, MASS_SHARE), _big_pieces(land, MASS_SHARE)) <= self.masses
+            if not _one_piece(wide):
+                return False
+        elif max(_big_pieces(wide, MASS_SHARE), _big_pieces(land, MASS_SHARE)) > self.masses:
+            return False
+        if len(self.homes) >= 2:
+            hx = tuple(x for x, _ in self.homes)
+            hy = tuple(y for _, y in self.homes)
+            if not _homes_detour_ok(land, hx, hy, self.max_detour, self.loose and self.masses > 1):
+                return False
+        return True
 
     def _kept(self, trial: Labels, p: int) -> int:
         mine = _is(trial, p)
@@ -280,10 +362,12 @@ class Flood:
             return np.count_nonzero(mine) if _one_piece(mine) else 0
         return max((np.count_nonzero(m) for m in _pieces(mine)), default=0)
 
-    def _take_split(self, piece: Mask) -> Mask:
+    def _take_split(self, piece: Mask, depth: int) -> Mask:
         if (got := self._try(piece)) is not None:
             return got
         taken = np.zeros(piece.shape, np.bool_)
+        if depth >= MAX_SPLIT_DEPTH:
+            return taken
         across = cast("Mask", np.any(piece, axis=1))
         down = cast("Mask", np.any(piece, axis=0))
         rows = cast("list[int]", np.flatnonzero(across).tolist())
@@ -297,7 +381,7 @@ class Flood:
             half[(rows[0] + rows[-1]) // 2 + 1 :, :] = False
         for part in (half, piece & ~half):
             for sub in _pieces(part & (self.label >= 0)):
-                taken |= self._take_split(sub)
+                taken |= self._take_split(sub, depth + 1)
         return taken
 
     def rejoin(self) -> None:
@@ -406,48 +490,23 @@ def _front(region: Mask, line: Mask, first: int, rank: Field | None) -> Front:
     return Front(region, line, first, wet, rank=rank - low, top=float(np.max(finite)) - low)
 
 
-def front_of(label: Labels, owner: Labels, pair: Pair, width: int) -> Front:
+def front_of(
+    label: Labels, owner: Labels, pair: Pair, width: int, coast: Field | None = None
+) -> Front:
     """The front between the two territories of ``pair``: their tiles, the line where they
-    touch, and half ``width`` rounded up as its first layers."""
+    touch, and half ``width`` rounded up as its first layers. With a ``coast`` field the
+    layers wander smoothly around the wall instead of carving uniform stripes."""
     a = _is(owner, pair[0])
     b = _is(owner, pair[1])
     line = (a & _grow(b)) | (b & _grow(a))
     region = (a | b) & (label >= 0)
-    return _front(region, line, math.ceil(width / 2), None)
-
-
-def _contour(noise: Field, land: Mask) -> Mask:
-    high = noise > float(np.median(noise[land]))
-    out = np.zeros(high.shape, np.bool_)
-    out[:, :-1] |= high[:, :-1] != high[:, 1:]
-    out[:-1, :] |= high[:-1, :] != high[1:, :]
-    return out & land
-
-
-def contour_front(land: Mask, share: float, coast: Field, rng: random.Random) -> Front:
-    """One front over the median isolines of a smooth noise field, its wavelength chosen so
-    the target share spread along the lines makes a channel about as wide as a width drawn
-    between ``WIDTHS``. Each land tile ranks by its distance to the nearest line, swayed by
-    half the coast field and blurred, so the channels keep an even width and round corners."""
-    side = land.shape[0]
-    width = rng.uniform(*WIDTHS)
-    best: tuple[float, Mask] | None = None
-    for cell in range(4, side + 1, 2):
-        noise = _blur(np.asarray(value_noise(side, side, cell, rng), dtype=np.float64), 1.0)
-        line = _contour(noise, land)
-        tiles = np.count_nonzero(line)
-        if tiles == 0:
-            continue
-        miss = abs(math.log(share * side * side / tiles / width))
-        if best is None or miss < best[0]:
-            best = (miss, line)
-    if best is None:
-        empty = np.zeros(land.shape, np.bool_)
-        return Front(land, empty, 1, empty, rank=None)
-    sway = 0.5 * (coast - float(np.mean(coast)))
-    rank = _blur(_chamfer(best[1]) + sway, 1.0)
-    rank = rank - float(np.min(rank[best[1]]))
-    return _front(land, land, 1, cast("Field", np.where(land, rank, math.inf)))
+    first = math.ceil(width / 2)
+    if coast is None or not line.any():
+        return _front(region, line, first, None)
+    sway = coast - float(np.mean(coast))
+    rank = _chamfer(line) + sway
+    rank = rank - float(np.min(rank[line]))
+    return _front(region, line, first, cast("Field", np.where(region, rank, math.inf)))
 
 
 def edge_front(side: int, edge: float, rng: random.Random, coast: Field | None = None) -> Front:
@@ -533,18 +592,18 @@ def water_on_walls(
     keep = _keep_mask(shore.keep, side)
     if coast is not None:
         keep |= _keep_margin(keep, coast)
-    flood = Flood(label, area, keep, loose=coast is not None, masses=target.masses)
+    flood = Flood(
+        label, area, keep, loose=coast is not None, masses=target.masses, homes=shore.homes
+    )
     walls = walled_fronts(label, shore.territory, sorted(shore.doors), shore.depths)
-    if coast is not None:
-        return _water_by_network(shore, target, rng, coast, flood)
     ranked = sorted(walls, key=lambda p: (-walls[p], rng.random(), p))
     fronts: tuple[list[Front], list[Front]] = (
-        [front_of(label, owner, pair, walls[pair]) for pair in ranked],
+        [front_of(label, owner, pair, walls[pair], coast) for pair in ranked],
         [],
     )
     cap = max(1, target.masses)
     count = _open(flood, fronts, cap, target.share)
-    edge = edge_front(side, target.edge, rng)
+    edge = edge_front(side, target.edge, rng, coast)
     if flood.share() < target.share:
         _ = flood.carve(edge)
     fronts[1].append(edge)
@@ -558,41 +617,9 @@ def water_on_walls(
             if flood.share() >= target.share:
                 break
             flood.deepen(front)
+    if flood.loose:
+        flood.rejoin()
     return replace(shore.layout, label=cast("list[list[int]]", flood.label.tolist())), count
-
-
-def _water_by_network(
-    shore: Shore, target: WaterTarget, rng: random.Random, coast: Field, flood: Flood
-) -> tuple[Layout, int]:
-    """The coast-mode flood: the edge sea and a channel network over the contour lines of a
-    noise field, deepened in turn to the target share, then the places made one piece each.
-    Returns the layout and how many walled territory pairs a channel touches on both sides."""
-    side = flood.label.shape[0]
-    owner = np.where(flood.label >= 0, np.array(shore.territory, dtype=np.int64)[flood.label], -1)
-    walls = walled_fronts(flood.label, shore.territory, sorted(shore.doors), shore.depths)
-    edge = edge_front(side, target.edge, rng, coast)
-    inland = max(target.share - target.edge * 4 / side * EDGE_REACH, 0.5 * target.share)
-    network = contour_front(flood.label >= 0, inland, coast, rng)
-    growing = [f for f in (network, edge) if f.rank is not None]
-    for front in growing:
-        if flood.share() < target.share:
-            _ = flood.carve(front)
-    while flood.share() < target.share:
-        live = [f for f in growing if f.open and f.wet.any()]
-        if not live:
-            if network.rank is None or not network.wet.any() or network.limit >= network.top:
-                break
-            network.limit += 1.0
-            network.open = True
-            continue
-        for front in live:
-            if flood.share() >= target.share:
-                break
-            flood.deepen(front)
-    flood.rejoin()
-    owner_wet: Labels = owner[network.wet]
-    carved = sum(1 for a, b in walls if a in owner_wet and b in owner_wet)
-    return replace(shore.layout, label=cast("list[list[int]]", flood.label.tolist())), carved
 
 
 class TopologyForm:

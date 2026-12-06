@@ -154,3 +154,30 @@ def test_a_one_mass_target_joins_the_land_across_a_channel_three_tiles_wide() ->
     dry = cast("NDArray[np.bool_]", np.all(flood.label[:, 7:9] >= 0, axis=1))
     runs = "".join("#" if d else "." for d in cast("list[bool]", dry.tolist())).split(".")
     assert max(len(r) for r in runs) >= 3
+
+
+def test_flood_refuses_water_cut_that_forces_severe_home_detour() -> None:
+    side = 32
+    label = np.zeros((side, side), np.int64)
+    keep = np.zeros((side, side), np.bool_)
+    cut = np.zeros((side, side), np.bool_)
+    cut[15:18, : side - 4] = True
+    homes = ((4, 4), (4, 27))
+    flood = Flood(label, np.array([side * side]), keep, homes=homes)
+    taken = flood.take(cut)
+    assert not taken.any()
+
+
+def test_coast_water_uses_walled_fronts_without_overshooting_low_target() -> None:
+    side = 36
+    half = side // 2
+    label = [[(y >= half) * 2 + (x >= half) for x in range(side)] for y in range(side)]
+    homes = ((6, 6), (side - 7, 6), (6, side - 7), (side - 7, side - 7))
+    doors = frozenset({(0, 1), (0, 2), (1, 3)})
+    shore = Shore(Layout(label, homes, 4), (0, 1, 2, 3), doors, {}, frozenset(homes), homes=homes)
+    field = 2.0 * np.asarray(value_noise(side, side, 4, random.Random(7)), dtype=np.float64)
+    target = WaterTarget(0.04, 0.0, 1)
+    out, fronts = water_on_walls(shore, target, side, random.Random(7), field)
+    water = np.array(out.label) < 0
+    assert fronts <= 1
+    assert float(np.mean(water)) <= 0.08
