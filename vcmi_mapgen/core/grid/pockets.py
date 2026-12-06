@@ -70,20 +70,50 @@ def find_rooms(
     reach: AbstractSet[Tile], barred: Container[Tile], cap: int = ROOM_CAP
 ) -> dict[Tile, tuple[frozenset[Tile], frozenset[Tile]]]:
     found: dict[Tile, tuple[frozenset[Tile], frozenset[Tile]]] = {}
+    sealed: dict[Tile, frozenset[Tile]] = {}
     for g in sorted(reach):
         if g in barred:
             continue
-        ring = [(g[0] + dx, g[1] + dy) for dx, dy in NB8 if (g[0] + dx, g[1] + dy) in reach]
-        parts = _ring_parts(ring)
-        if len(parts) < 2:
-            continue
-        for start in parts:
-            room = _bounded_region(reach, g, start, cap)
-            if room is None or all(t in room for t in ring) or any(t in barred for t in room):
-                continue
-            if g not in found or len(room) > len(found[g][0]):
-                found[g] = (room, frozenset({g}))
+        if (room := _cut_room(reach, barred, g, cap)) is not None:
+            found[g] = (room, frozenset({g}))
+        elif (room := _sealed_room(reach, barred, g, cap)) is not None:
+            sealed[g] = room
+    taken = {t for g, (room, _mouth) in found.items() for t in (g, *room)}
+    for g, room in sealed.items():
+        if g not in taken and taken.isdisjoint(room):
+            found[g] = (room, frozenset({g}))
     return found
+
+
+def _cut_room(
+    reach: AbstractSet[Tile], barred: Container[Tile], g: Tile, cap: int
+) -> frozenset[Tile] | None:
+    ring = [(g[0] + dx, g[1] + dy) for dx, dy in NB8 if (g[0] + dx, g[1] + dy) in reach]
+    parts = _ring_parts(ring)
+    if len(parts) < 2:
+        return None
+    best: frozenset[Tile] | None = None
+    for start in parts:
+        room = _bounded_region(reach, frozenset({g}), start, cap)
+        if room is None or all(t in room for t in ring) or any(t in barred for t in room):
+            continue
+        if best is None or len(room) > len(best):
+            best = room
+    return best
+
+
+def _sealed_room(
+    reach: AbstractSet[Tile], barred: Container[Tile], g: Tile, cap: int
+) -> frozenset[Tile] | None:
+    if _walls(reach, g) < POCKET_NOOK_BLOCKED:
+        return None
+    ring = frozenset((g[0] + dx, g[1] + dy) for dx, dy in ((0, 0), *NB8))
+    parts = _parts_beyond(reach, ring, cap)
+    cut = frozenset(t for part in parts if part is not None for t in part)
+    if None not in parts or not cut:
+        return None
+    room = cut | _ring_side(reach, ring, g, cut)
+    return room if len(room) <= cap and not any(t in barred for t in room) else None
 
 
 def sealed_by(
@@ -113,6 +143,10 @@ def sealed_by(
     return True
 
 
+def _walls(reach: Container[Tile], g: Tile) -> int:
+    return sum(1 for dx, dy in NB8 if (g[0] + dx, g[1] + dy) not in reach)
+
+
 def _ring_parts(ring: Sequence[Tile]) -> list[Tile]:
     parent = {t: t for t in ring}
 
@@ -128,8 +162,37 @@ def _ring_parts(ring: Sequence[Tile]) -> list[Tile]:
     return sorted({find(t) for t in ring})
 
 
+def _parts_beyond(
+    reach: AbstractSet[Tile], ring: AbstractSet[Tile], cap: int
+) -> list[frozenset[Tile] | None]:
+    seen: set[Tile] = set()
+    parts: list[frozenset[Tile] | None] = []
+    for t in sorted(ring):
+        for dx, dy in NB8:
+            start = (t[0] + dx, t[1] + dy)
+            if start in reach and start not in ring and start not in seen:
+                part = _bounded_region(reach, ring, start, cap)
+                if part is not None:
+                    seen |= part
+                parts.append(part)
+    return parts
+
+
+def _ring_side(
+    reach: AbstractSet[Tile], ring: AbstractSet[Tile], g: Tile, part: AbstractSet[Tile]
+) -> frozenset[Tile]:
+    side: set[Tile] = set()
+    for t in ring:
+        if t == g or t not in reach:
+            continue
+        outside = [n for dx, dy in NB8 if (n := (t[0] + dx, t[1] + dy)) in reach and n not in ring]
+        if outside and all(n in part for n in outside):
+            side.add(t)
+    return frozenset(side)
+
+
 def _bounded_region(
-    reach: AbstractSet[Tile], g: Tile, start: Tile, cap: int
+    reach: AbstractSet[Tile], ring: AbstractSet[Tile], start: Tile, cap: int
 ) -> frozenset[Tile] | None:
     seen = {start}
     todo = [start]
@@ -137,7 +200,7 @@ def _bounded_region(
         x, y = todo.pop()
         for dx, dy in NB8:
             n = (x + dx, y + dy)
-            if n != g and n in reach and n not in seen:
+            if n not in ring and n in reach and n not in seen:
                 if len(seen) == cap:
                     return None
                 seen.add(n)

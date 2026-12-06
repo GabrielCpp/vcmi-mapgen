@@ -131,6 +131,25 @@ def test_find_rooms_rejects_a_room_holding_a_barred_tile() -> None:
     assert (3, 3) not in PK.find_rooms(frozenset(_reach(ROOM)), frozenset({(1, 5)}))
 
 
+CORNER = [
+    "######..#",
+    "#####...#",
+    "##....###",
+    "##...####",
+    "#...#####",
+    ".........",
+    ".........",
+]
+
+
+def test_find_rooms_finds_a_corner_behind_a_two_tile_neck_one_guard_seals() -> None:
+    rooms = PK.find_rooms(frozenset(_reach(CORNER)), NO_ACCESS)
+    room, mouth = rooms[(5, 2)]
+    assert mouth == frozenset({(5, 2)})
+    assert room == {(5, 1), (6, 0), (7, 0), (6, 1), (7, 1)}
+    assert (4, 2) not in rooms
+
+
 def test_find_rooms_finds_nothing_in_open_ground() -> None:
     reach = {(x, y) for x in range(6) for y in range(6)}
     assert PK.find_rooms(frozenset(reach), NO_ACCESS) == {}
