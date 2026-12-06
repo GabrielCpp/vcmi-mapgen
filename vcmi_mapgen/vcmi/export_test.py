@@ -88,6 +88,18 @@ def test_the_grail_is_written_as_its_tile_with_no_radius(tmp_path: Path) -> None
     assert "options" not in written
 
 
+@pytest.mark.skipif(INSTALL is None, reason="VCMI install not available")
+@pytest.mark.parametrize("kind", ["avcgar20", "avcvgr"])
+def test_a_garrison_can_be_attacked_from_either_side(kind: str) -> None:
+    terrain = [[Terrain.GRASS] * 8 for _ in range(8)]
+    garrison = PlacedObject.at(ON.identity_of(kind), (4, 4), purpose="SPECIAL")
+    doc = build_document(
+        MapState(size=8, terrain={0: terrain}, objs=[garrison]), "t", None, corpus_tiler()
+    )
+    (placed,) = doc.objects
+    assert placed.visitable_from == ["+++", "+-+", "+++"]
+
+
 def test_a_placed_mod_object_makes_the_map_require_its_mod() -> None:
     mods = fair_content()
     terrain = [[Terrain.SAND] * 8 for _ in range(8)]

@@ -101,7 +101,7 @@ def convert(
                         footprint=footprint_of(internal_mask),
                     )
                 ),
-                visitable_from=visitable_from(internal_mask),
+                visitable_from=visitable_from(internal_mask, vtype),
             )
         )
 

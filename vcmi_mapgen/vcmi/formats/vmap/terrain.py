@@ -7,14 +7,36 @@ from vcmi_mapgen.core.model import PlacedObject
 from vcmi_mapgen.vcmi.catalog import objects as ON
 from vcmi_mapgen.vcmi.footprint import mask_rows
 
+VISITABLE_FROM_TOP = frozenset(
+    {
+        "flotsam",
+        "seaChest",
+        "shipwreckSurvivor",
+        "buoy",
+        "oceanBottle",
+        "boat",
+        "whirlpool",
+        "garrisonHorizontal",
+        "garrisonVertical",
+        "scholar",
+        "campfire",
+        "borderGuard",
+        "borderGate",
+        "questGuard",
+        "corpse",
+    }
+)
 
-def visitable_from(mask: Sequence[str]) -> list[str] | None:
-    """The 3x3 approach grid VCMI needs for visitable templates. Buildings (have
-    blocked body) are entered from the sides/below; free-standing pickups/monsters
-    from all 8 directions. None for pure decoration (no visitable tile)."""
-    if not any(ch in "AX" for r in mask for ch in r):  # 'A' or 'X' = a visitable tile
+
+def visitable_from(mask: Sequence[str], vcmi_type: str | None) -> list[str] | None:
+    """The 3x3 approach grid VCMI needs for visitable templates. A type VCMI opens from the
+    top when it reads an H3 map (`VISITABLE_FROM_TOP`, from `isOnVisitableFromTopList`) and
+    a free-standing pickup or monster are entered from all 8 directions. Other buildings
+    (blocked body) are entered from the sides and below. None for pure decoration (no
+    visitable tile)."""
+    if not any(ch in "AX" for r in mask for ch in r):
         return None
-    if any(ch in "BX" for r in mask for ch in r):  # has a blocked body -> a building
+    if vcmi_type not in VISITABLE_FROM_TOP and any(ch in "BX" for r in mask for ch in r):
         return ["---", "+-+", "+++"]
     return ["+++", "+-+", "+++"]
 

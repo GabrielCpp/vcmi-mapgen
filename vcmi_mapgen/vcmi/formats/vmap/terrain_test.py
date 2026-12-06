@@ -8,6 +8,10 @@ def test_vcmi_mask_collapses_blocked_entrance_to_visitable() -> None:
 
 
 def test_visitable_from_distinguishes_building_from_freestanding() -> None:
-    assert visitable_from(["BBB", "BXB"]) == ["---", "+-+", "+++"]  # blocked body -> building
-    assert visitable_from(["A"]) == ["+++", "+-+", "+++"]  # no blocked body
-    assert visitable_from(["VVV", "VVV"]) is None  # pure decoration
+    assert visitable_from(["BBB", "BXB"], "mine") == [
+        "---",
+        "+-+",
+        "+++",
+    ]  # blocked body -> building
+    assert visitable_from(["A"], "monster") == ["+++", "+-+", "+++"]  # no blocked body
+    assert visitable_from(["VVV", "VVV"], None) is None  # pure decoration

@@ -15,8 +15,6 @@ from vcmi_mapgen.vcmi.options import options_of, raw_text
 from vcmi_mapgen.vcmi.players import main_town
 from vcmi_mapgen.vcmi.tiles import TilerTables, tile_strings
 
-ALL_SIDES: tuple[str, ...] = ("+++", "+-+", "+++")
-
 
 @dataclass(frozen=True, slots=True)
 class Provenance:
@@ -105,10 +103,9 @@ def _shape(
     if entry is not None and entry.visitable_from is not None:
         return list(entry.mask), list(entry.visitable_from)
     if entry is not None:
-        return list(entry.mask), VM.visitable_from(mask_rows(o.footprint))
-    if ident.type == "borderGate":
-        return VM.export_mask(o), list(ALL_SIDES)
-    return VM.export_mask(o), VM.visitable_from(OB.vmap_mask_of(o.kind) or mask_rows(o.footprint))
+        return list(entry.mask), VM.visitable_from(mask_rows(o.footprint), ident.type)
+    mask = OB.vmap_mask_of(o.kind) or mask_rows(o.footprint)
+    return VM.export_mask(o), VM.visitable_from(mask, ident.type)
 
 
 def _objects(real: list[tuple[PlacedObject, Identity]], mods: ModContent) -> list[VM.VmapObject]:
@@ -145,7 +142,7 @@ def build_document(  # noqa: PLR0913, PLR0917
     """A finished MapState -> a full, writable VmapDocument: tiles each level's terrain
     and roads with ``tables``, derives each object's VCMI
     type and subtype from its kind, turns its payload into VCMI options, builds its
-    VCMI-charset mask/visitableFrom (a borderGate opens from every side), resolves
+    VCMI-charset mask/visitableFrom, resolves
     `options["sameAsTown"]` markers
     ([x, y, l]) to the real town's instanceName, and gives every player slot a
     starting town in reading order (surface first) so the map opens playable even
