@@ -98,3 +98,18 @@ def test_no_open_field_holds_a_quarter_of_the_walkable_ground(
         walk = np.array([[(x, y) not in blocked for x in range(W)] for y in range(H)])
         fields = component_sizes(covered(walk, 3))
         assert max(fields, default=0) < 0.25 * np.count_nonzero(walk)
+
+
+def test_the_web_keeps_a_side_open_at_each_diagonal_step(catalog: Catalog, priors: Priors) -> None:
+    model = build_model(catalog, "grass", priors.vegetation["grass"])
+    ref = _ref()
+    stair = frozenset((4 + i, 4 + i) for i in range(28))
+    for seed in range(4):
+        _, blocked, _ = RoutesSampler().sample(ref, model, seed, SampleOptions(prot=stair))
+        walk = set(ref.ts) - blocked
+        corners = [
+            (x, y)
+            for x, y in sorted(stair)
+            if (x + 1, y + 1) in stair and (x + 1, y) not in walk and (x, y + 1) not in walk
+        ]
+        assert corners == []

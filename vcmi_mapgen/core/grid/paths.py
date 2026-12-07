@@ -1,6 +1,7 @@
 """Geodesic paths and farthest-point sampling inside a zone's tile set."""
 
 from collections.abc import Collection, Container, Iterable
+from collections.abc import Set as AbstractSet
 
 from vcmi_mapgen.core.grid.geometry import NB4
 from vcmi_mapgen.core.grid.reach import Steps, walk
@@ -37,3 +38,17 @@ def farthest_points(
             break
         nodes.append(best)
     return nodes
+
+
+def corner_sides(tiles: AbstractSet[Tile], room: AbstractSet[Tile]) -> set[Tile]:
+    """For each two tiles of `tiles` that touch by a corner alone, a tile of `room` beside
+    both, so the ground they hold joins by a side and a road laid along it stays unbroken."""
+    out: set[Tile] = set()
+    for x, y in sorted(tiles):
+        for dy in (1, -1):
+            if (x + 1, y + dy) not in tiles or (x + 1, y) in tiles or (x, y + dy) in tiles:
+                continue
+            side = next((s for s in ((x + 1, y), (x, y + dy)) if s in room), None)
+            if side is not None:
+                out.add(side)
+    return out

@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from vcmi_mapgen.core.grid.geometry import EBINS, edge_dist
+from vcmi_mapgen.core.grid.paths import corner_sides
 from vcmi_mapgen.core.model import PlacedObject, Tile
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.planning.web import ZoneRef, protected_web
@@ -68,6 +69,9 @@ class ZoneCanvas:
         prot = opts.prot
         if prot is None:
             prot = protected_web(zone, edist, seedt)
+        sides = corner_sides(prot & ts, ts - opts.forbid - opts.impassable)
+        self.sides: NDArray[np.bool_] = self.box_mask(sides)
+        prot = prot | sides
         self.prot: AbstractSet[Tile] = prot
         self.protm: NDArray[np.bool_] = self.box_mask(prot)
         self.solid: NDArray[np.bool_] = self._solid_mask(opts.land, opts.impassable)
