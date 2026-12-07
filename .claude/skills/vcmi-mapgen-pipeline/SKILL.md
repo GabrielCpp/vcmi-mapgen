@@ -119,7 +119,8 @@ raises `MissingProviderError` when it requires the missing value.
 
 A step appends its objects with `map_state.add_objs(new)`. It never removes or moves an
 object an earlier step placed, except that `GameplayStep` and `RemoteStep` lift the trees under a new
-door with `map_state.lift` and replants their bare cells. It checks each candidate with a `CoverIndex` first, and it
+door with `map_state.lift` and replants their bare cells, and `RoadsStep` lifts the decorations beside a
+road step that would join by a corner alone. It checks each candidate with a `CoverIndex` first, and it
 treats a refusal as "try the next candidate". Terrain holds by construction: the step
 draws identities from the catalog for the zone's terrain and keeps solid cells in the zone. Only `VegetationStep` may raise, when it walls off a pocket.
 `core/steps/AGENTS.md` has the full rule, including guard spacing.

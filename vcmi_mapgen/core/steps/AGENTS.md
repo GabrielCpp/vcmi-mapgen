@@ -69,6 +69,8 @@ A step appends its own objects with `map_state.add_objs(new)`. It never removes,
 moves or replaces an object an earlier step placed, with one exception. `GameplayStep` and
 `RemoteStep` lift the trees under a new object's door with `map_state.lift`, and plants a one-tile tree on each
 of their blocking cells the body leaves bare, so the object takes the trees' place.
+`RoadsStep` lifts the decorations off a tile beside a road step that would join by a corner
+alone, unless the opening would join two regions a guard or a wall keeps apart.
 `MapState.lift` refuses any object that is not a decoration. Plan into a scratch list and commit only what fits: pre-check
 each object with `CoverIndex.try_claim`, and try the next candidate when one is refused.
 A step draws each identity from the catalog for its zone's terrain, but a zone may hold
