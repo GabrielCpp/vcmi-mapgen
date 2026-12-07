@@ -65,6 +65,10 @@ def plantable(canvas: ZoneCanvas) -> NDArray[np.bool_]:
     return canvas.inz & ~canvas.protm & ~canvas.box_mask(canvas.forbid)
 
 
+def _per_ebin(canvas: ZoneCanvas, mask: NDArray[np.bool_]) -> NDArray[np.int64]:
+    return np.bincount(canvas.eb[mask].ravel(), minlength=EBINS)
+
+
 def planting_plan(
     canvas: ZoneCanvas,
     model: VegModel,
@@ -74,13 +78,18 @@ def planting_plan(
     """The tiles to block: the forced border, and in each edge bin of the plantable ground
     the corpus blocked share of it where `field` is lowest. A `keep` tile is never chosen,
     and its bin's share falls on the bin's other tiles, as does the share of each side tile
-    the canvas keeps open beside the web."""
+    the canvas keeps open beside the web. The forced border tiles such sides replace fall on
+    every bin by its share."""
     dom = plantable(canvas)
-    tiles_per_ebin = np.bincount(canvas.eb[dom].ravel(), minlength=EBINS)
-    with_sides = np.bincount(canvas.eb[dom | canvas.sides].ravel(), minlength=EBINS)
+    free = dom & ~canvas.border
+    sides = canvas.sides
     profile = np.array(_edge_profile(model))
-    share = coverage_by_ebin(profile, with_sides, model.target)
-    coverage = np.clip(share * with_sides / np.maximum(tiles_per_ebin, 1), 0.0, MAX_COVERAGE)
+    share = coverage_by_ebin(profile, _per_ebin(canvas, dom | sides), model.target)
+    want = share * _per_ebin(canvas, free | (sides & ~canvas.border))
+    total = cast(float, want.sum())
+    if total > 0:
+        want *= 1 + np.count_nonzero(sides & canvas.border) / total
+    coverage = np.clip(want / np.maximum(_per_ebin(canvas, free), 1), 0.0, MAX_COVERAGE)
     if keep is not None:
         top = cast(float, field.max()) + 1.0
         field = cast(NDArray[np.float64], np.where(keep, top, field))

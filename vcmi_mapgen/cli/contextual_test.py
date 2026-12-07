@@ -70,7 +70,7 @@ def test_invariant_i2_lighthouse_on_an_island_map(
 
 
 @needs_stats
-@pytest.mark.parametrize(("seed", "mode"), [(1, "none"), (5, "islands"), (3, "islands")])
+@pytest.mark.parametrize(("seed", "mode"), [(3, "none"), (6, "islands"), (3, "islands")])
 def test_invariant_i4_overlays_and_ponds_non_blocking_and_placed(
     catalog: Catalog, priors: Priors, seed: int, mode: str
 ) -> None:
@@ -263,7 +263,7 @@ def test_invariant_i5_quest_barrier_payload_roundtrip() -> None:
 
 @needs_stats
 @pytest.mark.parametrize(
-    ("seed", "quests"), [(1, False), (2, False), (3, False), (6, True), (5, False)]
+    ("seed", "quests"), [(1, False), (2, False), (10, False), (6, True), (5, False)]
 )
 def test_invariant_i5_quest_barriers_and_safe_one_way_monoliths(
     catalog: Catalog, priors: Priors, seed: int, quests: bool

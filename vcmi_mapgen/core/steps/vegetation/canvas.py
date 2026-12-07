@@ -69,7 +69,9 @@ class ZoneCanvas:
         prot = opts.prot
         if prot is None:
             prot = protected_web(zone, edist, seedt)
-        sides = corner_sides(prot & ts, ts - opts.forbid - opts.impassable)
+        room = ts - opts.forbid - opts.impassable
+        sides = corner_sides(prot & ts, room - set(opts.border))
+        sides |= corner_sides((prot & ts) | sides, room)
         self.sides: NDArray[np.bool_] = self.box_mask(sides)
         prot = prot | sides
         self.prot: AbstractSet[Tile] = prot
