@@ -1,5 +1,6 @@
 from vcmi_mapgen.core.model import (
     Footprint,
+    Guard,
     MapState,
     Pile,
     PlacedObject,
@@ -77,7 +78,9 @@ def test_a_pile_prices_at_the_mean_of_its_plain_amounts() -> None:
     assert plain_gold(catalog, None) == round((2000 * 6 + 750) / 7)
 
 
-def _object(kind: str, purpose: str, x: int, payload: Pile | Reward | None = None) -> PlacedObject:
+def _object(
+    kind: str, purpose: str, x: int, payload: Pile | Reward | Guard | None = None
+) -> PlacedObject:
     return PlacedObject(x, 0, 0, purpose, kind, Footprint.one(Role.VISIT), payload)
 
 
@@ -92,6 +95,7 @@ def test_incomes_price_a_dealt_pile_by_its_amount_and_a_plain_one_by_the_mean() 
         _object("avtchst0", Purpose.REWARD_PICKUP, 7),
         _object("avtmerc0", Purpose.REWARD_PICKUP, 8, Reward(gold=900)),
         _object("avmabmg", Purpose.MINE, 9),
+        _object("avwmon1", Purpose.GUARD, 10, Guard(5, gold=700)),
     ]
     em = effort_map(grid_route(["." * 16]), [Spot(0, 0, 0)], TOLL)
     dealt = town_incomes(catalog, state, [em], LADDER)
@@ -102,6 +106,7 @@ def test_incomes_price_a_dealt_pile_by_its_amount_and_a_plain_one_by_the_mean() 
         (plain_gold(catalog, None), 0, PILE),
         (1500, 0, PICKUP),
         (900, 0, PICKUP),
+        (700, 0, PICKUP),
     ]
     plain = town_incomes(catalog, state, [em], LADDER, plain=True)
     assert plain[1].once == 750

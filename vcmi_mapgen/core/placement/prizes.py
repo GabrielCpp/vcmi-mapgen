@@ -9,12 +9,18 @@ from dataclasses import dataclass, replace
 from typing import Self
 
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext, Trait
-from vcmi_mapgen.core.model import Identity, Tile
+from vcmi_mapgen.core.model import Guard, Identity, Keeper, PlacedObject, Reward, Tile
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
-from vcmi_mapgen.core.placement.rewards import Creatures, creatures_of, draw_reward
+from vcmi_mapgen.core.placement.rewards import (
+    BOX_SHARE,
+    GUARD_GOLD_SHARE,
+    Creatures,
+    creatures_of,
+    draw_reward,
+)
 from vcmi_mapgen.core.priors.effort import Basket, Offer, RewardTier
 
 SCROLL_LEVELS = (4, 5)
@@ -213,10 +219,40 @@ class Prizes:
         return {*self.placed, *((self.held.tile,) if self.held else ())}
 
 
+def carry_in_guard(target: PlaceTarget) -> None:
+    """Hand the gold of the box last placed to a monster of its own guard, which gives it to
+    the hero who beats it, drawn at `GUARD_GOLD_SHARE` against `BOX_SHARE` as the corpus gives
+    gold in monsters and boxes. A box with no own guard, with more than gold, that loses the
+    draw or whose monster does not fit stays."""
+    box = target.objs[-1]
+    match box.payload:
+        case Reward(gold=gold, keeper=Keeper(creature=creature, count=count)) as reward if (
+            gold > 0 and replace(reward, gold=0, keeper=None) == Reward()
+        ):
+            pass
+        case _:
+            return
+    if not target.rng.choices((False, True), weights=(BOX_SHARE, GUARD_GOLD_SHARE))[0]:
+        return
+    monster = PlacedObject.at(
+        target.catalog.monster(creature),
+        (box.x, box.y),
+        level=box.level,
+        purpose=Purpose.GUARD,
+        payload=Guard(count, gold=gold),
+    )
+    target.cover.lift(box)
+    if target.cover.try_add(monster):
+        target.objs[-1] = monster
+    else:
+        target.cover.add(box)
+
+
 def place_boxes(
     target: PlaceTarget, pools: PrizePools, offer: Offer, tiles: Sequence[Tile]
 ) -> list[Tile]:
-    """The band's Pandora's Boxes, each on the first of ``tiles`` that takes it."""
+    """The band's grants, each on the first of ``tiles`` that takes it, in a Pandora's Box or,
+    for gold the box's own guard holds, in that guard (`carry_in_guard`)."""
     placed: list[Tile] = []
     for _ in range(offer.boxes):
         spec = box_spec(target.rng, pools, offer.grant)
@@ -225,6 +261,7 @@ def place_boxes(
         t = next((t for t in tiles if t not in placed and place_one(target, spec, *t)), None)
         if t is None:
             break
+        carry_in_guard(target)
         placed.append(t)
     return placed
 

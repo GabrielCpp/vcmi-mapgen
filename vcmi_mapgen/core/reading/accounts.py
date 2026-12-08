@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import MapState, Payload, Pile, Reward, Town
+from vcmi_mapgen.core.model import Guard, MapState, Payload, Pile, Reward, Town
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.placement.keeper import keeper_strength
@@ -124,7 +124,7 @@ def _pay(
     if purpose == Purpose.RESOURCE_PILE:
         res = catalog.pile_resource(o_kind) or Resource.GOLD
         return _pile_gold(catalog, o_kind, payload, plain), 0, PILE, res
-    if isinstance(payload, Reward) and payload.gold > 0:
+    if isinstance(payload, Reward | Guard) and payload.gold > 0:
         return payload.gold, 0, PICKUP, Resource.GOLD
     if (gold := catalog.pickup_gold(o_kind)) > 0:
         return gold, 0, PICKUP, Resource.GOLD
