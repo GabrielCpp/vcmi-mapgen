@@ -570,7 +570,7 @@
                 "rough": ["avxpstr0"]
             },
             "TRADING_POST_SNOW": {
-                "land": ["avxpssn"]
+                "snow": ["avxpssn"]
             }
         },
         "SPELL_SKILL": {

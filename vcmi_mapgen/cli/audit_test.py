@@ -47,11 +47,13 @@ def test_open_and_contested_visitables_in_catalog(catalog: Catalog) -> None:
         "sanctuary",
         "altarOfSacrifice",
         "tavern",
-        "tradingPost",
         "tradingPostDUPLICATE",
         "freelancersGuild",
         "warMachineFactory",
     }.issubset(open_types)
     assert {"blackMarket", "refugeeCamp"}.issubset(contested_types)
+    snow_types = {i.type for i in catalog.by_context(PlacementContext.OPEN_VISITABLE, "snow")}
+    assert "tradingPost" in snow_types
+    assert "tradingPost" not in open_types
     assert catalog.dwelling_week("avgrefg0") > 0
     assert catalog.dwelling_one("avgrefg0") > 0

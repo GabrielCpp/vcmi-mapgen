@@ -30,7 +30,8 @@ no corpus needed. It maps each lowercase animation DEF to ``[class, subclass, [r
 the rows are B/A/V strings (vcmi.footprint.footprint_of semantics) decoded from the objects.txt
 passability/triggers bitfields. :func:`leaf_meta` loads it once, lazily.
 ``LEAF_TERRAINS`` pins the terrain nodes of animations whose objects.txt terrain masks
-misplace them, such as the three magic wells that objects.txt allows on every terrain.
+misplace them, such as the three magic wells and the snow trading post that objects.txt
+allows on every terrain.
 ``uv run python -m vcmi_mapgen.cli regen-ontology`` rebuilds both files.
 """
 
@@ -565,6 +566,7 @@ LEAF_TERRAINS = {
     "avxwelr0": ("dirt", "lava", "rough", "sand", "subterr"),
     "avxwelg0": ("grass", "swamp"),
     "avxwlsn0": ("snow",),
+    "avxpssn": ("snow",),
 }
 
 
