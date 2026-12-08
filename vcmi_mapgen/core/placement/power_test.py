@@ -2,7 +2,16 @@
 
 from typing import final
 
-from vcmi_mapgen.core.model import Footprint, Guard, Identity, Keeper, Reward, Role, Scroll
+from vcmi_mapgen.core.model import (
+    Footprint,
+    Guard,
+    Identity,
+    Keeper,
+    Prison,
+    Reward,
+    Role,
+    Scroll,
+)
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.placement.power import (
     ARTIFACT_POWER,
@@ -47,7 +56,7 @@ class _Catalog:
         return 6000 if kind == "avxtomb0" else 0
 
 
-def _power(kind: str, payload: Guard | Keeper | Reward | Scroll | None = None) -> int:
+def _power(kind: str, payload: Guard | Keeper | Prison | Reward | Scroll | None = None) -> int:
     return power(_Catalog(), kind, payload)  # pyright: ignore[reportArgumentType]
 
 
@@ -127,3 +136,14 @@ def test_a_hut_has_the_power_of_what_it_pays_besides_its_gold_and_stacks() -> No
 def test_a_prize_the_game_rolls_has_the_worth_of_its_roll() -> None:
     assert _power("avxtomb0") == 6000
     assert _power("avawolf") == ARTIFACT_POWER["treasure"]
+
+
+def test_a_guard_has_the_worth_of_the_treasure_it_carries() -> None:
+    guard = Guard(5, gold=1500, artifact="angelicAlliance")
+    assert _power("avmonst1", guard) == 1500 + ARTIFACT_POWER["major"]
+
+
+def test_a_prison_adds_the_strength_of_its_army() -> None:
+    bare = _power("avxprsn0", Prison(1000, "orrin"))
+    armed = _power("avxprsn0", Prison(1000, "orrin", (("griffin", 4),)))
+    assert armed - bare == 4 * 351

@@ -32,6 +32,17 @@ def test_a_guard_exports_its_amount_and_fights() -> None:
     assert options_of(Guard(12)) == {"character": "savage", "neverFlees": True, "amount": 12}
 
 
+def test_a_guard_carries_its_treasure_and_round_trips() -> None:
+    """Defect caught: a guard's treasure is dropped on export, so the hero who beats it gets
+    nothing the generator paid for."""
+    guard = Guard(12, gold=1500, artifact="ogresClubOfHavoc")
+    options = options_of(guard)
+    assert options is not None
+    assert options["rewardResources"] == {"gold": 1500}
+    assert options["rewardArtifact"] == "core:ogresClubOfHavoc"
+    assert payload_of(options, "pikeman") == guard
+
+
 def test_a_guard_without_a_count_exports_no_amount() -> None:
     assert options_of(Guard()) == {"character": "savage", "neverFlees": True}
 
@@ -269,6 +280,18 @@ def test_a_prison_exports_its_hero_identifier_and_round_trips() -> None:
     prison = Prison(5000, "orrin")
     options = options_of(prison)
     assert options == {"type": "core:orrin", "experience": 5000, "gender": -1}
+    assert payload_of(options) == prison
+
+
+def test_a_prison_carries_its_army_and_round_trips() -> None:
+    """Defect caught: a prison's army is dropped, so its hero joins with the default army."""
+    prison = Prison(5000, "orrin", (("griffin", 4), ("pikeman", 20)))
+    options = options_of(prison)
+    assert options is not None
+    assert options["army"] == [
+        {"type": "core:griffin", "amount": 4},
+        {"type": "core:pikeman", "amount": 20},
+    ]
     assert payload_of(options) == prison
 
 

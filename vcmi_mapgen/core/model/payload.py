@@ -10,9 +10,12 @@ from dataclasses import dataclass
 @dataclass(frozen=True, slots=True)
 class Guard:
     """A stack that fights every hero and never joins or flees, with its starting `count`, 0
-    when the game rolls it."""
+    when the game rolls it. The hero who beats it takes its treasure: `gold` and the
+    `artifact` it names."""
 
     count: int = 0
+    gold: int = 0
+    artifact: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,10 +115,12 @@ class Dwelling:
 
 @dataclass(frozen=True, slots=True)
 class Prison:
-    """A prison holding unowned `hero` starting at `experience`."""
+    """A prison holding unowned `hero` starting at `experience`, with `army` as (creature, count)
+    stacks in place of the hero's own starting army when it holds any."""
 
     experience: int = 5000
     hero: str = ""
+    army: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Joiner, Payload, Prison, Reward, Scroll
+from vcmi_mapgen.core.model import Guard, Joiner, Payload, Prison, Reward, Scroll
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 
 ARTIFACT_POWER: Mapping[ArtifactTier, int] = {
@@ -48,7 +48,9 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
     """The power of a prize, 0 for an object the rule gives none. An artifact, random or
     named, has its class's power. A scroll has the power of its spell's level. A box with a
     reward has its gold, 1.2 times its experience and the strength of its creatures. A joining stack
-    has the strength of its creatures. A prize the game rolls has the worth of its roll."""
+    has the strength of its creatures. A guard has the gold and the artifact class power of the
+    treasure it carries. A prison has its base, its hero's experience and the strength of its
+    army. A prize the game rolls has the worth of its roll."""
     tier = catalog.artifact_tier(kind)
     if tier is not None:
         return ARTIFACT_POWER[tier]
@@ -59,8 +61,11 @@ def power(catalog: Catalog, kind: str, payload: Payload | None) -> int:
         return round(payload.gold + stacks) + hero_power(catalog, payload)
     if isinstance(payload, Scroll):
         return SCROLL_POWER.get(catalog.spell_level(payload.spell), 0)
+    if isinstance(payload, Guard):
+        return payload.gold + artifact_power(catalog, payload.artifact)
     if isinstance(payload, Prison):
-        return PRISON_BASE + round(EXPERIENCE_WEIGHT * payload.experience)
+        army = sum(catalog.creature_strength(c) * n for c, n in payload.army)
+        return PRISON_BASE + round(EXPERIENCE_WEIGHT * payload.experience) + army
     if payload is None and catalog.rolls_prize(kind):
         return catalog.hero_gain(kind)
     return 0

@@ -308,11 +308,19 @@ def _keeper(keeper: Keeper) -> dict[str, JsonValue]:
     return {"guardMessage": text, "guards": [stack]}
 
 
-def _guard(count: int) -> dict[str, JsonValue]:
+def _guard(guard: Guard) -> dict[str, JsonValue]:
     options: dict[str, JsonValue] = {"character": "savage", "neverFlees": True}
-    if count > 0:
-        options["amount"] = count
+    if guard.count > 0:
+        options["amount"] = guard.count
+    if guard.gold > 0:
+        options["rewardResources"] = {Resource.GOLD: guard.gold}
+    if guard.artifact:
+        options["rewardArtifact"] = f"core:{guard.artifact}"
     return options
+
+
+def _army(stacks: tuple[tuple[str, int], ...]) -> list[JsonValue]:
+    return [{"type": f"core:{creature}", "amount": amount} for creature, amount in stacks]
 
 
 def _carried(payload: Reward | Scroll) -> dict[str, JsonValue]:
@@ -336,23 +344,27 @@ def _structure_options(payload: Town | Dwelling | Prison | Garrison) -> dict[str
             return _town(payload)
         case Dwelling(town=(x, y, level)):
             return {FOLLOWS: [x, y, level]}
-        case Prison(experience=experience, hero=hero):
+        case Prison(experience=experience, hero=hero, army=army):
             if not hero:
                 raise ValueError("Prison payload requires a non-empty hero identifier")
-            return {"type": f"core:{hero}", "experience": experience, "gender": -1}
+            hero_options: dict[str, JsonValue] = {
+                "type": f"core:{hero}",
+                "experience": experience,
+                "gender": -1,
+            }
+            if army:
+                hero_options["army"] = _army(army)
+            return hero_options
         case Garrison(creatures=creatures, removable=removable):
-            army: list[JsonValue] = [
-                {"type": f"core:{creature}", "amount": amount} for creature, amount in creatures
-            ]
-            return {"army": army, "removableUnits": removable}
+            return {"army": _army(creatures), "removableUnits": removable}
 
 
 def options_of(payload: Payload | None) -> dict[str, JsonValue] | None:
     """The VCMI `options` block for `payload`. A dwelling's `sameAsTown` holds the town's
     [x, y, level] until the export swaps in the town's instance name."""
     match payload:
-        case Guard(count=count):
-            return _guard(count)
+        case Guard():
+            return _guard(payload)
         case Joiner(count=count):
             return {"character": "compliant", "noGrowing": True, "amount": count}
         case Pile(amount=amount):
@@ -513,7 +525,11 @@ def _stood_of(options: dict[str, JsonValue]) -> Town | Dwelling | Prison | Garri
         and isinstance(hero := options.get("type"), str)
         and hero
     ):
-        return Prison(exp, hero.removeprefix("core:"))
+        army = options.get("army")
+        stacks = (
+            tuple(s for c in army if (s := _stack(c)) is not None) if isinstance(army, list) else ()
+        )
+        return Prison(exp, hero.removeprefix("core:"), stacks)
     return _dwelling_of(options.get(FOLLOWS))
 
 
@@ -542,5 +558,16 @@ def payload_of(options: dict[str, JsonValue] | None, creature: str = "") -> Payl
     if keeper is not None:
         return keeper
     if isinstance(amount, int) and amount > 0:
-        return Guard(amount)
+        return _guard_of(options, amount)
     return None
+
+
+def _guard_of(options: dict[str, JsonValue], amount: int) -> Guard:
+    resources = options.get("rewardResources")
+    gold = resources.get(Resource.GOLD) if isinstance(resources, dict) else None
+    artifact = options.get("rewardArtifact")
+    return Guard(
+        amount,
+        gold if isinstance(gold, int) else 0,
+        artifact.removeprefix("core:") if isinstance(artifact, str) else "",
+    )
