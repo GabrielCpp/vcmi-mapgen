@@ -25,7 +25,6 @@ HOLE_SALT = 0x401E
 HOME_APRON_RADIUS = 4
 MIN_WALK_FRACTION = 0.5
 HOLE_RATE_FALLBACK = 0.0006
-TRIES_PER_OVERLAY = 40
 TRIES_PER_HOLE = 20
 
 
@@ -124,10 +123,10 @@ def _place_level_modifiers(
         return []
     forbid = set(lv.forbid)
     out: list[PlacedObject] = []
-    for _ in range(target * TRIES_PER_OVERLAY):
+    rng.shuffle(candidates)
+    for anchor in candidates:
         if len(out) >= target:
             break
-        anchor = rng.choice(candidates)
         tname = catalog.terrain_name(lv.grid[anchor[1]][anchor[0]])
         pool = catalog.by_context(PlacementContext.LAND_OVERLAY, tname)
         if not pool:
