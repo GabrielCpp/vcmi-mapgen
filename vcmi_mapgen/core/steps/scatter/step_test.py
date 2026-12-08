@@ -5,7 +5,14 @@ import contextlib
 import io
 from typing import final
 
-from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, PlacementContext, Trait
+from vcmi_mapgen.core.catalog import (
+    ArmyBank,
+    Crossing,
+    HeroPace,
+    ObjectSpec,
+    PlacementContext,
+    Trait,
+)
 from vcmi_mapgen.core.grid.segment import label_zones
 from vcmi_mapgen.core.model import Footprint, Identity, MapState, Role, Zone
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
@@ -141,6 +148,14 @@ class FakeCatalog:
     def garrison(self, kind: str) -> float:
         self.asked.append(("garrison", kind))
         return 0.0
+
+    def bank_army(self, kind: str) -> int:
+        self.asked.append(("bank_army", kind))
+        return 0
+
+    def army_banks(self) -> list[ArmyBank]:
+        self.asked.append(("army_banks", ""))
+        return []
 
     def artifact_sets(self) -> list[ArtifactSet]:
         self.asked.append(("artifact_sets",))

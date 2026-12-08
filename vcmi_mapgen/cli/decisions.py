@@ -155,7 +155,7 @@ def _army(a: ArmyDecision) -> Record:
         "level": a.level,
         "seat": a.seat,
         "tile": [a.tile[0], a.tile[1]],
-        "kind": "joiner" if a.joins else "box",
+        "kind": a.carrier,
         "creature": a.creature,
         "count": a.count,
         "strength": a.strength,

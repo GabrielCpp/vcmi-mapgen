@@ -6,7 +6,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.steps.loot.army import place_seat_army
+from vcmi_mapgen.core.steps.loot.army import JOINER, place_seat_army
 from vcmi_mapgen.core.steps.loot.lands import SeatContext, SeatLand
 from vcmi_mapgen.core.steps.loot.quests_test import record
 
@@ -31,12 +31,13 @@ def test_a_seat_owed_army_gets_boxes_and_a_joiner_on_its_own_land(
     made = place_seat_army(catalog, plan, [land], _context(priors), 5)
     assert made.short == {} and made.objs
     assert all(plan.seat_at(0, o.x, o.y) == 1 for o in made.objs)
-    assert all(o.purpose == Purpose.REWARD_PICKUP for o in made.objs)
+    assert all(o.purpose in (Purpose.REWARD_PICKUP, Purpose.BANK) for o in made.objs)
     joiners = [o for o in made.objs if isinstance(o.payload, Joiner)]
     boxes = [o for o in made.objs if isinstance(o.payload, Reward)]
-    assert len(joiners) == 1 and len(boxes) == len(made.objs) - 1
+    banks = [o for o in made.objs if catalog.bank_army(o.kind) > 0]
+    assert len(joiners) == 1 and len(boxes) + len(banks) == len(made.objs) - 1
     assert len(made.decisions) == len(made.objs)
-    assert sum(d.joins for d in made.decisions) == 1
+    assert sum(d.carrier == JOINER for d in made.decisions) == 1
 
 
 def test_a_seat_with_no_land_of_its_own_is_left_short_of_all_it_is_owed(

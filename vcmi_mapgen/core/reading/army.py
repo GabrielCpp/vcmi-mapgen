@@ -1,11 +1,12 @@
 """The army account: the army strength each seat can have by a given day, read from the
-dwellings, boxes, seer huts and joining stacks of a map.
+dwellings, boxes, seer huts, joining stacks, prisons and banks of a map.
 
 It prices through `Catalog.creature_strength`, `Catalog.dwelling_week` and `Catalog.dwelling_one`,
 and counts through `Income` and `town_account`, so the plan and the report read alike. A dwelling
 pays one week's creatures on the day a seat reaches it and a seventh of that each day after. A
 random dwelling tied to a seat's home town pays that seat one more creature of its top level a
-week. A box, a hut and a joining stack pay once. A hut bound to a seat and a gift event pay that
+week. A box, a hut, a joining stack, the army of a prison and the creatures a bank rewards
+on average pay once. A hut bound to a seat and a gift event pay that
 seat alone, as in the hero account. The creatures of a home town's dated pays count for the
 owning seat alone, each at the strength of one base creature of its level."""
 
@@ -20,6 +21,7 @@ from vcmi_mapgen.core.model import (
     Joiner,
     MapState,
     PlacedObject,
+    Prison,
     Quest,
     Reward,
     Town,
@@ -42,6 +44,8 @@ from vcmi_mapgen.core.reading.hero import (
 DWELLING = "from-dwelling"
 PAY_LEVELS = (1, 2, 3)
 JOIN = "from-join"
+PRISON = "from-prison"
+BANK = "from-bank"
 WEEK = 7
 
 
@@ -49,7 +53,8 @@ def _creatures(catalog: Catalog, reward: Reward) -> int:
     return sum(catalog.creature_strength(c) * n for c, n in reward.creatures)
 
 
-def _once(catalog: Catalog, payload: object) -> tuple[int, str] | None:
+def _once(catalog: Catalog, o: PlacedObject) -> tuple[int, str] | None:
+    payload = o.payload
     match payload:
         case Quest(reward=reward):
             return _creatures(catalog, reward), HUT
@@ -59,6 +64,10 @@ def _once(catalog: Catalog, payload: object) -> tuple[int, str] | None:
             return _creatures(catalog, payload), BOX
         case Joiner(creature=creature, count=count):
             return catalog.creature_strength(creature) * count, JOIN
+        case Prison(army=army) if army:
+            return sum(catalog.creature_strength(c) * n for c, n in army), PRISON
+        case None if (worth := catalog.bank_army(o.kind)) > 0:
+            return worth, BANK
         case _:
             return None
 
@@ -117,16 +126,16 @@ def army_incomes(
     ladder: Ladder,
     with_bound: bool = True,
 ) -> list[Income]:
-    """One income per dwelling, box, seer hut, gift and joining stack some seat of ``maps``
-    reaches, each of the army strength it gives, and one income per pay of a home town that holds
-    creatures. A hut bound to a seat, a gift and the home pays are left out when ``with_bound``
-    is False."""
+    """One income per dwelling, box, seer hut, gift, joining stack, prison army and creature
+    bank some seat of ``maps`` reaches, each of the army strength it gives, and one income per
+    pay of a home town that holds creatures. A hut bound to a seat, a gift and the home pays
+    are left out when ``with_bound`` is False."""
     asked = asked_artifacts(catalog, state)
     out: list[Income] = []
     for o in state.objs:
         if is_bound(o.payload) and not with_bound:
             continue
-        found = _once(catalog, o.payload)
+        found = _once(catalog, o)
         if found is None and not _recruits(catalog, o):
             continue
         days = payer_days(catalog, maps, ladder, o, asked)

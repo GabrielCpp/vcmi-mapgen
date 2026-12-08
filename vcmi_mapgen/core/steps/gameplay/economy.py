@@ -4,6 +4,7 @@ nearest town."""
 import math
 import random
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import Dwelling, Identity, MapState, PlacedObject, Prison
@@ -67,7 +68,7 @@ def assign_prisons(catalog: Catalog, map_state: MapState, rng: random.Random) ->
         if not isinstance(o.payload, Prison) or o.payload.hero:
             continue
         if pool:
-            o.payload = Prison(o.payload.experience, pool.pop())
+            o.payload = replace(o.payload, hero=pool.pop())
         else:
             excess.append(o)
     if excess:

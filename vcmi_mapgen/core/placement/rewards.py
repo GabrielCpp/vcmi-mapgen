@@ -8,7 +8,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, replace
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Joiner, Quest, Reward
+from vcmi_mapgen.core.model import Identity, Joiner, Quest, Reward
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.placement.late import is_late
 from vcmi_mapgen.core.placement.power import (
@@ -50,6 +50,9 @@ JOIN_LEVELS = (1, 2, 3)
 BOX_COUNT = 4
 BOX_MOST = 6000
 BOX_HEADS = (4, 60)
+BOX_SHARE = 0.49
+PRISON_ARMY_SHARE = 0.5
+PRISON_ARMY = (6000, 12000)
 
 
 def creatures_of(catalog: Catalog) -> dict[int, list[str]]:
@@ -146,11 +149,12 @@ def teach_pay(rng: random.Random, owed: int) -> Reward:
 
 @dataclass(frozen=True, slots=True)
 class ArmyPay:
-    """What a seat owed army strength is paid: reward boxes of creatures and the one stack that
-    joins any hero for free."""
+    """What a seat owed army strength is paid: reward boxes of creatures, the one stack that
+    joins any hero for free and the banks whose reward is creatures."""
 
     boxes: tuple[Reward, ...] = ()
     joiner: Joiner | None = None
+    banks: tuple[Identity, ...] = ()
 
 
 def _heads(catalog: Catalog, creature: str, strength: float) -> int:
@@ -171,11 +175,31 @@ def _box_creature(catalog: Catalog, rng: random.Random, strength: float) -> str 
     return rng.choice(fits) if fits else min(names, key=lambda c: gap[c])
 
 
+def army_stack(catalog: Catalog, rng: random.Random, strength: float) -> tuple[str, int] | None:
+    """One stack of ``strength`` whose count falls in `BOX_HEADS` where a creature allows,
+    None when the catalog has no creature with a strength."""
+    creature = _box_creature(catalog, rng, strength)
+    return None if creature is None else (creature, _heads(catalog, creature, strength))
+
+
+def prison_army(catalog: Catalog, rng: random.Random) -> tuple[tuple[str, int], ...]:
+    """The army a prison's hero brings: one stack drawn in `PRISON_ARMY` at
+    `PRISON_ARMY_SHARE`, as in the corpus, where half the prisons hold a hero with an army,
+    else none."""
+    if rng.random() >= PRISON_ARMY_SHARE:
+        return ()
+    stack = army_stack(catalog, rng, rng.uniform(*PRISON_ARMY))
+    return () if stack is None else (stack,)
+
+
 def army_pay(catalog: Catalog, rng: random.Random, owed: int) -> ArmyPay:
     """The pay of a seat owed ``owed`` army strength. A stack that joins takes a quarter of it,
     at most `JOIN_MOST`, and none when that is under `ARMY_LEAST`. Its creature is drawn by
-    ``rng`` among the creatures of levels `JOIN_LEVELS`. The rest goes into the fewest equal
-    boxes that hold each to `BOX_MOST`, at most `BOX_COUNT`, each of one creature."""
+    ``rng`` among the creatures of levels `JOIN_LEVELS`. The rest goes into the fewest pieces
+    that hold each to `BOX_MOST`, at most `BOX_COUNT`. Each piece but the last draws its
+    carrier by its corpus share: a box at `BOX_SHARE` or a bank whose reward is worth no more
+    than what is left. A bank pays its worth, and a box of one creature pays an equal part of
+    what is left."""
     share = min(owed / JOIN_SHARE, JOIN_MOST)
     joiner = None
     pool = sorted(c for lv in JOIN_LEVELS for c in creatures_of(catalog)[lv])
@@ -185,10 +209,21 @@ def army_pay(catalog: Catalog, rng: random.Random, owed: int) -> ArmyPay:
     rest = owed - (0 if joiner is None else share)
     if rest <= 0:
         return ArmyPay((), joiner)
-    n = min(BOX_COUNT, math.ceil(rest / BOX_MOST))
+    banks = catalog.army_banks()
     boxes: list[Reward] = []
-    for _ in range(n):
-        creature = _box_creature(catalog, rng, rest / n)
-        if creature is not None:
-            boxes.append(Reward(creatures=((creature, _heads(catalog, creature, rest / n)),)))
-    return ArmyPay(tuple(boxes), joiner)
+    taken: list[Identity] = []
+    left = min(BOX_COUNT, math.ceil(rest / BOX_MOST))
+    while left > 0 and rest >= ARMY_LEAST:
+        fits = [b for b in banks if b.worth <= rest] if left > 1 else []
+        bank = rng.choices([None, *fits], weights=[BOX_SHARE, *(b.share for b in fits)])[0]
+        if bank is not None:
+            taken.append(bank.identity)
+            rest -= bank.worth
+        else:
+            part = rest / left
+            stack = army_stack(catalog, rng, part)
+            if stack is not None:
+                boxes.append(Reward(creatures=(stack,)))
+            rest -= part
+        left -= 1
+    return ArmyPay(tuple(boxes), joiner, tuple(taken))

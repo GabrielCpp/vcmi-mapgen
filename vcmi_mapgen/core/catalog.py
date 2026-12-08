@@ -20,6 +20,16 @@ from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 
 
+@dataclass(frozen=True, slots=True)
+class ArmyBank:
+    """A bank whose reward is creatures: its identity, the army strength its reward is worth on
+    average and how many of it a corpus level of 144 by 144 tiles holds."""
+
+    identity: Identity
+    worth: int
+    share: float
+
+
 class Trait(StrEnum):
     """A kind of object some decision singles out. The catalog says which object types
     carry each trait, so the core never names a type.
@@ -235,7 +245,17 @@ class Catalog(Protocol):
 
     def garrison(self, kind: str) -> float:
         """The army strength of the guard a place keeps inside itself, 0.0 when it keeps none.
-        `kind` is the object kind a placed object carries."""
+        A bank keeps the guard of its levels on average. `kind` is the object kind a placed
+        object carries."""
+        ...
+
+    def bank_army(self, kind: str) -> int:
+        """The army strength of the creatures a bank of `kind` rewards on average, 0 for an
+        object that rewards none."""
+        ...
+
+    def army_banks(self) -> list[ArmyBank]:
+        """The banks whose reward is creatures, sorted by kind."""
         ...
 
     def artifacts(self, tier: ArtifactTier) -> list[str]:

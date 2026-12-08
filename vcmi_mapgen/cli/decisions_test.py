@@ -127,8 +127,8 @@ def test_a_seat_the_roads_left_without_a_gift_keeps_its_no_room_line(catalog: Ca
 def test_a_box_a_joiner_and_a_short_seat_show_army_records(catalog: Catalog) -> None:
     """Defect caught: the decisions hide what the army pay stood and what found no room."""
     ctx, map_state, _, _ = _registry(catalog)
-    box = ArmyDecision(0, 1, (6, 7), "pikeman", 30, 5400, 2000, False)
-    join = ArmyDecision(0, 1, (8, 9), "peasant", 40, 1200, 0, True)
+    box = ArmyDecision(0, 1, (6, 7), "pikeman", 30, 5400, 2000, "box")
+    join = ArmyDecision(0, 1, (8, 9), "peasant", 40, 1200, 0, "joiner")
     ctx.provide(LootResult(army=(box, join), army_short=(0, 0, 900)))
     records = decisions_records(catalog, ctx, map_state)
     army = [r for r in records if r["section"] == "army"]

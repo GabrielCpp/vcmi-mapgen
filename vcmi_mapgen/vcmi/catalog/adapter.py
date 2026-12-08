@@ -4,7 +4,14 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from typing import final
 
-from vcmi_mapgen.core.catalog import Crossing, HeroPace, ObjectSpec, PlacementContext, Trait
+from vcmi_mapgen.core.catalog import (
+    ArmyBank,
+    Crossing,
+    HeroPace,
+    ObjectSpec,
+    PlacementContext,
+    Trait,
+)
 from vcmi_mapgen.core.model import Footprint, Identity, Role
 from vcmi_mapgen.core.model.artifact import ArtifactSet, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
@@ -28,6 +35,11 @@ _WATER_DECOR_CTXS = frozenset({PlacementContext.BLOCKING_OBSTACLE, PlacementCont
 
 def _name(terrain: str | int) -> str:
     return terrain if isinstance(terrain, str) else VT.name_of(terrain)
+
+
+def _bank_key(kind: str) -> tuple[str, int]:
+    type_name, _cls, sub = OB.static_type(kind)
+    return type_name or "", -1 if sub is None else sub
 
 
 @final
@@ -231,7 +243,32 @@ class VcmiCatalog:
 
     def garrison(self, kind: str) -> float:
         stacks = TB.GARRISON_BY_TYPE.get(OB.static_type(kind)[0] or "", ())
-        return float(sum(self.creature_strength(c) * n for c, n in stacks))
+        if stacks:
+            return float(self._strength(stacks))
+        return self._bank_mean(kind, reward=False)
+
+    def bank_army(self, kind: str) -> int:
+        return round(self._bank_mean(kind, reward=True))
+
+    def army_banks(self) -> list[ArmyBank]:
+        kinds = sorted({anim for *_, anim in OB.iter_leaves() if self.bank_army(anim) > 0})
+        return [
+            ArmyBank(OB.identity_of(k), self.bank_army(k), TB.BANK_SHARE.get(_bank_key(k), 0.0))
+            for k in kinds
+        ]
+
+    def _strength(self, stacks: TB.BankStacks) -> int:
+        return sum(self.creature_strength(c) * n for c, n in stacks)
+
+    def _bank_mean(self, kind: str, *, reward: bool) -> float:
+        levels = TB.BANK_LEVELS.get(_bank_key(kind), ())
+        total = sum(chance for chance, _guard, _reward in levels)
+        if total <= 0:
+            return 0.0
+        worth = sum(
+            chance * self._strength(paid if reward else guard) for chance, guard, paid in levels
+        )
+        return worth / total
 
     def artifacts(self, tier: ArtifactTier) -> list[str]:
         return self._kept(OB.artifacts_by_tier(tier))

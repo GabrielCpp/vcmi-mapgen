@@ -14,11 +14,14 @@ from vcmi_mapgen.core.placement.rewards import (
     BOX_MOST,
     JOIN_MOST,
     PANDORA_TIER,
+    PRISON_ARMY,
     SEERHUT_TIER,
+    ArmyPay,
     army_pay,
     draw_reward,
     hut_pay,
     pandora_reward,
+    prison_army,
     seerhut_quest,
     teach_pay,
 )
@@ -162,6 +165,12 @@ def _strength(catalog: Catalog, creature: str, count: int) -> int:
     return catalog.creature_strength(creature) * count
 
 
+def _paid(catalog: Catalog, pay: ArmyPay) -> int:
+    boxes = sum(_strength(catalog, c, n) for box in pay.boxes for c, n in box.creatures)
+    joiner = 0 if pay.joiner is None else _strength(catalog, pay.joiner.creature, pay.joiner.count)
+    return boxes + joiner + sum(catalog.bank_army(b.kind) for b in pay.banks)
+
+
 def test_a_joiner_takes_a_quarter_of_what_is_owed_up_to_the_cap(catalog: Catalog) -> None:
     small = army_pay(catalog, random.Random(1), 8000).joiner
     assert small is not None
@@ -183,12 +192,24 @@ def test_an_army_pay_under_four_thousand_has_no_joiner_and_pays_boxes(catalog: C
 def test_an_army_pay_splits_the_rest_into_boxes_of_at_most_the_box_strength(
     catalog: Catalog,
 ) -> None:
-    pay = army_pay(catalog, random.Random(3), 24000)
-    assert len(pay.boxes) == BOX_COUNT
-    for box in pay.boxes:
-        creature, count = box.creatures[0]
-        assert _strength(catalog, creature, count) <= BOX_MOST + catalog.creature_strength(creature)
-    assert len(army_pay(catalog, random.Random(3), 9000).boxes) == 2
+    for seed in range(20):
+        pay = army_pay(catalog, random.Random(seed), 24000)
+        assert 1 <= len(pay.boxes) + len(pay.banks) <= BOX_COUNT
+        for box in pay.boxes:
+            creature, count = box.creatures[0]
+            most = BOX_MOST + catalog.creature_strength(creature)
+            assert _strength(catalog, creature, count) <= most
+        small = army_pay(catalog, random.Random(seed), 9000)
+        assert len(small.boxes) + len(small.banks) == 2
+
+
+def test_an_army_pay_draws_banks_beside_boxes_and_pays_what_is_owed(catalog: Catalog) -> None:
+    """Defect caught: every army gift is a Pandora's Box, so a map holds many times the
+    corpus count of boxes."""
+    pays = [army_pay(catalog, random.Random(seed), 24000) for seed in range(20)]
+    assert any(p.banks for p in pays) and all(p.boxes for p in pays)
+    for pay in pays:
+        assert abs(_paid(catalog, pay) - 24000) <= 2 * BOX_MOST // 10
 
 
 def test_an_army_pay_is_seed_deterministic(catalog: Catalog) -> None:
@@ -202,7 +223,18 @@ def test_large_map_hut_and_army_pays_scale_past_small_map_caps(catalog: Catalog)
     gift = teach_pay(random.Random(7), 26000)
     assert hero_power(catalog, gift) >= 25000
     army = army_pay(catalog, random.Random(7), 40000)
-    total_strength = sum(
-        _strength(catalog, c, n) for box in army.boxes for c, n in box.creatures
-    ) + (0 if army.joiner is None else _strength(catalog, army.joiner.creature, army.joiner.count))
-    assert total_strength >= 38000
+    assert _paid(catalog, army) >= 38000
+
+
+def test_half_the_prisons_bring_an_army_of_one_stack_in_the_prison_range(
+    catalog: Catalog,
+) -> None:
+    """Defect caught: no prison hero brings an army, so a gift the corpus gives in prisons
+    comes only in boxes."""
+    armies = [prison_army(catalog, random.Random(seed)) for seed in range(400)]
+    held = [a for a in armies if a]
+    assert 150 <= len(held) <= 250
+    low, high = PRISON_ARMY
+    for (creature, count), *_ in held:
+        one = catalog.creature_strength(creature)
+        assert low - one <= one * count <= high + one

@@ -204,6 +204,26 @@ GARRISON_BY_TYPE: dict[str, tuple[tuple[str, int], ...]] = {
     "dragonUtopia": (("greenDragon", 8), ("redDragon", 5), ("goldDragon", 2), ("blackDragon", 1)),
     "pyramid": (("goldGolem", 40), ("diamondGolem", 20)),
 }
+type BankStacks = tuple[tuple[str, int], ...]
+type BankLevel = tuple[int, BankStacks, BankStacks]
+BANK_LEVELS: dict[tuple[str, int], tuple[BankLevel, ...]] = {
+    ("creatureBank", 2): (
+        (30, (("griffin", 50),), (("angel", 1),)),
+        (30, (("griffin", 100),), (("angel", 2),)),
+        (30, (("griffin", 150),), (("angel", 3),)),
+        (10, (("griffin", 200),), (("angel", 4),)),
+    ),
+    ("creatureBank", 6): (
+        (30, (("fireDragonFly", 30),), (("wyvern", 4),)),
+        (30, (("fireDragonFly", 45),), (("wyvern", 6),)),
+        (30, (("fireDragonFly", 60),), (("wyvern", 8),)),
+        (10, (("fireDragonFly", 90),), (("wyvern", 12),)),
+    ),
+}
+BANK_SHARE: dict[tuple[str, int], float] = {
+    ("creatureBank", 2): 1.35,
+    ("creatureBank", 6): 1.53,
+}
 
 
 class PaceTable(TypedDict):

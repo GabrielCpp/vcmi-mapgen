@@ -10,6 +10,7 @@ from vcmi_mapgen.core.model import (
     MapState,
     Payload,
     PlacedObject,
+    Prison,
     Quest,
     Reward,
     Role,
@@ -19,7 +20,14 @@ from vcmi_mapgen.core.model import (
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.priors.army import ArmyCurve, Ladder
 from vcmi_mapgen.core.reading.accounts import PAY, town_account
-from vcmi_mapgen.core.reading.army import DWELLING, JOIN, army_incomes, level_strengths
+from vcmi_mapgen.core.reading.army import (
+    BANK,
+    DWELLING,
+    JOIN,
+    PRISON,
+    army_incomes,
+    level_strengths,
+)
 from vcmi_mapgen.core.reading.effort_test import TOLL, seat_maps
 from vcmi_mapgen.core.reading.hero import BOX, EVENT, HUT
 
@@ -47,6 +55,9 @@ class ArmyCatalog:
 
     def garrison(self, _kind: str) -> float:
         return 0.0
+
+    def bank_army(self, kind: str) -> int:
+        return 9000 if kind == "avxbnk70" else 0
 
 
 CATALOG = cast(Catalog, cast(object, ArmyCatalog()))
@@ -86,6 +97,20 @@ def test_a_box_pays_the_strength_of_its_creatures_once() -> None:
     state = _state(_object("avpandora", 6, Reward(gold=900, creatures=(("pikeman", 10),))))
     incomes = army_incomes(CATALOG, state, seat_maps(), LADDER)
     assert [(i.once, i.daily, i.kind) for i in incomes] == [(800, 0, BOX)]
+
+
+def test_a_prison_army_and_a_creature_bank_pay_once() -> None:
+    """Defect caught: the account reads no prison army and no bank, so the plan pays a seat
+    again in boxes for the army those already give it."""
+    prison = _object("avxprsn0", 6, Prison(5000, "orrin", (("griffin", 4),)), Purpose.HERO)
+    bank = _object("avxbnk70", 8, None, Purpose.BANK)
+    incomes = army_incomes(CATALOG, _state(prison, bank), seat_maps(), LADDER)
+    assert [(i.once, i.daily, i.kind) for i in incomes] == [(1400, 0, PRISON), (9000, 0, BANK)]
+
+
+def test_a_prison_without_an_army_pays_no_army() -> None:
+    prison = _object("avxprsn0", 6, Prison(5000, "orrin"), Purpose.HERO)
+    assert army_incomes(CATALOG, _state(prison), seat_maps(), LADDER) == []
 
 
 def test_a_box_of_no_creatures_pays_no_army() -> None:

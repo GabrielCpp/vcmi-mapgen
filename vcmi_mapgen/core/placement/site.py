@@ -67,6 +67,7 @@ from vcmi_mapgen.core.placement.guards import (
 )
 from vcmi_mapgen.core.placement.place import web_dist
 from vcmi_mapgen.core.placement.power import dwelling_power, front_floor, power
+from vcmi_mapgen.core.placement.rewards import prison_army
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import HEMMED_SHARE, TerrainStats
 
@@ -328,6 +329,7 @@ class ZoneSite:
         self, catalog: Catalog, zid: int, zone: SiteZone, lf: LevelField, seed: int
     ) -> None:
         self.catalog = catalog
+        self.seed = seed
         self.stacks: Stacks = Stacks.default(seed)
         self.guard_probe = catalog.guard(3)
         self.zid = zid
@@ -516,7 +518,11 @@ class ZoneSite:
         self, purpose: str, ident: Identity, anchor: Tile, fit: Fit, guard: int | None = None
     ) -> PlacedObject | None:
         obj = PlacedObject.at(
-            ident, anchor, level=self.lf.level, purpose=purpose, payload=payload_for(purpose)
+            ident,
+            anchor,
+            level=self.lf.level,
+            purpose=purpose,
+            payload=self._payload(purpose, anchor),
         )
         mark = self.lf.covers.mark()
         carved = self.carve(obj)
@@ -656,6 +662,14 @@ class ZoneSite:
 
     def link(self, start: Tile) -> None:
         self.prot.update(path_to_web(start, self.prot, self.passable))
+
+    def _payload(self, purpose: str, anchor: Tile) -> Payload | None:
+        """The payload of a new object, a prison with the army `prison_army` draws from the
+        seed and the tile, so a retry draws the same."""
+        if purpose != Purpose.HERO:
+            return payload_for(purpose)
+        rng = random.Random(f"{self.seed}/prison/{self.lf.level}/{anchor[0]}/{anchor[1]}")
+        return Prison(army=prison_army(self.catalog, rng))
 
     def _guarded_front(self, obj: PlacedObject, approach: Tile, level: int) -> Tile:
         if walk_on_only(obj.footprint):

@@ -47,6 +47,7 @@ from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.flyer import FLIGHT_DAY, LoneFlyer, flight_of, lone_flyers
 from vcmi_mapgen.core.reading.hero import asked_artifacts, hero_incomes, hut_days, major_first
 from vcmi_mapgen.core.reading.promise import player_maps
+from vcmi_mapgen.core.steps.loot.army import BANK, BOX, JOINER
 from vcmi_mapgen.core.steps.loot.home import PayDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult
 from vcmi_mapgen.corpus.priors import load_priors
@@ -89,14 +90,15 @@ class HeroReading:
 
 @dataclass(frozen=True, slots=True)
 class ArmyReading:
-    """The army accounts of a finished map: each seat's account, the army strength its boxes and
-    joining stack stand for, what found no room, and the count of each."""
+    """The army accounts of a finished map: each seat's account, the army strength its boxes,
+    banks and joining stack stand for, what found no room, and the count of each."""
 
     after: Accounts
     stood: tuple[int, ...]
     short: tuple[int, ...]
     boxes: tuple[int, ...]
     joiners: tuple[int, ...]
+    banks: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,10 +227,12 @@ def _army_reading(
     stood = [0] * seats
     boxes = [0] * seats
     joiners = [0] * seats
+    banks = [0] * seats
     for a in loot.army:
         stood[a.seat] += a.strength
-        joiners[a.seat] += a.joins
-        boxes[a.seat] += not a.joins
+        joiners[a.seat] += a.carrier == JOINER
+        boxes[a.seat] += a.carrier == BOX
+        banks[a.seat] += a.carrier == BANK
     short = tuple(loot.army_short) + (0,) * (seats - len(loot.army_short))
     return ArmyReading(
         accounts_of(army_incomes(catalog, state, maps, ladder), seats),
@@ -236,6 +240,7 @@ def _army_reading(
         short,
         tuple(boxes),
         tuple(joiners),
+        tuple(banks),
     )
 
 
@@ -315,6 +320,7 @@ def _army_json(m: MapAccounts) -> dict[str, object]:
         "army_short": list(army.short),
         "army_boxes": list(army.boxes),
         "army_joiners": list(army.joiners),
+        "army_banks": list(army.banks),
         "sum": {str(d): list(v) for d, v in _sum(m).items()},
         "sum_share": _shares(_sum(m)),
     }
@@ -469,6 +475,7 @@ def _army_lines(m: MapAccounts) -> list[str]:
         lines.append(
             f"  army seat {seat} owed {owed} stood {army.stood[seat]} short {army.short[seat]}"
             + f" boxes {army.boxes[seat]} joiners {army.joiners[seat]}"
+            + f" banks {army.banks[seat]}"
         )
     total, unpaid = _sum(m), _sum_unpaid(m)
     for day in ACCOUNT_DAYS:

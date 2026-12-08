@@ -74,6 +74,9 @@ class PileCatalog:
     def garrison(self, _kind: str) -> float:
         return 0.0
 
+    def bank_army(self, _kind: str) -> int:
+        return 0
+
     def dwelling_week(self, kind: str) -> int:
         return 700 if kind == "avdwell" else 0
 
