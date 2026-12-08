@@ -15,7 +15,7 @@ def _land(seat_of_right: int, owed: int = 16000) -> tuple[SeatPlan, SeatLand]:
     records = [record(0, 0), record(1, 12)]
     grid = [[0] * 12 + [seat_of_right] * 12 for _ in range(12)]
     plan = SeatPlan({0: grid}, army_owed=(0, owed))
-    return plan, SeatLand(0, records, CoverIndex([]))
+    return plan, SeatLand(0, records, CoverIndex([]), ())
 
 
 def _context(priors: Priors) -> SeatContext:

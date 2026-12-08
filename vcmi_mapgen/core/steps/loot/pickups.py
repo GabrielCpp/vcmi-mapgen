@@ -16,6 +16,7 @@ from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.placement.identity import solo_visit_pool
 from vcmi_mapgen.core.placement.keeper import Keepers
@@ -50,6 +51,7 @@ class PocketContext:
     approach: frozenset[Tile] = frozenset()
     stacks: Stacks | None = None
     sea: frozenset[Tile] = frozenset()
+    ground: Ground = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,6 +226,7 @@ class _PocketCachePass:
         self.prize_guard = context.guard
         self.approach = context.approach
         self.sea = context.sea
+        self.ground = context.ground
         self.filled = 0
         self.decisions: list[PocketDecision] = []
         self._reset()
@@ -279,6 +282,7 @@ class _PocketCachePass:
             draw.st,
             bounds=self.bounds,
             keepers=Keepers(self.stacks, front),
+            ground=self.ground,
         )
 
     def _pick_spaced(

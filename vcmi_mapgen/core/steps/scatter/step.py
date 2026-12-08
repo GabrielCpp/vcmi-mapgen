@@ -69,6 +69,7 @@ class ScatterStep(PipelineStep):
                 self._segmentation.zone_label[level],
                 self._zones.claims.get(level, frozenset()),
                 self.priors.gameplay[0],
+                map_state.terrain.get(level, ()),
             )
             piles = scatter_level(catalog, lv, by_level[level], self.seed, self.size)
             self.objs.extend(piles.objs)

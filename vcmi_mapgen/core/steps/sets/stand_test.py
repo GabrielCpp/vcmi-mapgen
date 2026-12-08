@@ -32,7 +32,7 @@ def _deal(catalog: Catalog, parts: tuple[str, ...]) -> tuple[Deal, list[HeldPriz
 def test_a_set_stands_whole(catalog: Catalog, priors: Priors) -> None:
     parts = _ready(catalog)
     deal, held = _deal(catalog, parts)
-    board = Board({0: CoverIndex()}, priors.gameplay[0], (16, 8), Stacks.default(3))
+    board = Board({0: CoverIndex()}, priors.gameplay[0], (16, 8), Stacks.default(3), {0: ()})
     stood = stand_all(catalog, board, [deal], held, random.Random(1))
     [(dealt, objs)] = stood.sets
     assert dealt.name == "ringOfTheMagi"
@@ -46,7 +46,7 @@ def test_a_set_with_one_blocked_slot_stands_nowhere(catalog: Catalog, priors: Pr
     parts = _ready(catalog)
     deal, held = _deal(catalog, parts)
     cover = CoverIndex(claims={held[-1].tile})
-    board = Board({0: cover}, priors.gameplay[0], (16, 8), Stacks.default(3))
+    board = Board({0: cover}, priors.gameplay[0], (16, 8), Stacks.default(3), {0: ()})
     assert stand_deal(catalog, board, deal, random.Random(1)) is None
     assert cover.claims == {held[-1].tile}
     stood = stand_all(catalog, board, [deal], held, random.Random(1))

@@ -18,7 +18,7 @@ def test_place_scatter_handles_a_zone_with_no_reachable_open_tile(
     ts = {(x, y) for x in range(30) for y in range(24)}
     objs, reach = SC.place_scatter(
         catalog,
-        SC.ScatterZone(ts, 1, "grass", priors.gameplay[0]["grass"], set(), set(), ()),
+        SC.ScatterZone(ts, 1, "grass", priors.gameplay[0]["grass"], set(), set(), (), ()),
         SC.ScatterConfig(seed=3, bounds=(30, 24)),
     )
     assert objs == []

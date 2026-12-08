@@ -12,6 +12,7 @@ from vcmi_mapgen.core.model import CoverIndex, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement import scatter as SC
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.guards import guard_zoc
 from vcmi_mapgen.core.placement.site import PlacedZone
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
@@ -23,7 +24,7 @@ from vcmi_mapgen.core.priors.gameplay import GameplayStats
 class PileLevel:
     """What one level's scatter reads: its zone records, its plan, each zone after
     placement, the zone label grid, the tiles earlier steps claimed, and the gameplay
-    statistics per terrain."""
+    statistics per terrain and the terrain grid."""
 
     level: int
     records: Sequence[ZoneRecord]
@@ -32,6 +33,7 @@ class PileLevel:
     label: ZoneLabel
     claims: frozenset[Tile]
     gameplay: GameplayStats
+    ground: Ground
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +71,7 @@ def scatter_level(
                 pz.open_set - (zone.rim8 - zone.ent_bands),
                 pz.prot,
                 [e.band for e in zone.entrances],
+                lv.ground,
             ),
             SC.ScatterConfig(
                 seed=seed, bounds=(size, size), cover=cover, reach_in=set(zr.reach), avoid=zoc

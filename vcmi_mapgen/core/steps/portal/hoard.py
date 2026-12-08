@@ -63,6 +63,7 @@ def fill_hoard(
         world.gameplay[zr.terrain],
         (world.size, world.size),
         keepers=Keepers(stacks, stacks.ahead(price.effort.guard)),
+        ground=world.grids[lvl],
     )
     tiles = sorted(reach - cover.claims)
     rng.shuffle(tiles)

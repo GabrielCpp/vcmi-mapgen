@@ -37,7 +37,9 @@ def test_seer_hut_asks_for_the_artifact_placed_for_it(catalog: Catalog, priors: 
         records,
         seed=5,
         bounds=(24, 12),
-        context=SeerHutContext(priors.gameplay[0], pocket_tiles=pocket, used_artifacts=used),
+        context=SeerHutContext(
+            priors.gameplay[0], pocket_tiles=pocket, used_artifacts=used, ground=()
+        ),
     )
     assert len(quests) == 1
     arts = [o for o in objs if o.purpose == Purpose.REWARD_PICKUP]
@@ -52,7 +54,7 @@ def test_seer_hut_asks_for_the_artifact_placed_for_it(catalog: Catalog, priors: 
 def _land(seat_of_right: int) -> tuple[SeatPlan, SeatLand]:
     records = [record(0, 0), record(1, 12)]
     grid = [[0] * 12 + [seat_of_right] * 12 for _ in range(12)]
-    return SeatPlan({0: grid}, owed=(0, 12000)), SeatLand(0, records, CoverIndex([]))
+    return SeatPlan({0: grid}, owed=(0, 12000)), SeatLand(0, records, CoverIndex([]), ())
 
 
 def test_a_bound_hut_and_its_artifact_stand_on_the_seat_own_land(

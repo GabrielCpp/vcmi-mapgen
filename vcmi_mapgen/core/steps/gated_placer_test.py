@@ -46,7 +46,9 @@ def _place(
     objs, n_placed, access, claims = place_gated_zones(catalog, gated, seed=seed, bounds=bounds)
     objs_all = [*gated.objs, *objs]
     offers = {zid: EffortPriors().offer(4) for zid in access}
-    level = LootLevel(gated.zone_records, access, offers, objs_all, gated.gameplay, claims)
+    level = LootLevel(
+        gated.zone_records, access, offers, objs_all, gated.gameplay, claims, ground=gated.ground
+    )
     fill = fill_loot_zones(catalog, level, seed, bounds)
     held = [
         PlacedObject.at(h.fallback, h.tile, purpose=Purpose.REWARD_PICKUP)
@@ -229,7 +231,13 @@ def test_the_fill_stands_nothing_on_a_zone_tile_outside_the_access_object(
             )
             offers = {zid: EffortPriors().offer(4) for zid in access}
             level = LootLevel(
-                zone_records, access, offers, [*existing, *objs], gated.gameplay, claims
+                zone_records,
+                access,
+                offers,
+                [*existing, *objs],
+                gated.gameplay,
+                claims,
+                ground=gated.ground,
             )
             fill = fill_loot_zones(catalog, level, seed, bounds)
             all_ts = {t for zr in zone_records for t in zr.ts}

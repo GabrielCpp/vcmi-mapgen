@@ -83,7 +83,7 @@ def test_keeper_strength_reads_the_pickup_and_the_box(catalog: Catalog) -> None:
 
 def _target(catalog: Catalog, keepers: Keepers | None, seed: int) -> PlaceTarget:
     return PlaceTarget(
-        catalog, [], CoverIndex([]), REACH, random.Random(seed), _ST, keepers=keepers
+        catalog, [], CoverIndex([]), REACH, random.Random(seed), _ST, keepers=keepers, ground=()
     )
 
 

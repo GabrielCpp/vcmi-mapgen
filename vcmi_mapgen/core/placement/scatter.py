@@ -13,6 +13,7 @@ from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.geometry import edge_dist
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import PICKUP_PURPOSES, Purpose
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.intensity import (
     Covariates,
     gate_dist,
@@ -43,6 +44,7 @@ class ScatterZone:
     open_set: AbstractSet[Tile]
     prot: Collection[Tile]
     gate_bands: Sequence[AbstractSet[Tile]]
+    ground: Ground
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +102,9 @@ def place_scatter(
 
     objs: list[PlacedObject] = []
     cover = config.cover if config.cover is not None else CoverIndex()
-    target = PlaceTarget(catalog, objs, cover, reach, rng, st, bounds=config.bounds)
+    target = PlaceTarget(
+        catalog, objs, cover, reach, rng, st, bounds=config.bounds, ground=zone.ground
+    )
 
     # Open-field scatter is resource piles only — artifacts are reserved for pockets
     # and loot zones where a guard or gate makes them genuinely earned.

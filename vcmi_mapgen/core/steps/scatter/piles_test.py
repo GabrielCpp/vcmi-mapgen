@@ -26,6 +26,7 @@ def _level(gameplay: GameplayStats) -> PileLevel:
         label_zones({1: zone}),
         none,
         gameplay,
+        (),
     )
 
 

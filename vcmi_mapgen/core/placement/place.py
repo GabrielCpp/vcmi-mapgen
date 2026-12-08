@@ -3,7 +3,7 @@
 import random
 from collections.abc import Collection, Container, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.grid.reach import HERO_STEPS, distances
@@ -20,6 +20,7 @@ from vcmi_mapgen.core.model import (
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
+from vcmi_mapgen.core.placement.ground import Ground, stands
 from vcmi_mapgen.core.placement.identity import pick_fixed_identity, pick_random_identity
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.late import is_late
@@ -47,6 +48,7 @@ class PlaceTarget:
     st: TerrainStats
     bounds: tuple[int, int] | None = None
     keepers: Keepers | None = None
+    ground: Ground = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,8 +133,8 @@ def _keep(keepers: Keepers | None, catalog: Catalog, o: PlacedObject) -> Payload
 
 def place_one(target: PlaceTarget, spec: PlaceSpec, x: int, y: int) -> bool:
     """Shared placement primitive for both scatter and pocket caches: resolve an identity,
-    check its footprint against `reach` and the cover's claims, and if legal append the obj
-    and claim its cells. Returns whether it landed.
+    check its footprint against `reach`, the cover's claims and the target's ground, and if
+    legal append the obj and claim its cells. Returns whether it landed.
 
     interactive_only: passed to legal_cells — only the A-cell is checked/claimed so adjacent
     pickups' V-cells never block each other (use for dense fill passes)."""
@@ -143,6 +145,8 @@ def place_one(target: PlaceTarget, spec: PlaceSpec, x: int, y: int) -> bool:
         or pick_fixed_identity(spec.pool or (), spec.purpose, target.st, rng)
     )
     if ident is None or _refused_late(target, spec, ident):
+        return False
+    if not stands(target.catalog, ident, (x, y), target.ground):
         return False
     if spec.purpose == Purpose.GUARD:
         cells = _guard_cells(target, spec, ident, x, y)

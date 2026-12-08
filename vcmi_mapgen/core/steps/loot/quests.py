@@ -4,11 +4,12 @@ for it in another."""
 import random
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Quest, Reward, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.power import power
@@ -36,6 +37,7 @@ class SeerHutContext:
     cover: CoverIndex | None = None
     level: int = 0
     stacks: Stacks | None = None
+    ground: Ground = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +63,7 @@ class _QuestEnv:
     cover: CoverIndex
     gameplay: GameplayStats
     stacks: Stacks
+    ground: Ground
     level: int = 0
     bound: _Bound | None = None
 
@@ -119,6 +122,7 @@ def place_seer_hut_quests(
         cover,
         context.gameplay,
         Stacks.default(seed) if context.stacks is None else context.stacks,
+        context.ground,
         context.level,
     )
 
@@ -228,6 +232,7 @@ def _place_art(
         st_art,
         bounds=env.bounds,
         keepers=Keepers(env.stacks),
+        ground=env.ground,
     )
     spec = PlaceSpec(Purpose.REWARD_PICKUP, None, ident=art_ident)
     for t in art_cands:
@@ -248,7 +253,14 @@ def _place_hut(
         else Quest(art_subtype, env.bound.pay, env.bound.seat)
     )
     target = PlaceTarget(
-        env.catalog, env.objs, env.cover, hut_zr.reach, rng, st_hut, bounds=env.bounds
+        env.catalog,
+        env.objs,
+        env.cover,
+        hut_zr.reach,
+        rng,
+        st_hut,
+        bounds=env.bounds,
+        ground=env.ground,
     )
     spec = PlaceSpec(Purpose.QUEST_GATE, None, ident=hut_ident, payload=quest)
     return any(place_one(target, spec, t[0], t[1]) for t in hut_cands)
@@ -347,6 +359,7 @@ def place_seat_huts(
                 land.cover,
                 context.gameplay,
                 context.stacks,
+                land.ground,
                 land.level,
                 _Bound(seat, pay, plan),
             )

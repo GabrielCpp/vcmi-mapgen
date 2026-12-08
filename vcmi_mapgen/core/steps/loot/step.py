@@ -9,7 +9,7 @@ from typing import final, override
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.grid.pockets import Pockets, find_pockets, find_rooms
-from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject, PlacementRule, Tile
+from vcmi_mapgen.core.model import CoverIndex, MapState, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
@@ -135,7 +135,7 @@ class LootStep(PipelineStep):
         level: int,
         objs: list[PlacedObject],
         seerhut_artifacts: set[str],
-        rules: Sequence[PlacementRule],
+        map_state: MapState,
     ) -> PK.PocketFill:
         """Seer-hut quests and guarded pocket caches for ONE level. ``objs`` is the level's
         existing objects, read only. Returns the new objects, the pocket depths and the
@@ -152,6 +152,7 @@ class LootStep(PipelineStep):
         plan = PP.level_plan(intents, zone_records)
         if plan is not None:
             _raw_pkt = _with_rooms(_raw_pkt, zone_records, occupied)
+        rules = kept_rules(map_state, level, self._ways.on(level))
         cover = CoverIndex(objs, self._claims.get(level, ()), rules)
         qobjs, quests = QU.place_seer_hut_quests(
             catalog,
@@ -161,6 +162,7 @@ class LootStep(PipelineStep):
             context=QU.SeerHutContext(
                 self.priors.gameplay[0],
                 pocket_tiles=_pocket_tiles_pkt,
+                ground=map_state.terrain[level],
                 existing_objs=objs,
                 used_artifacts=seerhut_artifacts,
                 cover=cover,
@@ -189,6 +191,7 @@ class LootStep(PipelineStep):
                 approach=access,
                 stacks=Stacks.of(self.priors, self.seed),
                 sea=self._sea.get(level, frozenset()),
+                ground=map_state.terrain[level],
             ),
         )
         cobjs = fill.objs
@@ -232,6 +235,7 @@ class LootStep(PipelineStep):
                     self._claims.get(level, ()),
                     kept_rules(map_state, level, self._ways.on(level)),
                 ),
+                map_state.terrain[level],
             )
             for level, records in sorted(self._zone_records.items())
         ]
@@ -282,7 +286,7 @@ class LootStep(PipelineStep):
                 level,
                 objs_by_level[level],
                 seerhut_artifacts,
-                kept_rules(map_state, level, self._ways.on(level)),
+                map_state,
             )
             for o in fill.objs:
                 o.level = level

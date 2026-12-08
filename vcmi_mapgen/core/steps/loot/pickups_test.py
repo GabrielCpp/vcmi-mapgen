@@ -28,7 +28,7 @@ def _scatter_zone(
 ) -> ScatterZone:
     label = label_zones({1: _zone(ts)})
     bands = [g.band for g in zone_gate_bands(ts, label, 1, open_frac=st.border_open_frac)]
-    return ScatterZone(ts, 1, "grass", st, open_set, prot, bands)
+    return ScatterZone(ts, 1, "grass", st, open_set, prot, bands, ())
 
 
 def _pickups(catalog: Catalog, zone: ScatterZone, priors: Priors, seed: int) -> list[PlacedObject]:
@@ -47,7 +47,11 @@ def _pickups(catalog: Catalog, zone: ScatterZone, priors: Priors, seed: int) -> 
         [record],
         seed=seed,
         context=CA.PocketContext(
-            priors.gameplay[0], _pockets(priors, record, sobjs), existing_objs=sobjs, cover=cover
+            priors.gameplay[0],
+            _pockets(priors, record, sobjs),
+            existing_objs=sobjs,
+            cover=cover,
+            ground=(),
         ),
     ).objs
     return sobjs + cobjs
@@ -158,7 +162,11 @@ def test_pocket_guard_level_matches_artifact_tier_exactly(catalog: Catalog, prio
     room = {(5, 5), (6, 5), (5, 6), (6, 6), (5, 7), (6, 7)}  # 6-tile cavity
     zr = _field_with_room(room, {(5, 4)})
     fill = CA.place_pocket_caches(
-        catalog, [zr], CA.PocketContext(priors.gameplay[0], _pockets(priors, zr)), 3, (20, 20)
+        catalog,
+        [zr],
+        CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), ground=()),
+        3,
+        (20, 20),
     )
     objs, n_pockets = fill.objs, fill.n_pockets
     assert n_pockets == 1, "fixture assumption broke: expected exactly one pocket"
@@ -194,7 +202,7 @@ def test_pocket_overlay_depth_is_only_recorded_for_pockets_that_actually_get_fil
         seed=3,
         bounds=(20, 20),
         context=CA.PocketContext(
-            priors.gameplay[0], _pockets(priors, zr), cover=CoverIndex(claims=room)
+            priors.gameplay[0], _pockets(priors, zr), cover=CoverIndex(claims=room), ground=()
         ),
     )
     objs, depth = fill.objs, fill.depth
@@ -218,7 +226,11 @@ def test_pocket_overlay_never_marks_an_approach_reserved_tile_that_cant_receive_
     zr = replace(zr, open_set=zr.open_set - {(6, 7)})  # walkable (still in ts/passable/reach) but
     # reserved -- e.g. another object's approach cell
     fill = CA.place_pocket_caches(
-        catalog, [zr], CA.PocketContext(priors.gameplay[0], _pockets(priors, zr)), 3, (20, 20)
+        catalog,
+        [zr],
+        CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), ground=()),
+        3,
+        (20, 20),
     )
     objs, depth = fill.objs, fill.depth
     claimed: set[Tile] = {h.tile for h in fill.held}
@@ -268,6 +280,7 @@ def test_pocket_guard_never_cuts_a_town_off_from_its_own_starting_mine(
             _pockets(priors, zr, [town, mine]),
             existing_objs=[town, mine],
             home_zids={0},
+            ground=(),
         ),
     )
     objs = fill.objs
@@ -307,7 +320,7 @@ def test_pocket_chest_fill_uses_only_the_allowed_types(catalog: Catalog, priors:
         fill = CA.place_pocket_caches(
             catalog,
             [zr],
-            CA.PocketContext(priors.gameplay[0], _pockets(priors, zr)),
+            CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), ground=()),
             seed,
             (20, 20),
         )
@@ -344,6 +357,7 @@ def _planned(
             plan=PocketPlan(frozenset({0})),
             approach=approach,
             sea=sea,
+            ground=(),
         ),
         3,
         (20, 20),
@@ -395,7 +409,7 @@ def test_a_free_pocket_beside_the_sea_counts_no_guard_in_front_of_the_prize(
         CA.place_pocket_caches(
             catalog,
             [zr],
-            CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), sea=sea),
+            CA.PocketContext(priors.gameplay[0], _pockets(priors, zr), sea=sea, ground=()),
             3,
             (20, 20),
         )
@@ -465,7 +479,7 @@ def test_a_pocket_outside_every_zone_records_no_zone(catalog: Catalog, priors: P
     fill = CA.place_pocket_caches(
         catalog,
         [zr],
-        CA.PocketContext(priors.gameplay[0], find_rooms(zr.passable, ())),
+        CA.PocketContext(priors.gameplay[0], find_rooms(zr.passable, ()), ground=()),
         3,
         (20, 20),
     )
@@ -483,7 +497,10 @@ def test_every_blob_records_one_decision(catalog: Catalog, priors: Priors) -> No
         catalog,
         [zr],
         CA.PocketContext(
-            priors.gameplay[0], find_rooms(zr.passable, ()), plan=PocketPlan(frozenset({0}))
+            priors.gameplay[0],
+            find_rooms(zr.passable, ()),
+            plan=PocketPlan(frozenset({0})),
+            ground=(),
         ),
         3,
         (30, 30),

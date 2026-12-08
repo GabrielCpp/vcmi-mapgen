@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.model import CoverIndex
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
@@ -13,11 +14,12 @@ from vcmi_mapgen.core.priors.gameplay import GameplayStats
 
 @dataclass(frozen=True, slots=True)
 class SeatLand:
-    """One level a seat's pay may stand on: its zone records and its cover."""
+    """One level a seat's pay may stand on: its zone records, its cover and its terrain grid."""
 
     level: int
     records: Sequence[ZoneRecord]
     cover: CoverIndex
+    ground: Ground
 
 
 @dataclass(frozen=True, slots=True)

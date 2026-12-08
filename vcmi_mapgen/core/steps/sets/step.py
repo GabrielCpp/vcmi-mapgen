@@ -100,4 +100,6 @@ class SetsStep(PipelineStep):
                 objs, claims, kept_rules(map_state, level, self._ways.on(level))
             )
         stacks = Stacks.of(self.priors, self.seed)
-        return Board(covers, self.priors.gameplay[0], (self.size, self.size), stacks)
+        return Board(
+            covers, self.priors.gameplay[0], (self.size, self.size), stacks, map_state.terrain
+        )

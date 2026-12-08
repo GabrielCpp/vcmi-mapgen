@@ -13,6 +13,7 @@ from vcmi_mapgen.core.grid.reach import entry_reach
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, PlacementRule, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import (
@@ -55,6 +56,7 @@ class FillZone:
     footprint: AbstractSet[Tile]
     offer: Offer
     keepers: Keepers
+    ground: Ground
 
     def interior(self) -> frozenset[Tile]:
         """The reach tiles with no 8-neighbour outside the reach and inside the level's zones."""
@@ -187,7 +189,15 @@ def fill_loot_zone(
     pools = PrizePools.of(catalog, zone.terrain)
     objs: list[PlacedObject] = []
     target = PlaceTarget(
-        catalog, objs, cover, zone.reach, rng, zone.st, bounds=bounds, keepers=zone.keepers
+        catalog,
+        objs,
+        cover,
+        zone.reach,
+        rng,
+        zone.st,
+        bounds=bounds,
+        keepers=zone.keepers,
+        ground=zone.ground,
     )
     heroes = _hero_choices(rng, _hero_pool(catalog, zone.terrain))
     walk = _Walk(zone, pools, zone.interior(), heroes, target)
@@ -212,7 +222,8 @@ def fill_loot_zone(
 class LootLevel:
     """One level to fill: every zone record, the access and the band offer of each loot zone
     by zone id, the objects already on the level, the gameplay statistics per terrain and the
-    tiles the level has claimed, and the rules every new object must pass."""
+    tiles the level has claimed, the rules every new object must pass and the level's terrain
+    grid."""
 
     zone_records: Sequence[ZoneRecord]
     access: Mapping[int, LootAccess]
@@ -224,6 +235,7 @@ class LootLevel:
     level: int = 0
     stacks: Stacks | None = None
     guards: Mapping[int, int] = field(default_factory=dict[int, int])
+    ground: Ground = field(kw_only=True)
 
 
 def _behind(free: AbstractSet[Tile], access: LootAccess) -> frozenset[Tile]:
@@ -280,6 +292,7 @@ def fill_loot_zones(
             footprint=acc.footprint,
             offer=level.offers[zr.zid],
             keepers=Keepers(stacks, stacks.ahead(level.guards.get(zr.zid, 0))),
+            ground=level.ground,
         )
         rng = random.Random(seed ^ (zr.zid * 92821) ^ 0xA117)
         objs, hold = fill_loot_zone(catalog, zone, rng, cover, bounds)

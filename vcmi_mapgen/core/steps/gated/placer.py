@@ -582,6 +582,7 @@ class GatedPlacer:
             zone.rng,
             zone.st,
             bounds=self.bounds,
+            ground=self.ground,
         )
 
     def _place_monolith(self, zone: _LootZone) -> bool:
@@ -700,6 +701,7 @@ class GatedPlacer:
                 ext_rng,
                 self.gameplay[ext_zr.terrain],
                 bounds=self.bounds,
+                ground=self.ground,
             )
             if place_one(target, spec, *ext_t) and self._guard_partner(ext_zr, target, n0, level):
                 self.n_placed += 1

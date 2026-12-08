@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
 from vcmi_mapgen.core.placement.prizes import HeldPrize
@@ -20,12 +21,13 @@ from vcmi_mapgen.core.steps.sets.deal import Deal
 @dataclass(frozen=True, slots=True)
 class Board:
     """Each level's cover with the held slots free again, the level-0 gameplay statistics, the
-    map bounds and the stack maker that sets the own guards."""
+    map bounds, the stack maker that sets the own guards and each level's terrain grid."""
 
     covers: Mapping[int, CoverIndex]
     gameplay: GameplayStats
     bounds: tuple[int, int]
     stacks: Stacks
+    grounds: Mapping[int, Ground]
 
 
 def _place(
@@ -41,6 +43,7 @@ def _place(
         board.gameplay[held.terrain],
         board.bounds,
         Keepers(board.stacks, held.front),
+        ground=board.grounds[held.level],
     )
     if not place_one(target, spec, *held.tile):
         return None

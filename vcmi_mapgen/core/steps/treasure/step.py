@@ -130,6 +130,7 @@ class TreasureStep(PipelineStep):
             self.priors.gameplay[0],
             prize_guard(self.priors.places, self._content, level),
             prize_count(self.priors.places, level),
+            map_state.terrain[level],
             self._zones.claims.get(level, frozenset()),
             rules,
         )
@@ -159,6 +160,7 @@ class TreasureStep(PipelineStep):
             level,
             Stacks.of(self.priors, self.seed),
             {zid: p.effort.guard for zid, p in prices.items()},
+            ground=map_state.terrain[level],
         )
         fill = fill_loot_zones(catalog, loot, self.seed, (self.size, self.size))
         self._zones.claims[level] = fill.claims

@@ -83,6 +83,7 @@ def _stand(
             site.context.gameplay[zr.terrain],
             bounds=site.context.bounds,
             keepers=keepers,
+            ground=land.ground,
         )
         spec = PlaceSpec(Purpose.REWARD_PICKUP, None, ident=ident, payload=payload)
         for t in tiles:
