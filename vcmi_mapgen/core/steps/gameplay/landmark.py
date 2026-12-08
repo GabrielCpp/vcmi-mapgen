@@ -3,18 +3,21 @@ mine, abandoned mine, permanent stat building or dwelling, its entrance on the p
 town's dwelling stands only as a random one. The first kind is drawn by the corpus patch mix,
 and the others follow in list order when the patch has no room for it. A gold mine stands
 only where the gold rule admits it. The patch the homes reach last holds a dragon dwelling
-instead, guarded at the top level."""
+instead, guarded at the top level. A zone whose land still holds no gameplay object once
+the map-wide pass ends gets one landmark on its own ground."""
 
 from __future__ import annotations
 
 import random
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import final
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Identity, PlacedObject, Tile
-from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.purpose import FLANKED, Purpose
+from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guards import Fit
 from vcmi_mapgen.core.placement.late import late_guard
@@ -32,6 +35,7 @@ from vcmi_mapgen.core.reading.routes import Spot
 
 LANDMARK_FLOOR = 20
 LANDMARK_SALT = 0x1A4D
+GAMEPLAY = frozenset(FLANKED) - {Purpose.INFO}
 
 type Admits = Callable[[Spot], bool]
 
@@ -177,3 +181,27 @@ def place_landmarks(
             + f"({patch.size} tiles)"
         )
     return placed
+
+
+def is_bare(site: ZoneSite, objs: Sequence[PlacedObject]) -> bool:
+    """Whether none of ``objs`` is a gameplay object with its door on the zone's land."""
+    return not any(
+        t in site.ts
+        for o in objs
+        if o.purpose in GAMEPLAY
+        for t, role in o.footprint.at(o.x, o.y)
+        if role.interactive
+    )
+
+
+def place_bare(
+    site: ZoneSite, ground: Sequence[Sequence[Terrain]], seed: int
+) -> PlacedObject | None:
+    """Stand one landmark on a bare zone, on its most common terrain, and log when none fits."""
+    terrain = Counter(ground[y][x] for x, y in site.ts).most_common(1)[0][0]
+    patch = Accent(site.zid, terrain, frozenset(site.ts))
+    name = site.catalog.terrain_name(int(terrain))
+    obj = place_landmark(site, patch, name, patch_rng(seed, site.lf.level, patch))
+    if obj is None:
+        print(f"  zone {site.zid}: no landmark fits the bare zone at {min(site.ts)}")
+    return obj

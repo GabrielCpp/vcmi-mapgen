@@ -71,6 +71,8 @@ from vcmi_mapgen.core.steps.gameplay.homes import player_towns
 from vcmi_mapgen.core.steps.gameplay.landmark import (
     LANDMARK_FLOOR,
     dragon_order,
+    is_bare,
+    place_bare,
     place_dragon,
     place_landmarks,
 )
@@ -256,6 +258,7 @@ class GameplayStep(PipelineStep):
         if 0 in indexes:
             indexes[0].lf.avoid = NO_TILES
         self._place_all(catalog, indexes, map_state)
+        self._place_bare(indexes, map_state)
         for line in self._keep_promise(catalog, indexes, map_state).warnings:
             print(f"  WARNING: mine promise repair: {line}")
         self._finish(catalog, indexes, map_state)
@@ -314,6 +317,13 @@ class GameplayStep(PipelineStep):
             skip = dragon[1] if dragon is not None and dragon[0] == level else None
             for _zid, site in sorted(idx.sites.items()):
                 _ = place_landmarks(site, patches, self.seed, skip, gold)
+
+    def _place_bare(self, indexes: dict[int, SiteIndex], map_state: MapState) -> None:
+        for level, idx in sorted(indexes.items()):
+            for _zid, site in sorted(idx.sites.items()):
+                objs = [*map_state.objs, *(o for s in idx.sites.values() for o in s.objs)]
+                if is_bare(site, objs):
+                    _ = place_bare(site, map_state.terrain[level], self.seed)
 
     def _place_all(
         self, catalog: Catalog, indexes: dict[int, SiteIndex], map_state: MapState

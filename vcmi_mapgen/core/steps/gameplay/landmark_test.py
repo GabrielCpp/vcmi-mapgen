@@ -17,9 +17,12 @@ from vcmi_mapgen.core.reading.effort import Effort
 from vcmi_mapgen.core.reading.paint import Accent
 from vcmi_mapgen.core.reading.routes import Spot
 from vcmi_mapgen.core.steps.gameplay.landmark import (
+    GAMEPLAY,
     LANDMARK_FLOOR,
     PatchFooting,
     dragon_order,
+    is_bare,
+    place_bare,
     place_dragon,
     place_landmark,
     place_landmarks,
@@ -133,3 +136,16 @@ def test_an_upgrader_stands_behind_a_guard_and_another_stat_building_stands_free
         assert bool(guards) == late
         seen[late] += 1
     assert seen[True] and seen[False]
+
+
+def test_a_bare_zone_takes_one_gameplay_object_on_its_own_ground(catalog: Catalog) -> None:
+    grid = [[int(Terrain.SNOW)] * 10 for _ in range(8)]
+    ts = frozenset((x, y) for x in range(10) for y in range(8))
+    zone = SiteZone("snow", _ST, ts, frozenset(), frozenset({(0, 0)}), ts, ts)
+    site = ZoneSite(catalog, 1, zone, LevelField.build(0, grid, []), 3)
+    assert is_bare(site, [])
+    landmark = place_bare(site, [[Terrain.SNOW] * 10 for _ in range(8)], 7)
+    assert landmark is not None
+    assert landmark.purpose in GAMEPLAY
+    assert all(t in ts for t in door_cells(landmark.footprint, (landmark.x, landmark.y)))
+    assert not is_bare(site, site.objs)
