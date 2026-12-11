@@ -60,7 +60,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       `Town`, `Gift`, ...), plus the plain data types `PlacedObject`, `Cell`, `Tile` and `Zone`.
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
       for the values it publishes. A named artifact stands at most once on a map.
-      `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without). `roads/step.py` also places non-blocking `LAND_OVERLAY` terrain modifiers and `NON_BLOCKING_DRESSING` holes via `planning/overlays.py`.
+      `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without). `roads/step.py` also places non-blocking `NON_BLOCKING_DRESSING` holes via `planning/overlays.py`. No step places `LAND_OVERLAY` terrain modifiers: the corpus lays them as thematic zones, and the generator has no zone theme.
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
       `doors/way_out.py` weakens the door from a short land to neutral land, by up to two levels.
@@ -80,7 +80,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       of one resource pile and sets its amount, as a `Pile` payload. `rewards.py` also makes the `ArmyPay` of a seat. A dwelling's guard stands at least at `front_floor(dwelling_power(...))`, the price of its week of creatures.
     - `planning/`: the zone plan `VegetationStep` starts from (`zone_plan.py`), the map-wide
       placement conditions (`conditions.py`, `MapConditions` for navigable sea and coastal zones),
-      non-blocking terrain overlays (`overlays.py`), the entrance
+      the ground holes (`overlays.py`), the entrance
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
       (`content.py`), and the guard level in front of each prize in a cut-off place

@@ -82,12 +82,12 @@ def road_run(catalog: Catalog, priors: Priors) -> RoadRun:
     return RoadRun(catalog, state, ctx.require(PlaceMap).levels[0], before)
 
 
-def test_roads_step_writes_roads_and_only_adds_non_blocking_overlays(road_run: RoadRun) -> None:
+def test_roads_step_writes_roads_and_only_adds_ground_holes(road_run: RoadRun) -> None:
     assert road_run.state.roads[0]
     added = road_run.state.objs[road_run.objs_before :]
     for o in added:
         ctx = road_run.catalog.context_of(o.kind)
-        assert ctx in (PlacementContext.LAND_OVERLAY, PlacementContext.NON_BLOCKING_DRESSING), o
+        assert ctx is PlacementContext.NON_BLOCKING_DRESSING, o
         assert not any(role.blocks for _dx, _dy, role in o.footprint.cells), o
 
 

@@ -75,7 +75,7 @@ def test_invariant_i4_overlays_and_ponds_non_blocking_and_placed(
     catalog: Catalog, priors: Priors, seed: int, mode: str
 ) -> None:
     """Invariant I4: every land overlay, sea overlay, and hole has zero blocking cells and
-    zero interactive cells. Each map holds land overlays and holes, an island map holds sea
+    zero interactive cells. Each map holds holes and no land overlay, an island map holds sea
     overlays, and a landlocked map holds interior ponds."""
     state, _cond = _generate(
         catalog, priors, StepConfig(seed=seed, size=72, players=2, water_mode=mode)
@@ -94,7 +94,7 @@ def test_invariant_i4_overlays_and_ponds_non_blocking_and_placed(
             assert not any(role.blocks for _dx, _dy, role in o.footprint.cells)
             assert not any(role.interactive for _dx, _dy, role in o.footprint.cells)
         counts[ctx] += 1
-    assert counts[PlacementContext.LAND_OVERLAY] >= 1
+    assert counts[PlacementContext.LAND_OVERLAY] == 0
     assert counts[PlacementContext.NON_BLOCKING_DRESSING] >= 1
     if mode == "islands":
         assert counts[PlacementContext.SEA_OVERLAY] >= 1
