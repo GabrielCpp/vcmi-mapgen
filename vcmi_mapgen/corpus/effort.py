@@ -6,6 +6,7 @@ from pathlib import Path
 from vcmi_mapgen.core.model import JsonValue
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.priors.effort import (
+    DEFAULT_ARTIFACT_GUARDS,
     DEFAULT_BOXES,
     DEFAULT_GRANTS,
     Basket,
@@ -32,6 +33,11 @@ def _basket(value: JsonValue) -> Basket:
 
 def _ints(value: JsonValue) -> tuple[int, ...]:
     return tuple(jv.as_int(n) for n in jv.as_list(value))
+
+
+def _guards(value: JsonValue) -> dict[ArtifactTier, tuple[int, ...]]:
+    obj = jv.as_object(value)
+    return {t: _ints(obj[t]) for t in TIERS if t in obj}
 
 
 def _grant(value: JsonValue) -> RewardTier:
@@ -71,6 +77,7 @@ def load_effort(pp_dir: Path) -> EffortPriors:
         medians={t: float(v) for t in TIERS if isinstance(v := medians.get(t), int | float)},
         counts={t: jv.as_int(counts.get(t)) for t in TIERS if t in counts},
         families={f: _ints(v) for f, v in jv.as_object(st.get("families", {})).items()},
+        guards=_guards(st["guards"]) if "guards" in st else DEFAULT_ARTIFACT_GUARDS,
     )
 
 
@@ -88,6 +95,7 @@ def save_effort(pp_dir: Path, st: EffortPriors) -> None:
             "medians": dict(st.medians),
             "counts": dict(st.counts),
             "families": {f: list(v) for f, v in sorted(st.families.items())},
+            "guards": {t: list(st.guards[t]) for t in TIERS if t in st.guards},
         },
     )
 

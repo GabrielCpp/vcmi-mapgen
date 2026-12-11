@@ -20,6 +20,7 @@ from vcmi_mapgen.core.placement.power import (
     SPELL_POWER,
     SPLIT,
     front_floor,
+    guard_floor,
     hero_power,
     power,
     price,
@@ -108,6 +109,15 @@ def test_a_front_stack_meets_the_price_of_a_small_prize_and_a_share_of_a_big_one
     assert front_floor(ARTIFACT_POWER["minor"]) == 4000
     assert front_floor(ARTIFACT_POWER["major"]) == SPLIT * 11500
     assert front_floor(ARTIFACT_POWER["relic"]) == SPLIT * 31500
+
+
+def test_the_guard_in_front_of_an_artifact_stands_at_no_floor() -> None:
+    """Defect caught: the front guard of a major stood at the floor of its price, a level
+    over the corpus, while the artifact kept a stack of its own as well."""
+    cat = _Catalog()
+    assert guard_floor(cat, "avarnd3", None) == 0  # pyright: ignore[reportArgumentType]
+    box = Reward(gold=30000)
+    assert guard_floor(cat, "avtbox0", box) == front_floor(30000)  # pyright: ignore[reportArgumentType]
 
 
 def test_a_scroll_has_the_power_of_its_spell_level() -> None:

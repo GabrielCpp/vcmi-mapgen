@@ -66,7 +66,7 @@ from vcmi_mapgen.core.placement.guards import (
     zoc_of,
 )
 from vcmi_mapgen.core.placement.place import web_dist
-from vcmi_mapgen.core.placement.power import dwelling_power, front_floor, power
+from vcmi_mapgen.core.placement.power import dwelling_power, front_floor, guard_floor
 from vcmi_mapgen.core.placement.rewards import prison_army
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import HEMMED_SHARE, TerrainStats
@@ -683,10 +683,11 @@ class ZoneSite:
 
     def _prize_floor(self, obj: PlacedObject) -> float:
         """The least strength the guard in front of ``obj`` stands at: a dwelling priced by its
-        week of creatures, any other object by its power, 0 for an object of no power."""
+        week of creatures, any other object by its power, 0 for an artifact and for an object
+        of no power."""
         if obj.purpose == Purpose.DWELLING:
             return front_floor(dwelling_power(self.catalog, obj.kind))
-        return front_floor(power(self.catalog, obj.kind, obj.payload))
+        return guard_floor(self.catalog, obj.kind, obj.payload)
 
     def add_guard(self, level: int, tile: Tile, floor: float = 0.0) -> PlacedObject:
         stack = self.stacks.post(self.catalog, level, tile, floor, allow_random=True)

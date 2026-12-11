@@ -1,4 +1,5 @@
-"""The own guard of a prize: the stack set on a pickup itself, sized to what the front guard
+"""The own guard of a prize: the stack set on a pickup itself. An artifact's stands at a level
+drawn from the corpus spread of its class. Any other prize's is sized to what the front guard
 leaves short of the prize's price."""
 
 import math
@@ -27,8 +28,10 @@ def own_need(cost: float, front: float, big: bool) -> float:
 
 @dataclass(frozen=True, slots=True)
 class Keepers:
-    """Gives a prize its own guard. `front` is the strength of the guard a walking hero meets
-    before the prize, 0 when none stands. The guards meet as the root of the sum of their
+    """Gives a prize its own guard. An artifact lying on the map keeps a stack of the level
+    `Stacks.artifact_level` draws for its class, none at level 0, whatever stands in front.
+    `front` is the strength of the guard a walking hero meets before any other prize, 0 when
+    none stands. The guards meet as the root of the sum of their
     squares, so the own guard makes up what the front guard leaves short of the price. A
     big prize keeps at least `SPLIT` of its price in its own guard. A late prize keeps on
     itself the whole guard that holds it until `LATE_DAY`, whatever stands in front, because a
@@ -39,8 +42,13 @@ class Keepers:
 
     def of(self, catalog: Catalog, obj: PlacedObject) -> Keeper | None:
         """The stack to set on `obj`, None when it needs none."""
-        prize = power(catalog, obj.kind, obj.payload)
         held = self._held(catalog, obj)
+        tier = catalog.artifact_tier(obj.kind)
+        if tier is not None:
+            level = self.stacks.artifact_level(tier, (obj.x, obj.y))
+            need = max(self.stacks.strength(level) if level > 0 else 0.0, held)
+            return self.stacks.keep(catalog, need, (obj.x, obj.y)) if need > 0 else None
+        prize = power(catalog, obj.kind, obj.payload)
         cost = max(price(prize), held)
         need = max(own_need(cost, self.front, prize >= BIG), held)
         return self.stacks.keep(catalog, need, (obj.x, obj.y)) if need > 0 else None

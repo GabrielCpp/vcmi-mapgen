@@ -33,7 +33,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
 from vcmi_mapgen.core.placement.late import late_guard
-from vcmi_mapgen.core.placement.power import front_floor, power
+from vcmi_mapgen.core.placement.power import guard_floor
 from vcmi_mapgen.core.placement.site import (
     NEIGHBOURHOOD,
     Footing,
@@ -597,7 +597,7 @@ class Siting:
         for ident in idents:
             spec = site.catalog.spec(ident.kind)
             obj_purpose = spec.purpose if spec is not None and spec.purpose else purpose
-            priced = site.stacks.ladder.level_of(front_floor(power(site.catalog, ident.kind, None)))
+            priced = site.stacks.ladder.level_of(guard_floor(site.catalog, ident.kind, None))
             held = max(guard, priced, late_guard(site.catalog, site.stacks, ident) or 0)
             opens = large(ident) or shape is OpenFooting
             at = self._open_first(site, centres) if opens else centres

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import math
 import random
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Guard, Identity, Keeper, Tile
+from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.priors.army import WEEKLY_GROWTH, ArmyCurve, Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
-from vcmi_mapgen.core.priors.effort import DEFAULT_TOLL
+from vcmi_mapgen.core.priors.effort import DEFAULT_ARTIFACT_GUARDS, DEFAULT_TOLL
 
 COUNT_MIN = 5
 COUNT_MAX = 100
@@ -36,15 +38,19 @@ class Stacks:
     on the day the level's toll says a seat beats it, as `RATIO` times less than the army the
     seat fields that day, and it starts weaker by the weekly growth of the weeks before. A
     floor above the level's strength raises the stack to the floor. Each stack draws from its
-    own stream, keyed by seed, level and tile, so no other draw moves."""
+    own stream, keyed by seed, level and tile, so no other draw moves. `artifact_guards` holds
+    per artifact class the corpus count of pickups at each level of the guard next to them."""
 
     seed: int
     ladder: Ladder
+    artifact_guards: Mapping[ArtifactTier, tuple[int, ...]] = field(
+        default_factory=lambda: DEFAULT_ARTIFACT_GUARDS
+    )
 
     @classmethod
     def of(cls, priors: Priors, seed: int) -> Stacks:
         """The stack maker a step builds from its priors and its seed."""
-        return cls(seed, Ladder(priors.effort.toll, priors.army))
+        return cls(seed, Ladder(priors.effort.toll, priors.army), priors.effort.guards)
 
     @classmethod
     def default(cls, seed: int) -> Stacks:
@@ -108,6 +114,15 @@ class Stacks:
         if pick is None:
             return Stack(catalog.guard(tier), Guard())
         return Stack(catalog.monster(pick[0]), Guard(pick[1]))
+
+    def artifact_level(self, tier: ArtifactTier, tile: Tile) -> int:
+        """The level of the guard set on an artifact of class `tier` at `tile`, drawn from
+        the corpus spread of its class, 0 for none. One draw of the tile's own stream."""
+        counts = self.artifact_guards.get(tier, ())
+        if not any(counts):
+            return 0
+        rng = random.Random(f"{self.seed}/artifact/{tile[0]}/{tile[1]}")
+        return rng.choices(range(len(counts)), weights=counts)[0]
 
     def keep(self, catalog: Catalog, strength: float, tile: Tile) -> Keeper | None:
         """The stack set on a pickup at `tile` to a total `strength`, or None when no creature

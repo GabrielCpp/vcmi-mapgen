@@ -84,6 +84,14 @@ def price(prize: float) -> float:
     return cost if cost >= GUARDED_FROM else 0.0
 
 
+def guard_floor(catalog: Catalog, kind: str, payload: Payload | None) -> float:
+    """The least strength the guard in front of a prize stands at: `front_floor` of its power,
+    0 for an artifact, which keeps its guard on itself."""
+    if catalog.artifact_tier(kind) is not None:
+        return 0.0
+    return front_floor(power(catalog, kind, payload))
+
+
 def front_floor(prize: float) -> float:
     """The least strength a front stack has on its opening day to guard a prize of this power:
     the whole price for a small prize and `SPLIT` of it for a big one, so a stack of the

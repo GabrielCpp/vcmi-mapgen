@@ -53,6 +53,12 @@ DEFAULT_GRANTS: tuple[RewardTier, ...] = (
     RewardTier((0, 25, 75), (20000,), (50000,), (8, 14), (7,)),
 )
 DEFAULT_BOXES = (0, 0, 1, 1, 1, 2, 2, 2)
+DEFAULT_ARTIFACT_GUARDS: Mapping[ArtifactTier, tuple[int, ...]] = {
+    "treasure": (68, 12, 9, 5, 3, 2, 0, 1),
+    "minor": (60, 3, 9, 17, 8, 3),
+    "major": (57, 2, 0, 11, 14, 9, 4, 3),
+    "relic": (61, 0, 0, 2, 5, 9, 12, 10, 1),
+}
 
 
 def toll_growth(toll: Sequence[int]) -> float:
@@ -100,6 +106,10 @@ def _no_families() -> Mapping[str, tuple[int, ...]]:
     return {}
 
 
+def _default_guards() -> Mapping[ArtifactTier, tuple[int, ...]]:
+    return DEFAULT_ARTIFACT_GUARDS
+
+
 class BandEdgeError(ValueError):
     pass
 
@@ -111,7 +121,8 @@ class EffortPriors:
     Box grant and its box count. `medians` is the corpus effort at the pickups of each
     artifact class, and `counts` the pickups behind each median. `families` holds per
     gameplay family the corpus count of objects at each effort in days, the last count
-    holding every effort past it."""
+    holding every effort past it. `guards` holds per artifact class the corpus count of
+    pickups at each level of the strongest guard next to them, level 0 for none."""
 
     toll: tuple[int, ...] = DEFAULT_TOLL
     edges: tuple[int, ...] = DEFAULT_EDGES
@@ -121,6 +132,7 @@ class EffortPriors:
     medians: Mapping[ArtifactTier, float] = field(default_factory=_no_medians)
     counts: Mapping[ArtifactTier, int] = field(default_factory=_no_counts)
     families: Mapping[str, tuple[int, ...]] = field(default_factory=_no_families)
+    guards: Mapping[ArtifactTier, tuple[int, ...]] = field(default_factory=_default_guards)
 
     def __post_init__(self) -> None:
         if len(self.edges) != BANDS - 1 or any(

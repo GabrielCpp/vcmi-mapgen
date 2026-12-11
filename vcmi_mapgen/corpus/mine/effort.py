@@ -12,7 +12,7 @@ from vcmi_mapgen.core.model import MapState, PlacedObject
 from vcmi_mapgen.core.model.artifact import TIERS, ArtifactTier
 from vcmi_mapgen.core.priors.effort import EffortPriors, extend_edges
 from vcmi_mapgen.core.reading.effort import effort_map
-from vcmi_mapgen.core.reading.families import family_days, histogram
+from vcmi_mapgen.core.reading.families import door_guard, family_days, guard_levels, histogram
 from vcmi_mapgen.core.reading.routes import Spot, route_map
 from vcmi_mapgen.vcmi.catalog import objects as OB
 
@@ -52,28 +52,48 @@ def home_spots(state: MapState, owners: Mapping[TownKey, int]) -> list[Spot]:
     return [s for o in state.objs if (o.x, o.y, o.level) in owners for s in _interactive(o)]
 
 
+@dataclass(frozen=True, slots=True)
+class Pickup:
+    """One artifact pickup a home reaches: its class, its effort in days and the level of the
+    strongest guard next to it, 0 for none."""
+
+    tier: ArtifactTier
+    total: int
+    guard: int
+
+
 def pickup_efforts(
     catalog: Catalog,
     state: MapState,
     owners: Mapping[TownKey, int],
     tiers: ArtifactTiers,
     toll: Sequence[int],
-) -> list[tuple[ArtifactTier, int]]:
-    """The effort in days at each artifact pickup a home reaches on one map, with its class.
-    The homes are the entrances of the towns a player owns."""
+) -> list[Pickup]:
+    """Each artifact pickup a home reaches on one map. The homes are the entrances of the
+    towns a player owns."""
     homes = home_spots(state, owners)
     if not homes:
         return []
     em = effort_map(route_map(catalog, state), homes, toll)
-    out: list[tuple[ArtifactTier, int]] = []
+    guards = guard_levels(catalog, state.objs)
+    out: list[Pickup] = []
     for o in state.objs:
         tier = tiers.tier(catalog, o)
         if tier is None:
             continue
         efforts = [e for s in _interactive(o) if (e := em.at(s)) is not None]
         if efforts:
-            out.append((tier, min(e.total for e in efforts)))
+            out.append(Pickup(tier, min(e.total for e in efforts), door_guard(guards, o)))
     return out
+
+
+def level_counts(levels: Iterable[int]) -> tuple[int, ...]:
+    """The count at each level from 0 up to the highest one seen."""
+    seen = list(levels)
+    out = [0] * (max(seen, default=0) + 1)
+    for level in seen:
+        out[level] += 1
+    return tuple(out)
 
 
 def _quantiles(values: Sequence[int]) -> tuple[int, ...]:
@@ -100,14 +120,17 @@ def mine_effort(
     tuned: EffortPriors,
 ) -> EffortPriors:
     """The ``tuned`` priors with their first band edges read from the effort at every corpus
-    artifact pickup of each class and the rest grown by the toll, and the effort spread of
-    each gameplay family from the player towns. The toll and the baskets stay as tuned."""
+    artifact pickup of each class and the rest grown by the toll, the effort spread of each
+    gameplay family from the player towns, and the levels of the guard next to the pickups of
+    each class. The toll and the baskets stay as tuned."""
     tiers = ArtifactTiers.of(catalog)
     by_tier: dict[ArtifactTier, list[int]] = {t: [] for t in TIERS}
+    guard_by_tier: dict[ArtifactTier, list[int]] = {t: [] for t in TIERS}
     by_family: dict[str, list[int]] = {}
     for state, own in zip(maps, owners, strict=True):
-        for tier, total in pickup_efforts(catalog, state, own, tiers, tuned.toll):
-            by_tier[tier].append(total)
+        for pickup in pickup_efforts(catalog, state, own, tiers, tuned.toll):
+            by_tier[pickup.tier].append(pickup.total)
+            guard_by_tier[pickup.tier].append(pickup.guard)
         homes = home_spots(state, own)
         for family, days in family_days(catalog, state, homes, set(own), tuned.toll):
             by_family.setdefault(family, []).append(days)
@@ -120,4 +143,5 @@ def mine_effort(
         medians=medians,
         counts={t: len(v) for t, v in by_tier.items()},
         families={f: histogram(v) for f, v in sorted(by_family.items())},
+        guards={t: level_counts(v) for t, v in guard_by_tier.items() if v},
     )

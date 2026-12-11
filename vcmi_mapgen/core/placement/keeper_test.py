@@ -2,11 +2,13 @@
 
 import math
 import random
+from dataclasses import replace
 
 import pytest
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward, Scroll
+from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.keeper import (
     LEAST_SHARE,
@@ -17,7 +19,7 @@ from vcmi_mapgen.core.placement.keeper import (
 )
 from vcmi_mapgen.core.placement.late import LATE_DAY, is_late
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
-from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, BIG, SPLIT, price
+from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, SPLIT, price
 from vcmi_mapgen.core.placement.prizes import Hold, hold_prize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
@@ -26,39 +28,47 @@ _ST = TerrainStats(0, {}, {}, {}, {}, {}, [], [], [], 0.0, {})
 REACH = frozenset((x, y) for x in range(12) for y in range(12))
 
 
-def _artifact(catalog: Catalog, tier: str) -> PlacedObject:
-    ident = catalog.random_artifact(tier)  # pyright: ignore[reportArgumentType]
+def _artifact(catalog: Catalog, tier: ArtifactTier) -> PlacedObject:
+    ident = catalog.random_artifact(tier)
     return PlacedObject.at(ident, (3, 3), purpose=Purpose.REWARD_PICKUP)
 
 
-def test_a_prize_that_stays_free_gets_no_keeper(catalog: Catalog) -> None:
-    assert Keepers(Stacks.default(3)).of(catalog, _artifact(catalog, "treasure")) is None
+def _drawing(level: int, tier: ArtifactTier) -> Stacks:
+    counts = tuple(1 if i == level else 0 for i in range(level + 1))
+    return replace(Stacks.default(3), artifact_guards={tier: counts})
 
 
-def test_a_small_prize_with_no_front_guard_keeps_its_whole_price(catalog: Catalog) -> None:
-    stacks = Stacks.default(3)
-    cost = price(ARTIFACT_POWER["minor"])
-    keeper = Keepers(stacks).of(catalog, _artifact(catalog, "minor"))
-    assert keeper is not None
-    head = catalog.creature_strength(keeper.creature)
-    assert cost <= keeper.count * head < cost + head
+def test_an_artifact_whose_class_draws_level_zero_gets_no_keeper(catalog: Catalog) -> None:
+    assert Keepers(_drawing(0, "major")).of(catalog, _artifact(catalog, "major")) is None
 
 
-def test_a_front_guard_that_meets_the_price_leaves_a_small_prize_no_keeper(
-    catalog: Catalog,
+@pytest.mark.parametrize(("tier", "level"), [("treasure", 1), ("minor", 3), ("major", 5)])
+def test_an_artifact_keeps_a_stack_of_the_level_its_class_draws(
+    catalog: Catalog, tier: ArtifactTier, level: int
 ) -> None:
-    stacks = Stacks.default(3)
-    front = price(ARTIFACT_POWER["minor"])
-    assert Keepers(stacks, front).of(catalog, _artifact(catalog, "minor")) is None
+    stacks = _drawing(level, tier)
+    own = _strength(catalog, Keepers(stacks).of(catalog, _artifact(catalog, tier)))
+    assert stacks.ladder.level_of(own) == level
+    assert own >= stacks.strength(level)
 
 
-def test_a_big_prize_keeps_its_share_whatever_stands_in_front(catalog: Catalog) -> None:
-    stacks = Stacks.default(3)
-    cost = price(ARTIFACT_POWER["major"])
-    assert ARTIFACT_POWER["major"] >= BIG
-    keeper = Keepers(stacks, cost).of(catalog, _artifact(catalog, "major"))
-    assert keeper is not None
-    assert keeper.count * catalog.creature_strength(keeper.creature) >= SPLIT * cost
+@pytest.mark.parametrize("front", [0.0, 3000.0, 90000.0])
+def test_a_front_guard_does_not_change_an_artifacts_own_guard(
+    catalog: Catalog, front: float
+) -> None:
+    """Defect caught: a major behind a level 7 front still kept a stack priced past its
+    worth, and a minor behind a level 5 front kept one too, so heroes fought two guards for
+    one artifact."""
+    stacks = _drawing(3, "minor")
+    obj = _artifact(catalog, "minor")
+    assert Keepers(stacks, front).of(catalog, obj) == Keepers(stacks).of(catalog, obj)
+
+
+def test_the_artifact_level_draws_only_the_levels_its_class_has() -> None:
+    stacks = replace(Stacks.default(3), artifact_guards={"minor": (1, 0, 3)})
+    drawn = {stacks.artifact_level("minor", (x, y)) for x in range(10) for y in range(10)}
+    assert drawn == {0, 2}
+    assert stacks.artifact_level("relic", (1, 1)) == 0
 
 
 def test_the_same_seed_and_tile_give_the_same_keeper(catalog: Catalog) -> None:

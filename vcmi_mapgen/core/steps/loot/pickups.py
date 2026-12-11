@@ -21,7 +21,6 @@ from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.placement.identity import solo_visit_pool
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
-from vcmi_mapgen.core.placement.power import ARTIFACT_POWER, front_floor
 from vcmi_mapgen.core.placement.prizes import UNTIERED_RELIC_SHARE, HeldPrize, hold_prize
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.guarding import ART_TIER_BY_GUARD_LEVEL, PrizeGuard, ward_tier
@@ -451,13 +450,13 @@ class _PocketCachePass:
         spots = PP.deepest_spots(self._spots(cand, draw.terrain, with_guard), g, PP.FILL_CAP + 1)
         mark, n0, h0 = self.cover.mark(), len(self.objs), len(self.held)
         level = self.prize_guard.level(draw.rng, zid)
-        floor, front = self._front(g, spots, level)
+        front = self._front(g, spots, level)
         target = self._target(self.global_place, draw, front)
         if spots and self._place_ward(target, draw, spots[-1], ward_tier(level)):
             self._ward = (spots[-1], ward_tier(level))
             for t in spots[:-1]:
                 self._loose_fill(target, draw, t)
-            if self._place_guard(g, level, draw, floor):
+            if self._place_guard(g, level, draw):
                 self._record_filled(cand, n0)
                 self._used = cand
                 self._guard = (g, level)
@@ -468,14 +467,13 @@ class _PocketCachePass:
         del self.held[h0:]
         return False
 
-    def _front(self, guard: Tile, prizes: Sequence[Tile], level: int) -> tuple[float, float]:
-        """The floor the mouth guard is posted with and the strength it counts for in front of
-        the pocket's prizes. Both are nothing when a walk or a landing reaches a prize around
-        the guard, so each prize then carries its whole price on itself."""
+    def _front(self, guard: Tile, prizes: Sequence[Tile], level: int) -> float:
+        """The strength the mouth guard counts for in front of the pocket's prizes: its
+        level's, nothing when a walk or a landing reaches a prize around the guard, so each
+        prize then carries its whole price on itself."""
         if not all(sealed_by(self.global_true, self.sea, guard, t) for t in prizes):
-            return 0.0, 0.0
-        floor = front_floor(ARTIFACT_POWER[ward_tier(level)])
-        return floor, self.stacks.ahead(level, floor)
+            return 0.0
+        return self.stacks.ahead(level)
 
     def _ward_ident(self, terrain: str, tier: ArtifactTier, rng: random.Random) -> Identity:
         if tier == "relic" and rng.random() < UNTIERED_RELIC_SHARE:
@@ -659,11 +657,9 @@ class _PocketCachePass:
         # (if any) filled with chests/resources/hero structures.
         lvl = self.prize_guard.level(draw.rng, pick.zid)
         tier = ward_tier(lvl)
-        floor, front = (
-            (0.0, 0.0) if guard_tile is None else self._front(guard_tile, cache_spots, lvl)
-        )
+        front = 0.0 if guard_tile is None else self._front(guard_tile, cache_spots, lvl)
 
-        if guard_tile is not None and not self._place_guard(guard_tile, lvl, draw, floor):
+        if guard_tile is not None and not self._place_guard(guard_tile, lvl, draw):
             self._why = PocketOutcome.GUARD_REFUSED
             return
         self._guard = None if guard_tile is None else (guard_tile, lvl)
@@ -693,8 +689,8 @@ class _PocketCachePass:
         # Use global_place so fill and artifact never stack on top of gameplay objects.
         self._pocket_fill(fill_spots, draw, self.global_place, front)
 
-    def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw, floor: float) -> bool:
-        stack = self.stacks.post(self.catalog, lvl, guard_tile, floor, allow_random=True)
+    def _place_guard(self, guard_tile: Tile, lvl: int, draw: _PocketDraw) -> bool:
+        stack = self.stacks.post(self.catalog, lvl, guard_tile, allow_random=True)
         if not place_one(
             self._target(self.global_place, draw),
             PlaceSpec(
