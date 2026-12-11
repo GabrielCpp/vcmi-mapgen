@@ -1,4 +1,4 @@
-"""One level's water decoration: rocks, reefs and kelp drawn at the corpus kind odds until
+"""One level's water decoration: rocks, reefs and kelp placed at the corpus kind odds until
 they block the map's share of the water. Open seas grown first at the map's open share keep
 every decoration away, so the decoration gathers in fields as in the corpus. A decoration
 never blocks a tile beside a cell a hero steps on, and never splits the sea."""
@@ -15,7 +15,6 @@ from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.intensity import stoch_round
 from vcmi_mapgen.core.priors.water import OPEN_SEA_REACH
 
-TRIES_PER_TILE = 8
 SEA_OVERLAY_TILES = 600
 MAX_SEA_OVERLAYS = 6
 TRIES_PER_SEA_OVERLAY = 40
@@ -49,8 +48,10 @@ class SeaLevel:
 def dress_level(
     lv: SeaLevel, kinds: Sequence[tuple[Identity, float]], rng: random.Random
 ) -> list[PlacedObject]:
-    """Water decorations for one level, drawn by kind weight on random water tiles out of
-    reach of the open seas, until they block ``rate`` of the water or the tries run out."""
+    """Water decorations for one level. The kinds are drawn by weight until they would block
+    ``rate`` of the water, then placed biggest first, so small rocks never fill the gaps a
+    reef needs. Each kind tries its own random order of the tiles out of reach of the open
+    seas, and a kind with no spot left is dropped, so a hard fit lands at its odds."""
     if not lv.water or not kinds or lv.rate <= 0:
         return []
     goal = round(lv.rate * len(lv.water))
@@ -60,26 +61,48 @@ def dress_level(
     tiles = sorted(lv.water - near)
     taken = set(lv.taken)
     passable = set(lv.water) - lv.blocked
+    spots: dict[Identity, list[Tile]] = {}
+    out: list[PlacedObject] = []
+    for ident in sorted(draw_kinds(kinds, goal, rng), key=lambda i: -solid_cells(i)):
+        if ident not in spots:
+            spots[ident] = rng.sample(tiles, len(tiles))
+        free = spots[ident]
+        while free:
+            x, y = free.pop()
+            cells = list(FP.anchored_cells(ident.footprint, x, y))
+            if any((cx, cy) not in lv.water or (cx, cy) in taken for cx, cy, _b in cells):
+                continue
+            solid = {(cx, cy) for cx, cy, b in cells if b}
+            if solid & near or not keeps_sea(passable, solid):
+                continue
+            out.append(PlacedObject.at(ident, (x, y), level=lv.level, purpose=Purpose.DECORATION))
+            taken.update((cx, cy) for cx, cy, _b in cells)
+            passable -= solid
+            break
+    return out
+
+
+def draw_kinds(
+    kinds: Sequence[tuple[Identity, float]], goal: int, rng: random.Random
+) -> list[Identity]:
+    """Kinds drawn by weight until their blocking cells add up to ``goal``. None when no
+    kind blocks a cell."""
+    if not any(solid_cells(k) for k, _w in kinds):
+        return []
     idents = [k for k, _w in kinds]
     weights = [w for _k, w in kinds]
-    out: list[PlacedObject] = []
-    done = 0
-    for _ in range(TRIES_PER_TILE * len(tiles)):
-        if done >= goal:
-            break
+    drawn: list[Identity] = []
+    cells = 0
+    while cells < goal:
         ident = rng.choices(idents, weights)[0]
-        x, y = rng.choice(tiles)
-        cells = list(FP.anchored_cells(ident.footprint, x, y))
-        if any((cx, cy) not in lv.water or (cx, cy) in taken for cx, cy, _b in cells):
-            continue
-        solid = {(cx, cy) for cx, cy, b in cells if b}
-        if solid & near or not keeps_sea(passable, solid):
-            continue
-        out.append(PlacedObject.at(ident, (x, y), level=lv.level, purpose=Purpose.DECORATION))
-        taken.update((cx, cy) for cx, cy, _b in cells)
-        passable -= solid
-        done += len(solid)
-    return out
+        drawn.append(ident)
+        cells += solid_cells(ident)
+    return drawn
+
+
+def solid_cells(ident: Identity) -> int:
+    """The cells of a decoration that block."""
+    return sum(1 for _x, _y, b in FP.anchored_cells(ident.footprint, 0, 0) if b)
 
 
 def open_seas(lv: SeaLevel, rng: random.Random) -> set[Tile]:

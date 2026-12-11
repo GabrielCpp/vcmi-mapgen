@@ -4,6 +4,12 @@ from vcmi_mapgen.core.model import Footprint, Identity, Role, Tile
 from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, keeps_sea, shore_distance
 
 _ROCK = Identity("rock", "rock", "avlrk1w0", Footprint.one(Role.BLOCKING))
+_REEF = Identity(
+    "reef",
+    "reef",
+    "avlref10",
+    Footprint(3, 3, tuple((dx, dy, Role.BLOCKING) for dy in (-2, -1, 0) for dx in (-2, -1, 0))),
+)
 
 
 def _sea(w: int, h: int) -> frozenset[Tile]:
@@ -82,3 +88,11 @@ def test_dress_opens_the_deep_water_before_the_coast() -> None:
     assert sum(t in rocks for t in deep) / len(deep) < 0.4 * (
         sum(t in rocks for t in coast) / len(coast)
     )
+
+
+def test_dress_places_each_kind_at_its_odds_however_hard_it_fits() -> None:
+    water = _sea(40, 40)
+    lv = SeaLevel(0, water, frozenset(), frozenset(), frozenset(), 0.2, 0.3, 0.002)
+    objs = dress_level(lv, [(_ROCK, 1.0), (_REEF, 1.0)], random.Random("k"))
+    reefs = sum(o.kind == "avlref10" for o in objs)
+    assert reefs >= 0.4 * len(objs)
