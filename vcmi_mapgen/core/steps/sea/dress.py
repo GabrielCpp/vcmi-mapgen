@@ -1,6 +1,7 @@
 """One level's water decoration: rocks, reefs and kelp drawn at the corpus kind odds until
-they block the map's share of the water. A decoration never blocks a tile beside a cell a
-hero steps on, and never splits the sea."""
+they block the map's share of the water. Open seas grown first at the map's open share keep
+every decoration away, so the decoration gathers in fields as in the corpus. A decoration
+never blocks a tile beside a cell a hero steps on, and never splits the sea."""
 
 from __future__ import annotations
 
@@ -12,18 +13,27 @@ from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.intensity import stoch_round
+from vcmi_mapgen.core.priors.water import OPEN_SEA_REACH
 
 TRIES_PER_TILE = 8
 SEA_OVERLAY_TILES = 600
 MAX_SEA_OVERLAYS = 6
 TRIES_PER_SEA_OVERLAY = 40
 NEIGHBOURS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+REACH = tuple(
+    (dx, dy)
+    for dx in range(-OPEN_SEA_REACH, OPEN_SEA_REACH + 1)
+    for dy in range(-OPEN_SEA_REACH, OPEN_SEA_REACH + 1)
+)
 
 
 @dataclass(frozen=True, slots=True)
 class SeaLevel:
     """What one level's dressing reads: its water tiles, the tiles earlier objects cover,
-    block or claimed, the cells a hero steps on, and the share of water to block."""
+    block or claimed, the cells a hero steps on, the share of water to block, the share of
+    water to keep open sea, the open seas per water tile, and the map's side, 0 when the
+    map edge counts as shore."""
 
     level: int
     water: frozenset[Tile]
@@ -31,18 +41,23 @@ class SeaLevel:
     blocked: frozenset[Tile]
     visits: frozenset[Tile]
     rate: float
+    clear: float = 0.0
+    seas: float = 0.0
+    size: int = 0
 
 
 def dress_level(
     lv: SeaLevel, kinds: Sequence[tuple[Identity, float]], rng: random.Random
 ) -> list[PlacedObject]:
-    """Water decorations for one level, drawn by kind weight on random water tiles, until
-    they block ``rate`` of the water or the tries run out."""
+    """Water decorations for one level, drawn by kind weight on random water tiles out of
+    reach of the open seas, until they block ``rate`` of the water or the tries run out."""
     if not lv.water or not kinds or lv.rate <= 0:
         return []
-    tiles = sorted(lv.water)
-    goal = round(lv.rate * len(tiles))
+    goal = round(lv.rate * len(lv.water))
     near = {(x + dx, y + dy) for x, y in lv.visits for dx, dy in (*NEIGHBOURS, (0, 0))}
+    seas = open_seas(lv, rng)
+    near |= {(x + dx, y + dy) for x, y in seas for dx, dy in REACH}
+    tiles = sorted(lv.water - near)
     taken = set(lv.taken)
     passable = set(lv.water) - lv.blocked
     idents = [k for k, _w in kinds]
@@ -65,6 +80,59 @@ def dress_level(
         passable -= solid
         done += len(solid)
     return out
+
+
+def open_seas(lv: SeaLevel, rng: random.Random) -> set[Tile]:
+    """The open seas of one level: ``seas`` per water tile, each grown one random edge tile
+    at a time from a water tile drawn by its distance from the shore, until they hold
+    ``clear`` of the water. The deep water opens first, as in the corpus."""
+    goal = round(lv.clear * len(lv.water))
+    if goal <= 0:
+        return set()
+    tiles = sorted(lv.water)
+    count = max(1, round(lv.seas * len(tiles)))
+    depth = shore_distance(lv.water, lv.size)
+    grown: set[Tile] = set()
+    edge = rng.choices(tiles, [depth[t] for t in tiles], k=count)
+    while edge and len(grown) < goal:
+        i = rng.randrange(len(edge))
+        edge[i], edge[-1] = edge[-1], edge[i]
+        x, y = edge.pop()
+        if (x, y) in grown:
+            continue
+        grown.add((x, y))
+        edge.extend(
+            t for t in ((x + dx, y + dy) for dx, dy in STEPS) if t in lv.water and t not in grown
+        )
+    return grown
+
+
+def shore_distance(water: frozenset[Tile], size: int = 0) -> dict[Tile, int]:
+    """Each water tile's king steps to the nearest tile off the water, 1 beside the land.
+    The edge of a map of side ``size`` is no shore. With ``size`` 0 every tile off the
+    water is shore."""
+    depth: dict[Tile, int] = {}
+    ring: list[Tile] = []
+    for x, y in sorted(water):
+        if any(
+            (x + dx, y + dy) not in water
+            and (not size or (0 <= x + dx < size and 0 <= y + dy < size))
+            for dx, dy in NEIGHBOURS
+        ):
+            depth[(x, y)] = 1
+            ring.append((x, y))
+    if not ring:
+        return dict.fromkeys(water, 1)
+    while ring:
+        nxt: list[Tile] = []
+        for x, y in ring:
+            for dx, dy in NEIGHBOURS:
+                t = (x + dx, y + dy)
+                if t in water and t not in depth:
+                    depth[t] = depth[(x, y)] + 1
+                    nxt.append(t)
+        ring = nxt
+    return depth
 
 
 def keeps_sea(passable: set[Tile], solid: set[Tile]) -> bool:

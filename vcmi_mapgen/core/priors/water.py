@@ -2,19 +2,28 @@
 
 from dataclasses import dataclass
 
+OPEN_SEA_REACH = 2
+"""A water tile is open sea when no water decoration blocks a tile within this many king
+steps of it."""
+MIN_OPEN_SEA = 9
+"""The fewest tiles of one open sea the corpus counts as a sea and not a gap."""
+
 
 @dataclass(frozen=True, slots=True)
 class WaterTarget:
     """One corpus map's water: its share of the surface, its share of the map edge, its
     land masses above 5% of the land, the water tiles its water decoration blocks per
-    water tile, and the area of each island, a land piece below 5% of the land, as a share
-    of the map."""
+    water tile, the area of each island, a land piece below 5% of the land, as a share
+    of the map, the share of its water that is open sea, and its open seas of at least
+    ``MIN_OPEN_SEA`` tiles per water tile."""
 
     share: float
     edge: float
     masses: int
     dress: float = 0.0
     islands: tuple[float, ...] = ()
+    clear: float = 0.0
+    seas: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)

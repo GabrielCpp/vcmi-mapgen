@@ -9,7 +9,7 @@ from vcmi_mapgen.corpus import cache
 from vcmi_mapgen.vcmi.formats import json_value as jv
 
 WATER_FILE = "water.json"
-WATER_VERSION = 3
+WATER_VERSION = 4
 WATER_SOURCE = "vcmi_mapgen.corpus.mine.water.mine_water"
 
 
@@ -25,6 +25,8 @@ def _target(value: JsonValue) -> WaterTarget:
         jv.as_int(obj.get("masses")),
         jv.as_float(obj.get("dress")),
         _floats(obj.get("islands")),
+        jv.as_float(obj.get("clear")),
+        jv.as_float(obj.get("seas")),
     )
 
 
@@ -53,6 +55,8 @@ def save_water(pp_dir: Path, st: WaterPriors) -> None:
                     "masses": t.masses,
                     "dress": t.dress,
                     "islands": list(t.islands),
+                    "clear": t.clear,
+                    "seas": t.seas,
                 }
                 for t in st.targets
             ],

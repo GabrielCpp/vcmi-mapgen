@@ -1,7 +1,7 @@
 import random
 
 from vcmi_mapgen.core.model import Footprint, Identity, Role, Tile
-from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, keeps_sea
+from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, keeps_sea, shore_distance
 
 _ROCK = Identity("rock", "rock", "avlrk1w0", Footprint.one(Role.BLOCKING))
 
@@ -17,12 +17,12 @@ def _level(water: frozenset[Tile], rate: float, visits: frozenset[Tile] = _NONE)
     return SeaLevel(0, water, frozenset(), frozenset(), visits, rate)
 
 
-def testkeeps_sea_refuses_a_rock_that_cuts_a_strait() -> None:
+def test_keeps_sea_refuses_a_rock_that_cuts_a_strait() -> None:
     strait = {(x, 0) for x in range(3)}
     assert not keeps_sea(strait, {(1, 0)})
 
 
-def testkeeps_sea_allows_a_rock_in_open_water() -> None:
+def test_keeps_sea_allows_a_rock_in_open_water() -> None:
     assert keeps_sea(set(_sea(3, 3)), {(1, 1)})
 
 
@@ -55,3 +55,30 @@ def test_dress_never_splits_a_narrow_sea() -> None:
                 stack.append(t)
     assert objs
     assert seen == left
+
+
+def test_dress_keeps_the_open_share_of_the_sea_clear() -> None:
+    water = _sea(40, 40)
+    lv = SeaLevel(0, water, frozenset(), frozenset(), frozenset(), 0.2, 0.3, 0.002)
+    objs = dress_level(lv, [(_ROCK, 1.0)], random.Random("o"))
+    rocks = {(o.x, o.y) for o in objs}
+    clear = {
+        (x, y)
+        for x, y in water
+        if not any((x + dx, y + dy) in rocks for dx in range(-2, 3) for dy in range(-2, 3))
+    }
+    assert len(rocks) >= 0.15 * len(water)
+    assert len(clear) >= 0.3 * len(water)
+
+
+def test_dress_opens_the_deep_water_before_the_coast() -> None:
+    water = _sea(60, 60)
+    lv = SeaLevel(0, water, frozenset(), frozenset(), frozenset(), 0.2, 0.3, 0.005)
+    objs = dress_level(lv, [(_ROCK, 1.0)], random.Random("d"))
+    depth = shore_distance(water)
+    rocks = {(o.x, o.y) for o in objs}
+    deep = [t for t in water if depth[t] >= 15]
+    coast = [t for t in water if depth[t] <= 3]
+    assert sum(t in rocks for t in deep) / len(deep) < 0.4 * (
+        sum(t in rocks for t in coast) / len(coast)
+    )

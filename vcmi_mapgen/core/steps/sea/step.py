@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from typing import override
 
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
@@ -13,15 +14,18 @@ from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.water import SEA_ZONE_MIN_AREA
 from vcmi_mapgen.core.planning.zone_index import ZoneIndex
 from vcmi_mapgen.core.priors.bundle import Priors
+from vcmi_mapgen.core.priors.water import WaterTarget
 from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, place_sea_overlays
 
 MIN_WATER = 0.02
+UNDRESSED = WaterTarget(0.0, 0.0, 1)
 
 
 class SeaStep(PipelineStep):
     """Water decoration after every gameplay object. The map draws one corpus map's share
-    of blocked water, and each decoration's kind at the corpus kind odds. A decoration
-    never blocks a tile beside a cell a hero steps on, and never splits a sea.
+    of blocked water, share of open sea and open seas per water tile, and each
+    decoration's kind at the corpus kind odds. A decoration never blocks a tile beside a
+    cell a hero steps on, and never splits a sea.
 
     Config:
         priors     The corpus priors; the step reads the water targets and kind counts.
@@ -44,8 +48,8 @@ class SeaStep(PipelineStep):
     @override
     def run(self, catalog: Catalog, map_state: MapState) -> None:
         rng = random.Random(f"{self.seed}:sea")
-        rates = [t.dress for t in self.priors.water.targets if t.share >= MIN_WATER]
-        rate = rng.choice(rates) if rates else 0.0
+        targets = [t for t in self.priors.water.targets if t.share >= MIN_WATER]
+        target = rng.choice(targets) if targets else UNDRESSED
         kinds = water_kinds(catalog.water_decor(), dict(self.priors.water.dress_kinds))
         by_level = map_state.objs_by_level(map_state.terrain)
         for level, grid in map_state.terrain.items():
@@ -56,7 +60,10 @@ class SeaStep(PipelineStep):
                 map_state.taken_tiles(level) | self._zones.claims.get(level, frozenset()),
                 frozenset(FP.blocking_cells(objs)) | map_state.gate_blk.get(level, frozenset()),
                 frozenset(t for o in objs for t in FP.interactive_cells(o.footprint, o.x, o.y)),
-                rate,
+                target.dress,
+                target.clear,
+                target.seas,
+                map_state.size,
             )
             dressed = dress_level(lv, kinds, rng)
             map_state.add_objs(dressed)
@@ -66,7 +73,7 @@ class SeaStep(PipelineStep):
                     for o in dressed
                     for cx, cy, _b in FP.anchored_cells(o.footprint, o.x, o.y)
                 )
-                sea_lv = SeaLevel(lv.level, lv.water, used, lv.blocked, lv.visits, lv.rate)
+                sea_lv = replace(lv, taken=used)
                 overlays = catalog.by_context(PlacementContext.SEA_OVERLAY, "water")
                 map_state.add_objs(place_sea_overlays(sea_lv, overlays, rng, [*objs, *dressed]))
 
