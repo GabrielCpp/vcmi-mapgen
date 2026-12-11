@@ -1,7 +1,15 @@
 import random
 
-from vcmi_mapgen.core.model import Footprint, Identity, Role, Tile
-from vcmi_mapgen.core.steps.sea.dress import SeaLevel, dress_level, keeps_sea, shore_distance
+from vcmi_mapgen.core.model import Footprint, Identity, PlacedObject, Role, Tile
+from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.steps.sea.dress import (
+    SeaLevel,
+    dress_level,
+    held_cells,
+    keeps_sea,
+    sea_visits,
+    shore_distance,
+)
 
 _ROCK = Identity("rock", "rock", "avlrk1w0", Footprint.one(Role.BLOCKING))
 _REEF = Identity(
@@ -96,3 +104,30 @@ def test_dress_places_each_kind_at_its_odds_however_hard_it_fits() -> None:
     objs = dress_level(lv, [(_ROCK, 1.0), (_REEF, 1.0)], random.Random("k"))
     reefs = sum(o.kind == "avlref10" for o in objs)
     assert reefs >= 0.4 * len(objs)
+
+
+def test_sea_visits_let_rocks_hug_a_land_pickup_but_not_a_shipyard() -> None:
+    water = frozenset((x, y) for x in range(6) for y in range(1, 4))
+    pickup = Identity("chest", "chest", "avtchst0", Footprint.one(Role.VISIT))
+    yard = Identity("yard", "yard", "avxshyd0", Footprint.one(Role.BLOCKING))
+    flot = Identity("flot", "flot", "avaflot0", Footprint.one(Role.VISIT))
+    objs = [
+        PlacedObject.at(pickup, (1, 0), purpose=Purpose.REWARD_PICKUP),
+        PlacedObject.at(yard, (4, 0), purpose=Purpose.WATER_TRANSPORT),
+        PlacedObject.at(flot, (2, 2), purpose=Purpose.REWARD_PICKUP),
+    ]
+    assert sea_visits(objs, water) == {(4, 0), (2, 2)}
+
+
+def test_held_cells_let_a_rock_stand_under_a_tree_but_not_on_a_door() -> None:
+    tree = Identity(
+        "tree", "tree", "avlsptr0", Footprint(2, 1, ((-1, 0, Role.OVERLAY), (0, 0, Role.BLOCKING)))
+    )
+    hut = Identity(
+        "hut", "hut", "avxhut", Footprint(2, 1, ((-1, 0, Role.APPROACH), (0, 0, Role.VISIT)))
+    )
+    objs = [
+        PlacedObject.at(tree, (1, 0), purpose=Purpose.DECORATION),
+        PlacedObject.at(hut, (1, 2), purpose=Purpose.REWARD_PICKUP),
+    ]
+    assert held_cells(objs) == {(0, 2), (1, 2)}

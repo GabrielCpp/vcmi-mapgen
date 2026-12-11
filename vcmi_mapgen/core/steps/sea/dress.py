@@ -1,15 +1,17 @@
 """One level's water decoration: rocks, reefs and kelp placed at the corpus kind odds until
 they block the map's share of the water. Open seas grown first at the map's open share keep
 every decoration away, so the decoration gathers in fields as in the corpus. A decoration
-never blocks a tile beside a cell a hero steps on, and never splits the sea."""
+never blocks a tile beside a cell a hero steps on from the water or beside a shipyard, and
+never splits the sea."""
 
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
-from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Tile
+from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Role, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.intensity import stoch_round
@@ -29,10 +31,10 @@ REACH = tuple(
 
 @dataclass(frozen=True, slots=True)
 class SeaLevel:
-    """What one level's dressing reads: its water tiles, the tiles earlier objects cover,
-    block or claimed, the cells a hero steps on, the share of water to block, the share of
-    water to keep open sea, the open seas per water tile, and the map's side, 0 when the
-    map edge counts as shore."""
+    """What one level's dressing reads: its water tiles, the tiles a decoration may not
+    share, the tiles earlier objects block, the cells a boat must reach, the share of water
+    to block, the share of water to keep open sea, the open seas per water tile, and the
+    map's side, 0 when the map edge counts as shore."""
 
     level: int
     water: frozenset[Tile]
@@ -43,6 +45,31 @@ class SeaLevel:
     clear: float = 0.0
     seas: float = 0.0
     size: int = 0
+
+
+def sea_visits(objs: Iterable[PlacedObject], water: AbstractSet[Tile]) -> frozenset[Tile]:
+    """The cells a boat must reach: each visit or entrance cell on the water, and every cell
+    of a shipyard, whose boat floats beside it. A hero visits a land object from the land, so
+    rocks may hug it as they hug every corpus coast."""
+    out: set[Tile] = set()
+    for o in objs:
+        if o.purpose == Purpose.WATER_TRANSPORT:
+            out.update((x, y) for x, y, _b in FP.anchored_cells(o.footprint, o.x, o.y))
+        else:
+            out.update(t for t in FP.interactive_cells(o.footprint, o.x, o.y) if t in water)
+    return frozenset(out)
+
+
+def held_cells(objs: Iterable[PlacedObject]) -> frozenset[Tile]:
+    """The cells a water decoration may not share: each visit, entrance and approach cell. A
+    rock may stand under a tree's sprite or beside a building's wall on the coast, as on
+    the corpus coasts, where most coast rocks do."""
+    return frozenset(
+        t
+        for o in objs
+        for t, role in o.footprint.at(o.x, o.y)
+        if role.interactive or role is Role.APPROACH
+    )
 
 
 def dress_level(
