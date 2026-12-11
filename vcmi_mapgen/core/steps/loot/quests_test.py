@@ -1,8 +1,10 @@
 """Tests for the seer hut quests."""
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import CoverIndex, Keeper, Quest, Tile
+from vcmi_mapgen.core.model import CoverIndex, PlacedObject, Quest, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement.keeper import Keepers, keeper_of
+from vcmi_mapgen.core.placement.power import power
 from vcmi_mapgen.core.placement.stack import Stacks
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
@@ -76,15 +78,21 @@ def test_a_bound_hut_and_its_artifact_stand_on_the_seat_own_land(
     assert quest.artifact in used
 
 
-def test_the_artifact_a_bound_hut_asks_for_is_guarded_by_what_the_hut_pays(
+def test_the_artifact_a_bound_hut_asks_for_keeps_the_guard_of_its_own_class(
     catalog: Catalog, priors: Priors
 ) -> None:
-    """Defect caught: a hut that pays a fortune asks for an artifact that lies unguarded."""
+    """Defect caught: the artifact a hut asks for carries the guard the hut's pay earns, so
+    every seat meets a trinket behind a stack many times its worth."""
     plan, land = _land(1)
-    context = SeatHutContext(priors.gameplay[0], set(), Stacks.of(priors, 1), (24, 12))
+    stacks = Stacks.of(priors, 1)
+    context = SeatHutContext(priors.gameplay[0], set(), stacks, (24, 12))
     made = place_seat_huts(catalog, plan, [land], context, 7)
     art = next(o for o in made.objs if o.purpose == Purpose.REWARD_PICKUP)
-    assert isinstance(art.payload, Keeper)
+    bare = PlacedObject.at(
+        catalog.identity_of(art.kind), (art.x, art.y), purpose=Purpose.REWARD_PICKUP
+    )
+    assert made.quests[0].pay > power(catalog, art.kind, None)
+    assert keeper_of(art) == Keepers(stacks).of(catalog, bare)
 
 
 def test_a_seat_with_no_land_of_its_own_is_recorded_with_no_room(

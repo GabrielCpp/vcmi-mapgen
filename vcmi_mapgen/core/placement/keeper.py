@@ -37,10 +37,9 @@ class Keepers:
     stacks: Stacks
     front: float = 0.0
 
-    def of(self, catalog: Catalog, obj: PlacedObject, worth: float = 0.0) -> Keeper | None:
-        """The stack to set on `obj`, None when it needs none. A `worth` above the power of
-        `obj` prices it at `worth`, as for an artifact a seer hut asks for."""
-        prize = max(power(catalog, obj.kind, obj.payload), worth)
+    def of(self, catalog: Catalog, obj: PlacedObject) -> Keeper | None:
+        """The stack to set on `obj`, None when it needs none."""
+        prize = power(catalog, obj.kind, obj.payload)
         held = self._held(catalog, obj)
         cost = max(price(prize), held)
         need = max(own_need(cost, self.front, prize >= BIG), held)

@@ -241,21 +241,6 @@ def test_an_object_with_a_garrison_reads_it_with_no_keeper(catalog: Catalog) -> 
     assert keeper_strength(catalog, utopia) == catalog.garrison("avsutop0")
 
 
-def test_a_worth_over_the_power_prices_the_prize_at_the_worth(catalog: Catalog) -> None:
-    obj = _artifact(catalog, "treasure")
-    stacks = Stacks.default(3)
-    assert Keepers(stacks).of(catalog, obj) is None
-    keeper = Keepers(stacks).of(catalog, obj, worth=12000.0)
-    assert keeper is not None
-    assert keeper.count * catalog.creature_strength(keeper.creature) >= SPLIT * price(12000.0)
-
-
-def test_a_worth_under_the_power_changes_nothing(catalog: Catalog) -> None:
-    obj = _artifact(catalog, "major")
-    stacks = Stacks.default(3)
-    assert Keepers(stacks).of(catalog, obj, worth=100.0) == Keepers(stacks).of(catalog, obj)
-
-
 def test_a_front_guard_that_covers_the_price_needs_no_own_guard() -> None:
     assert own_need(5000.0, 5000.0, False) == 0.0
     assert own_need(5000.0, 9000.0, False) == 0.0

@@ -176,13 +176,10 @@ def _place_quest(
 def _decision(
     env: _QuestEnv, hut: PlacedObject, art: PlacedObject, zones: tuple[int, int]
 ) -> QuestDecision:
-    """Guard the artifact ``hut`` asks for by what the hut pays, and record the quest."""
+    """Record the quest of ``hut`` and what it pays."""
     quest = hut.payload
     assert isinstance(quest, Quest)
     pay = power(env.catalog, hut.kind, quest.reward)
-    keeper = Keepers(env.stacks).of(env.catalog, art, pay)
-    if keeper is not None:
-        art.payload = keeper
     seat = quest.seat
     return QuestDecision(
         env.level, (hut.x, hut.y), zones[0], (art.x, art.y), zones[1], quest.artifact, seat, pay
