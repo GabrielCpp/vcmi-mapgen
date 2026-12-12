@@ -31,6 +31,8 @@ MIN_RATE = 0.01
 COURTESY = 12.0
 SQUEEZE = 48.0
 
+RING = ((-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))
+
 type Pair = tuple[int, int]
 
 
@@ -149,6 +151,13 @@ def apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) 
         return cost(u, v)
 
     return bounded
+
+
+def one_run(roads: AbstractSet[Tile], t: Tile) -> bool:
+    """Whether the road tiles among the eight around ``t`` form at most one unbroken run,
+    so a road laid on ``t`` joins no two roads that met nowhere near it."""
+    ring = [(t[0] + dx, t[1] + dy) in roads for dx, dy in RING]
+    return sum(1 for i, on in enumerate(ring) if on and not ring[i - 1]) <= 1
 
 
 @dataclass
@@ -278,7 +287,8 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     site only on the way to a place beyond. A leg into a place another home reached joins
     that home's road and goes no further. A leg leaves the road once and does not run back
     beside it, unless no other way reaches its end. A road on the visit tile of a town, mine or
-    dwelling runs one tile on, onto its entrance."""
+    dwelling runs one tile on, onto its entrance, when the road around that entrance is one
+    run, so an entrance never joins two roads into a ring."""
     passable = [pq for pq, kind in level.kinds.items() if kind != AdjacencyKind.CLOSED]
     nbrs: dict[int, list[int]] = collections.defaultdict(list)
     for p, q in sorted(passable):
@@ -293,7 +303,11 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     budget = rules.share * len(level.walk) / max(1, len(level.homes))
     for index, (home, approach) in enumerate(level.homes):
         _home(net, index, home, approach, budget)
-    doors = {door: level.surface for stop, door in level.doors if stop in net.roads}
+    doors = {
+        door: level.surface
+        for stop, door in level.doors
+        if stop in net.roads and one_run(net.roads.keys(), door)
+    }
     return net.roads | doors
 
 

@@ -11,7 +11,7 @@ from vcmi_mapgen.core.reading.borders import AdjacencyKind
 from vcmi_mapgen.core.reading.places import PlaceRole
 from vcmi_mapgen.core.reading.roads import crossed_pairs
 from vcmi_mapgen.core.steps.roads.layer import RoadLevel, RoadPlace
-from vcmi_mapgen.core.steps.roads.network import RoadRules, lay_network, rules_of
+from vcmi_mapgen.core.steps.roads.network import RoadRules, lay_network, one_run, rules_of
 
 W, H = 12, 6
 HOME: Tile = (1, 3)
@@ -256,3 +256,13 @@ def test_no_road_rings_a_block_to_dodge_a_corner_step() -> None:
     roads = lay_network(level, _rules())
     assert {marks["a"], marks["b"]} <= set(roads)
     assert not _enclosed(set(roads), len(rows[0]), len(rows))
+
+
+def test_an_entrance_between_two_roads_would_join_them() -> None:
+    roads = {(4, 2), (5, 4)}
+    assert not one_run(roads, (5, 3))
+
+
+def test_an_entrance_at_the_end_of_one_road_joins_nothing_new() -> None:
+    roads = {(5, 4), (4, 4), (6, 4)}
+    assert one_run(roads, (5, 3))
