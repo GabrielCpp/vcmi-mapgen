@@ -28,7 +28,7 @@ golden-update:
 	GOLDEN_UPDATE=1 uv run python -m pytest -q -p no:xdist -m golden vcmi_mapgen/golden_test.py
 
 delete-vcmi-maps:
-	rm ~/.var/app/eu.vcmi.VCMI/data/vcmi/Maps/VcmiMapsGen/*
+	rm -rf ~/.var/app/eu.vcmi.VCMI/data/vcmi/Maps/VcmiMapsGen/* && rm -rf ./out/*
 
 build-6-player-allies:
 	uv run python ./scripts/gen_batch.py --dest vcmi --players 6 --team 0,0,1,1,2,2 --size H --count 4
