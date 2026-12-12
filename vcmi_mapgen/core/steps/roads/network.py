@@ -3,6 +3,8 @@ planned passages toward its neighbouring places and their sites, laid on walkabl
 and on the entrance of each site it reaches, and drawn against the corpus road statistics.
 Every leg ends on a town, a site or another road."""
 
+from __future__ import annotations
+
 import collections
 import heapq
 import itertools
@@ -13,6 +15,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from typing import final
 
+from vcmi_mapgen.core.grid.geometry import NB8
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.priors.places import RoadStats
@@ -129,6 +132,25 @@ def step_cost(
     return cost
 
 
+def apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) -> StepCost:
+    """``cost`` for a leg that leaves the road once: a step from off the road onto a road
+    tile, or onto a tile beside one, is refused unless that road tile is a target, so the leg
+    never runs back beside the road it left and closes a ring with it."""
+
+    def near(v: Tile) -> bool:
+        return any(
+            t in roads and t not in targets
+            for t in ((v[0] + dx, v[1] + dy) for dx, dy in ((0, 0), *NB8))
+        )
+
+    def bounded(u: Tile, v: Tile) -> float | None:
+        if u not in roads and v not in targets and near(v):
+            return None
+        return cost(u, v)
+
+    return bounded
+
+
 @dataclass
 class _Net:
     level: RoadLevel
@@ -148,7 +170,8 @@ class _Net:
         self, sources: Sequence[Tile], targets: AbstractSet[Tile], allowed: AbstractSet[int]
     ) -> list[Tile] | None:
         cost = step_cost(self.level, self.rules, self.gate, allowed)
-        return route(sources, targets, cost, self.rules.turn)
+        path = route(sources, targets, apart(cost, self.roads.keys(), targets), self.rules.turn)
+        return path if path is not None else route(sources, targets, cost, self.rules.turn)
 
     def fresh(self, path: Sequence[Tile]) -> int:
         return sum(1 for t in path if t not in self.roads)
@@ -253,7 +276,8 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     of its pair, the first always and the rest while the home has road tiles left of its
     share. A crossing ends on a site of the place it enters, and it passes a place with no
     site only on the way to a place beyond. A leg into a place another home reached joins
-    that home's road and goes no further. A road on the visit tile of a town, mine or
+    that home's road and goes no further. A leg leaves the road once and does not run back
+    beside it, unless no other way reaches its end. A road on the visit tile of a town, mine or
     dwelling runs one tile on, onto its entrance."""
     passable = [pq for pq, kind in level.kinds.items() if kind != AdjacencyKind.CLOSED]
     nbrs: dict[int, list[int]] = collections.defaultdict(list)

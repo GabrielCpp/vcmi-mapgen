@@ -210,3 +210,49 @@ def test_every_road_end_is_a_town_or_a_site() -> None:
     roads = lay_network(_thirds(sites), _rules())
     assert _ends(roads) <= {HOME, (5, 0), (6, 5), (10, 2), (9, 5)}
     assert len(_ends(roads)) > 1
+
+
+def _grid(rows: tuple[str, ...]) -> tuple[RoadLevel, dict[str, Tile]]:
+    tiles = {(x, y): c for y, row in enumerate(rows) for x, c in enumerate(row)}
+    marks = {c: t for t, c in tiles.items() if c.isalpha()}
+    label = [[0] * len(rows[0]) for _ in rows]
+    level = RoadLevel(
+        walk=frozenset(t for t, c in tiles.items() if c != "#"),
+        terrain=[[Terrain.GRASS] * len(rows[0]) for _ in rows],
+        label=label,
+        places={0: RoadPlace(PlaceRole.HOME, Terrain.GRASS)},
+        kinds={},
+        passages=plan_passages(label, {}),
+        homes=((0, marks["T"]),),
+        sites={0: (marks["a"], marks["b"])},
+    )
+    return level, marks
+
+
+def _enclosed(roads: set[Tile], w: int, h: int) -> set[Tile]:
+    outside = {(-1, -1)}
+    todo = [(-1, -1)]
+    while todo:
+        x, y = todo.pop()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            t = (x + dx, y + dy)
+            if -1 <= t[0] <= w and -1 <= t[1] <= h and t not in roads and t not in outside:
+                outside.add(t)
+                todo.append(t)
+    return {(x, y) for x in range(w) for y in range(h)} - roads - outside
+
+
+def test_no_road_rings_a_block_to_dodge_a_corner_step() -> None:
+    rows = (
+        "##a.#....",
+        "#.#b.....",
+        ".#.#.####",
+        ".####..#.",
+        "##..T#.##",
+        "###....##",
+        ".###.####",
+    )
+    level, marks = _grid(rows)
+    roads = lay_network(level, _rules())
+    assert {marks["a"], marks["b"]} <= set(roads)
+    assert not _enclosed(set(roads), len(rows[0]), len(rows))
