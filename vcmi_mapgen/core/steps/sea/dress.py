@@ -11,7 +11,7 @@ from collections.abc import Iterable, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
-from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Role, Tile
+from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Role, Tile, footprint
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.intensity import stoch_round
@@ -65,10 +65,7 @@ def held_cells(objs: Iterable[PlacedObject]) -> frozenset[Tile]:
     rock may stand under a tree's sprite or beside a building's wall on the coast, as on
     the corpus coasts, where most coast rocks do."""
     return frozenset(
-        t
-        for o in objs
-        for t, role in o.footprint.at(o.x, o.y)
-        if role.interactive or role is Role.APPROACH
+        t for o in objs for t, role in footprint(o) if role.interactive or role is Role.APPROACH
     )
 
 

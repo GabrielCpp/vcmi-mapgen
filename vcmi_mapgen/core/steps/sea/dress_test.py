@@ -123,11 +123,9 @@ def test_held_cells_let_a_rock_stand_under_a_tree_but_not_on_a_door() -> None:
     tree = Identity(
         "tree", "tree", "avlsptr0", Footprint(2, 1, ((-1, 0, Role.OVERLAY), (0, 0, Role.BLOCKING)))
     )
-    hut = Identity(
-        "hut", "hut", "avxhut", Footprint(2, 1, ((-1, 0, Role.APPROACH), (0, 0, Role.VISIT)))
-    )
+    hut = Identity("hut", "hut", "avxhut", Footprint.one(Role.ENTRANCE))
     objs = [
         PlacedObject.at(tree, (1, 0), purpose=Purpose.DECORATION),
         PlacedObject.at(hut, (1, 2), purpose=Purpose.REWARD_PICKUP),
     ]
-    assert held_cells(objs) == {(0, 2), (1, 2)}
+    assert held_cells(objs) == {(1, 2), (1, 3)}
