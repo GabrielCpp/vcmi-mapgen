@@ -55,3 +55,20 @@ def test_route_takes_a_diagonal_step_the_cost_allows() -> None:
     wall = frozenset({(1, 0), (0, 1)})
     assert route([(0, 0)], {(1, 1)}, _open(2, 2, wall), 0.5) is None
     assert route([(0, 0)], {(1, 1)}, _open(2, 2, wall, corners=True), 0.5) == [(0, 0), (1, 1)]
+
+
+def test_route_never_turns_back_after_a_one_tile_step_aside() -> None:
+    cheap = {(0, 1), (0, 2)}
+
+    def cost(u: Tile, v: Tile) -> float | None:
+        x, y = v
+        if (u[0] != x and u[1] != y) or not (0 <= x < 2 and 0 <= y < 4):
+            return None
+        if u in cheap and v in cheap:
+            return None
+        return 1.0 if v in cheap or x == 0 else 10.0
+
+    path = route([(0, 0)], {(0, 3)}, cost, 0.0)
+    assert path is not None
+    tiles = set(path)
+    assert not any({(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)} <= tiles for x, y in tiles)
