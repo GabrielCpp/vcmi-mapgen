@@ -23,7 +23,7 @@ PURPOSE_VALUE: Mapping[str, int] = {
     Purpose.BANK: 5000,
     Purpose.RESOURCE_PILE: 750,
     Purpose.REWARD_PICKUP: 1500,
-    **dict.fromkeys(VISIT_PURPOSES, 1500),
+    **dict.fromkeys((*VISIT_PURPOSES, Purpose.OBELISK), 1500),
 }
 DWELLING_STEP = 1000
 LEVELS = range(1, 8)

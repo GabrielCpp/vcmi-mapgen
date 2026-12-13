@@ -201,7 +201,7 @@ _PURPOSE_CONTEXT: dict[Purpose, PlacementContext] = {
     Purpose.BANK: PlacementContext.BANK,
     Purpose.TERRAIN_MODIFIER: PlacementContext.LAND_OVERLAY,
     Purpose.DECORATION: PlacementContext.BLOCKING_OBSTACLE,
-    **{p: PlacementContext.CORE_VISITABLE for p in VISIT_PURPOSES},
+    **{p: PlacementContext.CORE_VISITABLE for p in (*VISIT_PURPOSES, Purpose.OBELISK)},
 }
 
 

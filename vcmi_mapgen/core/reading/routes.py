@@ -236,6 +236,17 @@ def route_map(catalog: Catalog, map_state: MapState) -> RouteMap:
     )
 
 
+def there_and_back(route: RouteMap) -> RouteMap:
+    """``route`` with only the ways a hero also walks back: no one-way jump, and no boat, which
+    waits on one shore only."""
+    jumps = {
+        spot: kept
+        for spot, ends in route.jumps.items()
+        if (kept := tuple(end for end in ends if spot in route.jumps.get(end, ())))
+    }
+    return replace(route, jumps=jumps, docks=frozenset())
+
+
 def with_guards(route: RouteMap, monsters: Iterable[tuple[Spot, int]]) -> RouteMap:
     """``route`` with the zones of ``monsters`` added, each one a spot and its creature
     level."""

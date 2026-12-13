@@ -26,6 +26,7 @@ STRUCTURE_PURPOSES = frozenset(
         "SPELL_SKILL",
         "BANK",
         "INFO",
+        "OBELISK",
         "MANA",
         "QUEST_GATE",
     }

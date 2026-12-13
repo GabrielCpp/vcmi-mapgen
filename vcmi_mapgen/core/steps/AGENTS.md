@@ -1,7 +1,7 @@
 # core/steps/ — the PipelineStep contract
 
 One subpackage per step (`terrain_gen/`, `segment/`, `vegetation/`, `doors/`, `gameplay/`,
-`gated/`, `treasure/`, `portal/`, `loot/` (which also stands each seat's seer hut, creature banks, creature boxes and joining stack), `sets/`, `scatter/`, `remote/`, `roads/`, which also stands each seat's gift), each holding a `step.py` with one `PipelineStep` subclass. `VegetationStep` first calls `core/planning/zone_plan.py`, which builds each zone's entrances, walkable web and the sea plan. See
+`gated/`, `treasure/`, `portal/`, `loot/` (which also stands each seat's seer hut, creature banks, creature boxes and joining stack), `sets/`, `scatter/`, `remote/`, `sea/`, `obelisk/`, `roads/`, which also stands each seat's gift), each holding a `step.py` with one `PipelineStep` subclass. `VegetationStep` first calls `core/planning/zone_plan.py`, which builds each zone's entrances, walkable web and the sea plan. See
 `vcmi-mapgen-pipeline` for `PipelineStep`/`Pipeline`/`ProviderRegistry` themselves
 (in `core/pipeline.py`); this file is the contract a new or changed step must satisfy.
 
@@ -66,8 +66,8 @@ and `water_test.py` do, because no step package may import another step.
 ## Every placement step is additive
 
 A step appends its own objects with `map_state.add_objs(new)`. It never removes,
-moves or replaces an object an earlier step placed, with one exception. `GameplayStep` and
-`RemoteStep` lift the trees under a new object's door with `map_state.lift`, and plants a one-tile tree on each
+moves or replaces an object an earlier step placed, with one exception. `GameplayStep`,
+`RemoteStep` and `ObeliskStep` lift the trees under a new object's door with `map_state.lift`, and plant a one-tile tree on each
 of their blocking cells the body leaves bare, so the object takes the trees' place.
 `RoadsStep` lifts the decorations off a tile beside a road step that would join by a corner
 alone, and off a tile a road crosses rather than wrap round it, unless the opening would

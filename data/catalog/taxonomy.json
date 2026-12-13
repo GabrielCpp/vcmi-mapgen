@@ -378,16 +378,6 @@
             "HUT_OF_MAGI": {
                 "land": ["avxhutm0"]
             },
-            "OBELISK": {
-                "dirt": ["avxoblg"],
-                "grass": ["avxoblw"],
-                "lava": ["avxobly"],
-                "rough": ["avxoblo"],
-                "sand": ["avxoblk"],
-                "snow": ["avxoblp"],
-                "subterr": ["avxoblk"],
-                "swamp": ["avxoblb"]
-            },
             "OCEAN_BOTTLE": {
                 "water": ["avxbttl0"]
             },
@@ -463,6 +453,18 @@
             "WINDMILL": {
                 "land": ["avmwndd0"],
                 "snow": ["avmwmsn0"]
+            }
+        },
+        "OBELISK": {
+            "OBELISK": {
+                "dirt": ["avxoblg"],
+                "grass": ["avxoblw"],
+                "lava": ["avxobly"],
+                "rough": ["avxoblo"],
+                "sand": ["avxoblk"],
+                "snow": ["avxoblp"],
+                "subterr": ["avxoblk"],
+                "swamp": ["avxoblb"]
             }
         },
         "RESOURCE_PILE": {

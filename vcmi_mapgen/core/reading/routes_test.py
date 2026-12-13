@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState, PlacedObject
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
-from vcmi_mapgen.core.reading.routes import Spot, route_map
+from vcmi_mapgen.core.reading.routes import Spot, route_map, there_and_back
 
 SIZE = 8
 MONSTER = "avwmon3"
@@ -94,3 +96,11 @@ def test_a_joining_stack_guards_nothing(catalog: Catalog) -> None:
     joiner = PlacedObject.at(catalog.identity_of(MONSTER), (4, 3), purpose=Purpose.REWARD_PICKUP)
     route = route_map(catalog, _state([joiner], water_from=5))
     assert not any(any(row) for row in route.guard[0])
+
+
+def test_the_ways_back_leave_out_boats_and_one_way_jumps(catalog: Catalog) -> None:
+    a, b, c = Spot(0, 0, 0), Spot(0, 3, 0), Spot(0, 0, 3)
+    built = route_map(catalog, _state([_put(catalog, SHIPYARD, 4, 3)], water_from=5))
+    back = there_and_back(replace(built, jumps={a: (b, c), b: (a,)}))
+    assert back.jumps == {a: (b,), b: (a,)}
+    assert not back.docks

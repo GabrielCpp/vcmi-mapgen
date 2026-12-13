@@ -18,6 +18,7 @@ from vcmi_mapgen.core.steps.grail.result import GrailResult, GrailSite
 from vcmi_mapgen.core.steps.loot.army import ArmyDecision
 from vcmi_mapgen.core.steps.loot.home import PayDecision
 from vcmi_mapgen.core.steps.loot.result import LootResult, PocketDecision, QuestDecision
+from vcmi_mapgen.core.steps.obelisk.result import ObeliskResult
 from vcmi_mapgen.core.steps.portal.result import PortalResult
 from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
 from vcmi_mapgen.core.steps.terrain_gen.result import Segmentation
@@ -280,19 +281,30 @@ def _grail(site: GrailSite) -> Record:
     }
 
 
+def _obelisks(result: ObeliskResult) -> Record:
+    return {
+        "section": "obelisks",
+        "level": None,
+        "tiles": [{"level": o.level, "tile": [o.x, o.y]} for o in result.objs],
+        "tours": list(result.tours),
+    }
+
+
 def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapState) -> list[Record]:
     """One record per decision of one run, each led by its ``section`` and ``level``: the loot
     candidates and zones, the cut-off treasure and portal places, the seer-hut quests, the seats
     left with no hut, the army boxes and joining stacks and the army strength left unplaced, the
     pays of the home towns, the
     gift events that pay the seats with no room, the pocket outcomes, the
-    gameplay slots and the grail tile, read from what the steps provided. A
+    gameplay slots, the obelisks with the days each seat spends to visit them all, and the
+    grail tile, read from what the steps provided. A
     run stopped early holds the records it reached."""
     standing = _Standing(catalog, map_state)
     loot = ctx.get(LootResult, LootResult())
     gameplay = ctx.get(GameplayResult)
     ranking = () if gameplay is None else gameplay.ranking
     grail = ctx.get(GrailResult, GrailResult()).site
+    obelisks = ctx.get(ObeliskResult, ObeliskResult())
     roads = ctx.get(RoadsResult, RoadsResult())
     gifted = {g.seat for g in roads.gifts}
     return [
@@ -306,6 +318,7 @@ def decisions_records(catalog: Catalog, ctx: ProviderRegistry, map_state: MapSta
         *(_pay(p) for p in loot.pays),
         *(_pocket(standing, d) for d in loot.decisions),
         *(_slot(standing, r) for r in ranking),
+        *((_obelisks(obelisks),) if obelisks.objs else ()),
         *(() if grail is None else (_grail(grail),)),
     ]
 

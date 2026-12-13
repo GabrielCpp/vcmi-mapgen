@@ -22,6 +22,7 @@ SCENERY = frozenset({"", Purpose.DECORATION, Purpose.TERRAIN_MODIFIER})
 WORTHLESS = SCENERY | {
     Purpose.GUARD,
     Purpose.INFO,
+    Purpose.OBELISK,
     Purpose.TRANSPORT,
     Purpose.WATER_TRANSPORT,
     Purpose.MINE_SEAL,

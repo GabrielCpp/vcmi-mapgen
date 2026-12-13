@@ -14,6 +14,7 @@ class Purpose(StrEnum):
     MANA = "MANA"
     MINE = "MINE"
     MINE_SEAL = "MINE_SEAL"
+    OBELISK = "OBELISK"
     QUEST_GATE = "QUEST_GATE"
     RESOURCE_PILE = "RESOURCE_PILE"
     REWARD_PICKUP = "REWARD_PICKUP"
@@ -43,6 +44,7 @@ FLANKED = (
     Purpose.DWELLING,
     Purpose.BANK,
     *VISIT_PURPOSES,
+    Purpose.OBELISK,
 )
 COUNTED = (
     Purpose.TOWN,
@@ -50,6 +52,7 @@ COUNTED = (
     Purpose.DWELLING,
     Purpose.BANK,
     *VISIT_PURPOSES,
+    Purpose.OBELISK,
     Purpose.TRANSPORT,
     Purpose.WATER_TRANSPORT,
 )

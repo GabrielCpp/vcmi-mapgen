@@ -35,7 +35,7 @@ from vcmi_mapgen.core.reading.routes import Spot
 
 LANDMARK_FLOOR = 20
 LANDMARK_SALT = 0x1A4D
-GAMEPLAY = frozenset(FLANKED) - {Purpose.INFO}
+GAMEPLAY = frozenset(FLANKED) - {Purpose.INFO, Purpose.OBELISK}
 
 type Admits = Callable[[Spot], bool]
 

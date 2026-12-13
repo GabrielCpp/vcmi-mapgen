@@ -58,9 +58,10 @@ class Families:
         return Families(levels)
 
     def family(self, catalog: Catalog, obj: PlacedObject) -> str | None:
-        """The family of ``obj``, None when it is no gameplay object."""
+        """The family of ``obj``, None when it is no gameplay object. An obelisk has none: its
+        count follows the players, not the corpus."""
         purpose = purpose_of(catalog, obj)
-        if purpose not in FLANKED:
+        if purpose not in FLANKED or purpose == Purpose.OBELISK:
             return None
         if purpose == Purpose.MINE:
             subtype = catalog.identity_of(obj.kind).subtype
