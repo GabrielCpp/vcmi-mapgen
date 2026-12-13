@@ -30,6 +30,7 @@ RATE = 0.25
 MIN_RATE = 0.01
 COURTESY = 12.0
 SQUEEZE = 48.0
+LIFT = 4.0
 
 RING = ((-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))
 
@@ -115,10 +116,15 @@ def step_cost(
     or across a border no passage opens. A diagonal step is allowed only through a squeeze,
     where the land joins by that corner alone, and costs SQUEEZE more, so a road takes one
     only where no straight way is near. A step onto the sprite of an object the road does not
-    lead to costs COURTESY more."""
+    lead to costs COURTESY more. A step onto a tile of ``lift`` costs LIFT more, so a road
+    cuts through one tree rather than wrap round it, and never steps from one such tile onto
+    another."""
 
     def cost(u: Tile, v: Tile) -> float | None:
-        if v not in level.walk:
+        lift = v in level.lift
+        if v not in level.walk and not lift:
+            return None
+        if lift and u in level.lift:
             return None
         corner = u[0] != v[0] and u[1] != v[1]
         if corner and not squeezed(level.walk, u, v):
@@ -129,7 +135,7 @@ def step_cost(
         if level.label[u[1]][u[0]] != b and not crosses(level, gate, u, v):
             return None
         base = 1.0 if level.terrain[v[1]][v[0]] == level.places[b].dominant else rules.penalty
-        return base + COURTESY * (v in level.shy) + SQUEEZE * corner
+        return base + COURTESY * (v in level.shy) + SQUEEZE * corner + LIFT * lift
 
     return cost
 

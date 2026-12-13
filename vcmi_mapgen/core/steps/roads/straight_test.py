@@ -4,7 +4,7 @@ from vcmi_mapgen.core.model import PlacedObject, Tile
 from vcmi_mapgen.core.model.objects import Footprint, Role
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
-from vcmi_mapgen.core.steps.roads.straight import corner_joins, straighten
+from vcmi_mapgen.core.steps.roads.straight import corner_joins, liftable, straighten
 
 ROAD = {(3, 2): Road.DIRT, (4, 3): Road.DIRT}
 
@@ -49,3 +49,19 @@ def test_a_road_never_lifts_a_gameplay_object() -> None:
     ]
     got = straighten(ROAD, land - _blocked(objs), frozenset(), land, objs)
     assert got.lifted == () and got.roads == ROAD
+
+
+def test_a_road_laid_over_a_lone_tree_lifts_it() -> None:
+    """Defect caught: a road crosses a tree it was told it could lift, and the tree stays."""
+    land = {(x, y) for x in range(10) for y in range(10)}
+    objs = [_tree(4, 2)]
+    roads = {(3, 2): Road.DIRT, (4, 2): Road.DIRT, (5, 2): Road.DIRT}
+    got = straighten(roads, land - _blocked(objs), frozenset(), land, objs)
+    assert got.lifted == tuple(objs)
+    assert (4, 2) in got.walk and got.roads == roads
+
+
+def test_liftable_holds_a_lone_tree_and_no_gameplay_object() -> None:
+    land = {(x, y) for x in range(10) for y in range(10)}
+    objs = [_tree(4, 2), PlacedObject(6, 2, 0, Purpose.MINE, "mine", Footprint.one(Role.BLOCKING))]
+    assert liftable(land - _blocked(objs), frozenset(), land, objs) == {(4, 2)}

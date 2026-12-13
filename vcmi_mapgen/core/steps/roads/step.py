@@ -26,7 +26,7 @@ from vcmi_mapgen.core.steps.roads.gift import gift_tile
 from vcmi_mapgen.core.steps.roads.layer import RoadLayer
 from vcmi_mapgen.core.steps.roads.result import RoadsResult, SeatGift
 from vcmi_mapgen.core.steps.roads.sites import map_surface, road_level, visit_tile
-from vcmi_mapgen.core.steps.roads.straight import straighten
+from vcmi_mapgen.core.steps.roads.straight import liftable, straighten
 from vcmi_mapgen.core.steps.terrain_gen.result import PlaceMap
 
 SALT = 0x40AD
@@ -35,22 +35,23 @@ GIFT_SALT = 0x61F7
 
 class RoadsStep(PipelineStep):
     """The roads of every level, laid by the ``RoadLayer`` it is given once every object
-    stands, so every road tile stays walkable but the entrance a road ends on. Every road of the
-    map takes one surface, drawn from the corpus surface counts. Where a road steps by a corner
-    alone, the step lifts the decorations off a tile beside the step and lays the road there.
-    Then each seat the loot step found no room for its hut, and the plan still owes hero power,
-    gets one map event on a road tile of its own land, the first the cover accepts counted from
-    its town. The event is walk-on and the tile stays walkable.
+    stands, so every road tile stays walkable but the entrance a road ends on. A road may cross
+    a tile decorations alone cover, and the step lifts them off it. Every road of the map takes
+    one surface, drawn from the corpus surface counts. Where a road steps by a corner alone,
+    the step lifts the decorations off a tile beside the step and lays the road there. Then
+    each seat the loot step found no room for its hut, and the plan still owes hero power, gets
+    one map event on a road tile of its own land, the first the cover accepts counted from its
+    town. The event is walk-on and the tile stays walkable.
 
-    Config:
-        priors  The corpus priors; the step reads each level's road statistics.
-        layer   The algorithm that lays one level's roads.
-        seed    RNG seed.
+        Config:
+            priors  The corpus priors; the step reads each level's road statistics.
+            layer   The algorithm that lays one level's roads.
+            seed    RNG seed.
 
-    inject(ctx): ``PlaceMap`` (each level's places and passages), and when present
-    ``LootResult``, ``SeatPlan`` and ``PromisedWays``.
+        inject(ctx): ``PlaceMap`` (each level's places and passages), and when present
+        ``LootResult``, ``SeatPlan`` and ``PromisedWays``.
 
-    Produces: ``map_state.roads`` for every level the place map holds, and ``RoadsResult``.
+        Produces: ``map_state.roads`` for every level the place map holds, and ``RoadsResult``.
     """
 
     def __init__(self, priors: Priors, layer: RoadLayer, seed: int = 3) -> None:
@@ -75,9 +76,13 @@ class RoadsStep(PipelineStep):
             stats = self.priors.places.get(level)
             if ground is None or stats is None:
                 continue
-            lv = replace(road_level(catalog, ground, places, map_state, level), surface=surface)
             open_land = ground.land - map_state.gate_blk.get(level, frozenset())
             objs = map_state.objs_by_level([level])[level]
+            lv = replace(
+                road_level(catalog, ground, places, map_state, level),
+                surface=surface,
+                lift=liftable(ground.walk, ground.zoc, open_land, objs),
+            )
             laid = self.layer.lay(stats.roads, lv)
             straight = straighten(laid, ground.walk, ground.zoc, open_land, objs)
             map_state.lift(straight.lifted)

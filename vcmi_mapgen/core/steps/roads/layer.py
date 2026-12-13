@@ -1,6 +1,8 @@
 """The road layer role: what laying one level's roads asks of a road algorithm, the level
 it hands over and the road tiles it gets back."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -33,7 +35,9 @@ class RoadLevel:
     walkable sprite tiles of the objects no road leads to, and ``surface`` the one road
     surface the whole map carries. ``doors`` pairs the visit tile of each town, mine and
     dwelling with its entrance cell, the one tile off ``walk`` a road lies on: a road that
-    reaches the visit tile runs onto the entrance."""
+    reaches the visit tile runs onto the entrance. ``lift`` holds the tiles off ``walk`` that
+    decorations alone cover and whose lifting opens no way a wall or a guard keeps shut: a
+    road may cross one, and the decorations come off it."""
 
     walk: frozenset[Tile]
     terrain: Sequence[Sequence[Terrain]]
@@ -45,6 +49,7 @@ class RoadLevel:
     sites: Mapping[int, tuple[Tile, ...]] = field(default_factory=dict[int, tuple[Tile, ...]])
     shy: frozenset[Tile] = frozenset()
     doors: tuple[tuple[Tile, Tile], ...] = ()
+    lift: frozenset[Tile] = frozenset()
     surface: Road = Road.DIRT
 
 

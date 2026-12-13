@@ -1,6 +1,8 @@
 """Straight joins: a road that steps from one tile to the next by a corner alone shows as a row
 of dots in the game, so the step lifts the decorations off a tile beside both and lays the
-road on it."""
+road on it. A road the layer laid across a decoration lifts it too."""
+
+from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping, Sequence
@@ -127,6 +129,19 @@ class _Ground:
                 self.region[t] = region
 
 
+def liftable(
+    walk: AbstractSet[Tile],
+    zoc: AbstractSet[Tile],
+    open_land: AbstractSet[Tile],
+    objs: Sequence[PlacedObject],
+) -> frozenset[Tile]:
+    """The tiles off ``walk`` a road may cross by lifting the decorations on them: open land
+    decorations alone cover, where the lift joins no two regions a guard or a wall keeps
+    apart."""
+    ground = _Ground(walk, zoc, open_land, objs)
+    return frozenset(t for t in open_land - set(walk) if ground.opening(t) is not None)
+
+
 def straighten(
     roads: Mapping[Tile, Road],
     walk: AbstractSet[Tile],
@@ -134,7 +149,8 @@ def straighten(
     open_land: AbstractSet[Tile],
     objs: Sequence[PlacedObject],
 ) -> Straightened:
-    """Lay each corner join of ``roads`` along a side. ``walk`` is the walkable land, ``zoc``
+    """Lift the decorations off each road tile off ``walk`` that a lift opens, then lay each
+    corner join of ``roads`` along a side. ``walk`` is the walkable land, ``zoc``
     the tiles beside a guard, ``open_land`` the land no gate blocks and ``objs`` the level's
     objects. Of the two tiles beside a join, the one whose decorations free the fewest tiles
     is lifted and joins the road. A join stays as it is when neither side holds decorations
@@ -143,6 +159,10 @@ def straighten(
     ground = _Ground(walk, zoc, open_land, objs)
     out = dict(roads)
     lifted: list[PlacedObject] = []
+    for t in sorted(out.keys() - ground.walk):
+        if (opened := ground.opening(t)) is not None:
+            ground.lift(*opened)
+            lifted.extend(opened[0])
     tried: set[tuple[Tile, Tile]] = set()
     while todo := [j for j in corner_joins(out.keys()) if j not in tried]:
         for u, v in todo:

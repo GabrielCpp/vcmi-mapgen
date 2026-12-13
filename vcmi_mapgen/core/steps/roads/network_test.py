@@ -217,7 +217,7 @@ def _grid(rows: tuple[str, ...]) -> tuple[RoadLevel, dict[str, Tile]]:
     marks = {c: t for t, c in tiles.items() if c.isalpha()}
     label = [[0] * len(rows[0]) for _ in rows]
     level = RoadLevel(
-        walk=frozenset(t for t, c in tiles.items() if c != "#"),
+        walk=frozenset(t for t, c in tiles.items() if c not in "#t"),
         terrain=[[Terrain.GRASS] * len(rows[0]) for _ in rows],
         label=label,
         places={0: RoadPlace(PlaceRole.HOME, Terrain.GRASS)},
@@ -225,6 +225,7 @@ def _grid(rows: tuple[str, ...]) -> tuple[RoadLevel, dict[str, Tile]]:
         passages=plan_passages(label, {}),
         homes=((0, marks["T"]),),
         sites={0: (marks["a"], marks["b"])},
+        lift=frozenset(t for t, c in tiles.items() if c == "t"),
     )
     return level, marks
 
@@ -266,3 +267,32 @@ def test_an_entrance_between_two_roads_would_join_them() -> None:
 def test_an_entrance_at_the_end_of_one_road_joins_nothing_new() -> None:
     roads = {(5, 4), (4, 4), (6, 4)}
     assert one_run(roads, (5, 3))
+
+
+def test_a_leg_lifts_a_tree_rather_than_wrap_round_it_back_beside_itself() -> None:
+    """Defect caught: a site open only on its far side draws the road down past a tree and
+    back up beside itself, a loop around the tree."""
+    rows = (
+        "#######",
+        "T.b.#a#",
+        "###.t.#",
+        "###.#.#",
+        "###...#",
+        "#######",
+    )
+    level, marks = _grid(rows)
+    roads = lay_network(level, RoadRules(share=1.0))
+    assert {marks["a"], marks["t"]} <= set(roads)
+    assert (4, 4) not in roads
+
+
+def test_a_leg_never_lifts_two_trees_in_a_row() -> None:
+    rows = (
+        "########",
+        "T.b.tta#",
+        "########",
+    )
+    level, marks = _grid(rows)
+    roads = lay_network(level, RoadRules(share=1.0))
+    assert marks["a"] not in roads
+    assert not level.lift & set(roads)
