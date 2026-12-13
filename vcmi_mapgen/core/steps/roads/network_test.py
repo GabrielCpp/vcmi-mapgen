@@ -11,7 +11,7 @@ from vcmi_mapgen.core.reading.borders import AdjacencyKind
 from vcmi_mapgen.core.reading.places import PlaceRole
 from vcmi_mapgen.core.reading.roads import crossed_pairs
 from vcmi_mapgen.core.steps.roads.layer import RoadLevel, RoadPlace
-from vcmi_mapgen.core.steps.roads.network import RoadRules, lay_network, one_run, rules_of
+from vcmi_mapgen.core.steps.roads.network import RoadRules, door_fits, lay_network, rules_of
 
 W, H = 12, 6
 HOME: Tile = (1, 3)
@@ -261,12 +261,17 @@ def test_no_road_rings_a_block_to_dodge_a_corner_step() -> None:
 
 def test_an_entrance_between_two_roads_would_join_them() -> None:
     roads = {(4, 2), (5, 4)}
-    assert not one_run(roads, (5, 3))
+    assert not door_fits(roads, (5, 3))
 
 
 def test_an_entrance_at_the_end_of_one_road_joins_nothing_new() -> None:
     roads = {(5, 4), (4, 4), (6, 4)}
-    assert one_run(roads, (5, 3))
+    assert door_fits(roads, (5, 3))
+
+
+def test_an_entrance_in_the_crook_of_a_road_bend_would_square_it() -> None:
+    roads = {(4, 2), (4, 3), (4, 4), (5, 4), (5, 5)}
+    assert not door_fits(roads, (5, 3))
 
 
 def test_a_leg_lifts_a_tree_rather_than_wrap_round_it_back_beside_itself() -> None:

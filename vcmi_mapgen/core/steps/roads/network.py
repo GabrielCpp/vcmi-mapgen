@@ -159,11 +159,14 @@ def apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) 
     return bounded
 
 
-def one_run(roads: AbstractSet[Tile], t: Tile) -> bool:
-    """Whether the road tiles among the eight around ``t`` form at most one unbroken run,
-    so a road laid on ``t`` joins no two roads that met nowhere near it."""
+def door_fits(roads: AbstractSet[Tile], t: Tile) -> bool:
+    """Whether a road laid on ``t`` adds no ring: the road tiles among the eight around it
+    form at most one unbroken run, so it joins no two roads that met nowhere near it, and
+    no two road tiles beside it meet at a road corner, so it fills no square of road."""
     ring = [(t[0] + dx, t[1] + dy) in roads for dx, dy in RING]
-    return sum(1 for i, on in enumerate(ring) if on and not ring[i - 1]) <= 1
+    if sum(1 for i, on in enumerate(ring) if on and not ring[i - 1]) > 1:
+        return False
+    return not any(ring[i] and ring[i - 1] and ring[i - 2] for i in range(1, 8, 2))
 
 
 @dataclass
@@ -294,7 +297,8 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     that home's road and goes no further. A leg leaves the road once and does not run back
     beside it, unless no other way reaches its end. A road on the visit tile of a town, mine or
     dwelling runs one tile on, onto its entrance, when the road around that entrance is one
-    run, so an entrance never joins two roads into a ring."""
+    run that holds no corner of a square, so an entrance never joins two roads into a ring
+    and never closes a square of road."""
     passable = [pq for pq, kind in level.kinds.items() if kind != AdjacencyKind.CLOSED]
     nbrs: dict[int, list[int]] = collections.defaultdict(list)
     for p, q in sorted(passable):
@@ -312,7 +316,7 @@ def lay_network(level: RoadLevel, rules: RoadRules) -> dict[Tile, Road]:
     doors = {
         door: level.surface
         for stop, door in level.doors
-        if stop in net.roads and one_run(net.roads.keys(), door)
+        if stop in net.roads and door_fits(net.roads.keys(), door)
     }
     return net.roads | doors
 
