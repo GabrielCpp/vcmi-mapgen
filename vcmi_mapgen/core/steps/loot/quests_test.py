@@ -1,6 +1,9 @@
 """Tests for the seer hut quests."""
 
+from __future__ import annotations
+
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.grid.snug import snug
 from vcmi_mapgen.core.model import CoverIndex, PlacedObject, Quest, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.keeper import Keepers, keeper_of
@@ -103,3 +106,36 @@ def test_a_seat_with_no_land_of_its_own_is_recorded_with_no_room(
     context = SeatHutContext(priors.gameplay[0], set(), Stacks.of(priors, 1), (24, 12))
     made = place_seat_huts(catalog, plan, [land], context, 7)
     assert made.no_room == [1] and made.objs == [] and made.quests == []
+
+
+def walled(zid: int, x0: int) -> ZoneRecord:
+    ts = {(x, y) for x in range(x0, x0 + 12) for y in range(12)}
+    free = frozenset(t for t in ts if t[0] > x0 and t[1] > 2)
+    return ZoneRecord(
+        zid=zid, terrain="grass", ts=frozenset(ts), open_set=free, passable=free, reach=free
+    )
+
+
+def test_a_seer_hut_tucks_into_a_corner_with_its_front_open(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Defect caught: the hut takes any open tile, so it stands in the middle of the way
+    where hand-made maps tuck four huts in five into a hole or a corner."""
+    records = [walled(0, 0), walled(1, 12)]
+    walk = records[0].passable | records[1].passable
+    for seed in range(1, 6):
+        objs, _quests = place_seer_hut_quests(
+            catalog,
+            records,
+            seed=seed,
+            bounds=(24, 12),
+            context=SeerHutContext(
+                priors.gameplay[0],
+                pocket_tiles={t for zr in records for t in zr.ts if t[1] >= 9},
+                used_artifacts=set(),
+                ground=(),
+            ),
+        )
+        hut = next(o for o in objs if o.purpose == Purpose.QUEST_GATE)
+        assert snug(hut.footprint, (hut.x, hut.y), lambda t: t not in walk), (seed, hut.x, hut.y)
+        assert (hut.x - 1, hut.y + 1) in walk

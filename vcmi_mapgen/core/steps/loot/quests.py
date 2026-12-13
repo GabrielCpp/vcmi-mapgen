@@ -1,14 +1,19 @@
 """Seer hut quests: each links a named artifact in one zone to the seer hut that asks
 for it in another."""
 
+from __future__ import annotations
+
 import random
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, replace
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
+from vcmi_mapgen.core.grid.snug import sided, snug, solid_cells
+from vcmi_mapgen.core.grid.splits import splits
 from vcmi_mapgen.core.model import CoverIndex, Identity, PlacedObject, Quest, Reward, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.keeper import Keepers
 from vcmi_mapgen.core.placement.place import PlaceSpec, PlaceTarget, place_one
@@ -66,6 +71,12 @@ class _QuestEnv:
     ground: Ground
     level: int = 0
     bound: _Bound | None = None
+    walk: AbstractSet[Tile] = field(kw_only=True)
+
+    def closed(self, t: Tile) -> bool:
+        """Whether a hero cannot stand on ``t``: off every zone's walkable land, or under a
+        blocking cell."""
+        return t not in self.walk or any(c.role.blocks for c in self.cover.covers_at(t))
 
     def on_land(self, tiles: AbstractSet[Tile]) -> list[Tile]:
         """The tiles of ``tiles`` the quest may use, sorted: every one for an unbound hut,
@@ -124,6 +135,7 @@ def place_seer_hut_quests(
         Stacks.default(seed) if context.stacks is None else context.stacks,
         context.ground,
         context.level,
+        walk=frozenset[Tile]().union(*(zr.passable for zr in zone_records)),
     )
 
     for i in range(n):
@@ -244,6 +256,7 @@ def _place_hut(
     st_hut = env.gameplay[hut_zr.terrain]
     hut_cands = env.on_land(hut_zr.reach - env.cover.claims)
     rng.shuffle(hut_cands)
+    hut_cands = _tucked_first(env, hut_ident, hut_cands)
     quest = (
         seerhut_quest(rng, art_subtype, creatures_of(env.catalog))
         if env.bound is None
@@ -259,8 +272,37 @@ def _place_hut(
         bounds=env.bounds,
         ground=env.ground,
     )
-    spec = PlaceSpec(Purpose.QUEST_GATE, None, ident=hut_ident, payload=quest)
+    spec = PlaceSpec(
+        Purpose.QUEST_GATE, None, ident=hut_ident, payload=quest, interactive_only=True
+    )
     return any(place_one(target, spec, t[0], t[1]) for t in hut_cands)
+
+
+def _tucked_first(env: _QuestEnv, ident: Identity, cands: Sequence[Tile]) -> list[Tile]:
+    """``cands`` in their order within three tiers: the anchors where the hut sits snug with its
+    front open and closes off no land, then those where it rests against a closed tile, then
+    the rest."""
+    tucked: list[Tile] = []
+    beside: list[Tile] = []
+    rest: list[Tile] = []
+    for t in cands:
+        if _tucked(env, ident, t):
+            tucked.append(t)
+        elif sided(ident.footprint, t, env.closed):
+            beside.append(t)
+        else:
+            rest.append(t)
+    return tucked + beside + rest
+
+
+def _tucked(env: _QuestEnv, ident: Identity, anchor: Tile) -> bool:
+    if not snug(ident.footprint, anchor, env.closed):
+        return False
+    approach = FP.footprint_cells(ident.footprint, *anchor)[2]
+    if approach is None or env.closed(approach):
+        return False
+    body = [t for t, _role in solid_cells(ident.footprint, anchor)]
+    return not splits(body, lambda t: not env.closed(t), 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,6 +401,7 @@ def place_seat_huts(
                 land.ground,
                 land.level,
                 _Bound(seat, pay, plan),
+                walk=frozenset[Tile]().union(*(zr.passable for zr in land.records)),
             )
             start = len(made.objs)
             found = _seat_pair(env, rng, zones)
