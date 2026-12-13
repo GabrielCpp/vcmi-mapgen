@@ -9,13 +9,12 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement.site import LevelField, SiteZone, ZoneSite
 from vcmi_mapgen.core.placement.stack import Stacks
+from vcmi_mapgen.core.planning.finished import approaches, door_ways
 from vcmi_mapgen.core.priors.gameplay import TerrainStats
 from vcmi_mapgen.core.reading.remote import free_land, level_distance, remote_runs
 from vcmi_mapgen.core.steps.remote.fill import (
     RemoteLevel,
-    approaches,
     fill_level,
-    landings,
     spot_order,
     stand_remote,
 )
@@ -29,36 +28,6 @@ GRASS, WATER, ROCK = int(Terrain.GRASS), int(Terrain.WATER), int(Terrain.ROCK)
 
 def _obj(xy: Tile, purpose: str, ident: Identity = _ONE) -> PlacedObject:
     return PlacedObject.at(ident, xy, purpose=purpose)
-
-
-def test_landings_mark_the_shore_of_a_part_the_web_never_reaches() -> None:
-    """Columns 0-2 hold the web, column 3 is water, columns 4-6 are an island part of the
-    same zone, column 7 is rock: the island's landings are its shore column."""
-    grid = [[GRASS] * 3 + [WATER] + [GRASS] * 3 + [ROCK] for _ in range(5)]
-    passable = {(x, y) for x in (0, 1, 2, 4, 5, 6) for y in range(5)}
-    unwalkable = {(x, y) for x in (3, 7) for y in range(5)}
-    found = landings(passable, {(0, 2)}, grid, unwalkable)
-    assert found == {(4, y) for y in range(5)}
-
-
-def test_a_part_beside_another_zone_lands_on_its_border() -> None:
-    grid = [[GRASS] * 6 for _ in range(3)]
-    passable = {(x, y) for x in (0, 1, 4, 5) for y in range(3)}
-    unwalkable = {(2, y) for y in range(3)}
-    assert landings(passable, {(0, 0)}, grid, unwalkable) == set()
-    found = landings(passable - {(0, 0), (1, 0)}, {(4, 1)}, grid, unwalkable)
-    assert found == {(0, 1), (1, 1)}
-
-
-def test_approaches_keep_doors_but_not_guards_or_scenery() -> None:
-    objs = [
-        _obj((2, 2), Purpose.RESOURCE_PILE),
-        _obj((6, 6), Purpose.GUARD),
-        _obj((8, 0), Purpose.DECORATION),
-        _obj((0, 8), "", _TREE),
-    ]
-    kept = approaches(objs, {(1, 1)}, 10)
-    assert kept == {(x, y) for x in (1, 2, 3) for y in (1, 2, 3)} - {(1, 1)}
 
 
 def test_spot_order_takes_the_farthest_tile_first() -> None:
@@ -79,7 +48,7 @@ def _level(walk: frozenset[Tile] | None = None) -> RemoteLevel:
     passable = ts if walk is None else walk
     zone = SiteZone("grass", _ST, ts, frozenset(), prot, ts - prot, passable)
     lf = LevelField.build(0, grid, objs)
-    kept = approaches(objs, lf.unwalkable, size)
+    kept = approaches(door_ways(objs, lf.unwalkable, size))
     zone_of = dict.fromkeys(ts, 1)
     return RemoteLevel(0, grid, objs, zone_of, {1: zone}, lf, kept, frozenset(), 5)
 
@@ -107,7 +76,7 @@ def test_a_landmark_that_takes_a_trees_place_lifts_it(catalog: Catalog) -> None:
     trees = [_obj((x, y), "", _TREE) for y in range(11, 20) for x in range(20) if (x + y) % 2 == 0]
     objs = [*base.objs, *trees]
     lf = LevelField.build(0, base.grid, objs)
-    kept = approaches(objs, lf.unwalkable, 20)
+    kept = approaches(door_ways(objs, lf.unwalkable, 20))
     lv = RemoteLevel(0, base.grid, objs, base.zone_of, base.zones, lf, kept, frozenset(), 5)
     fill = fill_level(catalog, lv, STACKS)
     assert fill.lifted
@@ -128,7 +97,7 @@ def test_an_island_with_a_sealed_shore_gets_no_landmark(catalog: Catalog) -> Non
     ring = [_obj(t, "", _TREE) for t in sorted(island) if t[0] in (12, 18) or t[1] in (12, 18)]
     objs = [*base.objs, *ring]
     lf = LevelField.build(0, grid, objs)
-    kept = approaches(objs, lf.unwalkable, 20)
+    kept = approaches(door_ways(objs, lf.unwalkable, 20))
     zone = base.zones[1]
     zones = {1: replace(zone, prot=zone.prot | {(15, 15)}, passable=zone.passable - lf.unwalkable)}
     lv = RemoteLevel(0, grid, objs, base.zone_of, zones, lf, kept, frozenset(), 5)

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import random
 from collections.abc import Mapping, Sequence
-from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import cast
 
@@ -62,57 +61,6 @@ class RemoteFill:
     objs: tuple[PlacedObject, ...]
     log: tuple[str, ...]
     lifted: tuple[PlacedObject, ...] = ()
-
-
-def approaches(
-    objs: Sequence[PlacedObject], unwalkable: AbstractSet[Tile], size: int
-) -> frozenset[Tile]:
-    """The walkable tiles on the map beside the door of every object with a purpose, guards
-    aside: a hero fights a guard on its own tile."""
-    out: set[Tile] = set()
-    for o in objs:
-        if not o.purpose or o.purpose in (
-            Purpose.DECORATION,
-            Purpose.TERRAIN_MODIFIER,
-            Purpose.GUARD,
-        ):
-            continue
-        for (x, y), role in o.footprint.at(o.x, o.y):
-            if role.interactive:
-                out.update(
-                    t
-                    for dx in (-1, 0, 1)
-                    for dy in (-1, 0, 1)
-                    if 0 <= (t := (x + dx, y + dy))[0] < size
-                    and 0 <= t[1] < size
-                    and t not in unwalkable
-                )
-    return frozenset(out)
-
-
-def landings(
-    passable: AbstractSet[Tile],
-    prot: AbstractSet[Tile],
-    grid: Sequence[Sequence[int]],
-    unwalkable: AbstractSet[Tile],
-) -> frozenset[Tile]:
-    """The tiles where a hero steps onto each part of a zone's walkable land that the zone's
-    web never reaches: the tiles beside water, or beside walkable land of another zone."""
-    size = len(grid)
-    comp = components(set(passable), HERO_STEPS)
-    webbed = {comp[t] for t in prot if t in comp}
-    out: set[Tile] = set()
-    for t in passable:
-        if comp[t] in webbed:
-            continue
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                n = (t[0] + dx, t[1] + dy)
-                if n in passable or not (0 <= n[0] < size and 0 <= n[1] < size):
-                    continue
-                if grid[n[1]][n[0]] == Terrain.WATER or n not in unwalkable:
-                    out.add(t)
-    return frozenset(out)
 
 
 def spot_order(tiles: frozenset[Tile], distance: NDArray[np.int64]) -> list[Tile]:
