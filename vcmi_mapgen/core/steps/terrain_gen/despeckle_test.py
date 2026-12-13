@@ -1,12 +1,14 @@
 """Reliability tests for terrain despeckle and sliver absorption."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+
+import pytest
 
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.steps.terrain_gen.despeckle import despeckle, keep_patch
 
 GRASS, DIRT, WATER = 2, 0, 8
-THIN_DRAWABLE = frozenset({Terrain.DIRT, Terrain.SAND, Terrain.SUBTERRANEAN})
+THIN_DRAWABLE = frozenset({Terrain.DIRT, Terrain.SAND})
 W, H = 24, 14
 
 
@@ -205,3 +207,67 @@ def test_despeckle_keep_barriers_holds_water_and_land_fixed_and_avoids_strait_os
     for y in range(len(strait)):
         for x in range(len(strait[0])):
             assert kept[y][x].is_barrier == Terrain(strait[y][x]).is_barrier
+
+
+SEA_NECK = [
+    [8, 2, 2, 2, 2, 2, 2],
+    [8, 2, 2, 2, 2, 2, 2],
+    [8, 8, 8, 2, 2, 2, 2],
+    [8, 8, 8, 8, 2, 8, 8],
+    [8, 8, 8, 2, 2, 8, 8],
+    [8, 2, 2, 2, 2, 8, 8],
+    [2, 2, 2, 2, 2, 2, 8],
+]
+TWO_LANDS_AT_SEA = [
+    [8, 8, 5, 5, 2, 2],
+    [8, 8, 5, 5, 2, 2],
+    [8, 8, 5, 2, 2, 2],
+    [8, 8, 8, 2, 2, 2],
+    [8, 8, 8, 2, 2, 2],
+]
+TUNNEL_BESIDE_ROCK = [
+    [7, 7, 7, 7, 7, 7, 7],
+    [7, 7, 7, 7, 7, 7, 7],
+    [7, 7, 7, 7, 7, 7, 7],
+    [7, 7, 6, 6, 6, 6, 6],
+    [7, 6, 6, 9, 9, 9, 9],
+    [6, 6, 6, 9, 9, 9, 9],
+    [6, 6, 6, 9, 9, 9, 9],
+]
+
+
+def _outside_any_square(grid: Sequence[Sequence[Terrain]]) -> list[tuple[int, int]]:
+    def same(x: int, y: int, t: Terrain) -> bool:
+        return not (0 <= y < len(grid) and 0 <= x < len(grid[0])) or grid[y][x] is t
+
+    return [
+        (x, y)
+        for y, row in enumerate(grid)
+        for x, t in enumerate(row)
+        if t not in THIN_DRAWABLE
+        and not any(
+            same(x + dx, y, t) and same(x, y + dy, t) and same(x + dx, y + dy, t)
+            for dx in (-1, 1)
+            for dy in (-1, 1)
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ids", "protect"),
+    [
+        pytest.param(SEA_NECK, (), id="a-neck-one-tile-wide-between-two-seas"),
+        pytest.param(TWO_LANDS_AT_SEA, (), id="two-lands-meeting-at-a-sea-corner"),
+        pytest.param(
+            TUNNEL_BESIDE_ROCK, [(x, 3) for x in range(2, 7)], id="a-tunnel-strip-beside-rock"
+        ),
+    ],
+)
+def test_despeckle_leaves_every_tile_in_a_square_of_its_terrain(
+    ids: list[list[int]], protect: Collection[tuple[int, int]]
+) -> None:
+    """A tile in no 2x2 square of its terrain has no transition art and renders as a bare
+    square, whichever tile has to change to give it one. A protected tunnel stays open."""
+    out = despeckle(ids, THIN_DRAWABLE, protect)
+    assert _outside_any_square(out) == []
+    assert all(not out[y][x].is_barrier for x, y in protect)

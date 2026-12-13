@@ -6,6 +6,7 @@ from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.territories import TerritoryStats
 from vcmi_mapgen.core.reading.paint import read_paint
 from vcmi_mapgen.core.reading.places import PlaceRole
+from vcmi_mapgen.core.steps.terrain_gen.despeckle import undrawable_tiles
 from vcmi_mapgen.core.steps.terrain_gen.model import TerrainOptions
 from vcmi_mapgen.core.steps.terrain_gen.paint import theta_min
 from vcmi_mapgen.core.steps.terrain_gen.place_map import label_adjacency, label_borders
@@ -49,6 +50,15 @@ def test_every_place_reads_as_its_dominant_and_every_player_keeps_a_home(
     owners = sorted(p.owner for p in level.places.values() if p.owner is not None)
     assert owners == [0, 1, 2, 3]
     assert all(p.role == PlaceRole.HOME for p in level.places.values() if p.owner is not None)
+
+
+def test_every_tile_of_both_levels_has_art(catalog: Catalog, priors: Priors) -> None:
+    for seed in (3, 4):
+        draw = PlacesTerrain(TopologyForm(), ShapesFirst()).draw(
+            catalog, priors, seed, TerrainOptions(size=72, players=2, subterrain=True)
+        )
+        for level, grid in draw.grids.items():
+            assert undrawable_tiles(grid, catalog.thin_terrains()) == [], (seed, level)
 
 
 def test_every_territory_on_a_home_land_opens_toward_a_home(

@@ -24,7 +24,7 @@ from vcmi_mapgen.core.reading.paint import (
     off_dominant,
     pair,
 )
-from vcmi_mapgen.core.steps.terrain_gen.despeckle import despeckle
+from vcmi_mapgen.core.steps.terrain_gen.despeckle import despeckle, undrawable_tiles
 from vcmi_mapgen.core.steps.terrain_gen.place_map import label_adjacency
 from vcmi_mapgen.core.steps.terrain_gen.result import LevelPlaces
 from vcmi_mapgen.core.steps.terrain_gen.streams import stream
@@ -311,9 +311,31 @@ def restore_floor(
     return changed
 
 
-def settle(canvas: Canvas, theta: float, thin: Collection[Terrain]) -> list[list[Terrain]]:
+def back_to_base(
+    grid: list[list[Terrain]], base: Sequence[Sequence[Terrain]], thin: Collection[Terrain]
+) -> None:
+    """Give the tiles around every tile no art draws their ``base`` terrain back, until each
+    such tile stands in base coat alone."""
+    while True:
+        worn = {
+            (a, b)
+            for x, y in undrawable_tiles(grid, thin)
+            for b in range(max(0, y - 1), min(len(grid), y + 2))
+            for a in range(max(0, x - 1), min(len(grid[0]), x + 2))
+            if grid[b][a] != base[b][a]
+        }
+        if not worn:
+            return
+        for x, y in worn:
+            grid[y][x] = base[y][x]
+
+
+def settle(
+    canvas: Canvas, base: Sequence[Sequence[Terrain]], theta: float, thin: Collection[Terrain]
+) -> list[list[Terrain]]:
     """The tiler's erosion of tiles no 2x2 square holds, then the floor restored and the
-    grid eroded again until erosion keeps every place at ``theta`` or the rounds run out."""
+    grid eroded again until erosion keeps every place at ``theta`` or the rounds run out.
+    What erosion cannot mend inside the fixed coast goes back to the ``base`` coat."""
     grid = despeckle(canvas.work, thin, min_patch=0, keep_barriers=True)
     for _ in range(MAX_RESTORE_ROUNDS):
         if not restore_floor(grid, canvas.label, canvas.dominant, theta):
@@ -321,6 +343,7 @@ def settle(canvas: Canvas, theta: float, thin: Collection[Terrain]) -> list[list
         grid = despeckle(
             [[t.value for t in row] for row in grid], thin, min_patch=0, keep_barriers=True
         )
+    back_to_base(grid, base, thin)
     return grid
 
 
@@ -344,4 +367,4 @@ def paint_places(
     inner = inner_tiles(label, band)
     grow_accents(canvas, inner, priors, seed)
     texture_inside(canvas, inner, priors.tables, stream(seed, "texture"))
-    return Painted(settle(canvas, priors.theta_min, thin), band)
+    return Painted(settle(canvas, grid, priors.theta_min, thin), band)

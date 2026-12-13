@@ -2,12 +2,8 @@
 reads as coherent regions and does not fragment the map into unplayable sliver zones."""
 
 import collections
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import cast
-
-import numpy as np
-from numpy.typing import NDArray
 
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -19,103 +15,21 @@ shape, merges into its dominant land neighbour. Hardcoded, not mined."""
 
 _NB4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _NB8 = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
-_SAND_BORDER = (int(Terrain.SAND), int(Terrain.WATER), int(Terrain.ROCK))
+_SQUARES = tuple(((dx, 0), (0, dy), (dx, dy)) for dx in (-1, 1) for dy in (-1, 1))
+_OPPOSITE = (
+    ((0, -1), ((-1, 1), (1, 1))),
+    ((0, 1), ((-1, -1), (1, -1))),
+    ((-1, 0), ((1, -1), (1, 1))),
+    ((1, 0), ((-1, -1), (-1, 1))),
+)
+_CORNERS = ((-1, -1), (1, -1), (-1, 1), (1, 1))
+_SAND_BORDER = frozenset({int(Terrain.SAND), int(Terrain.WATER), int(Terrain.ROCK)})
+_NOT_SAND_BORDER = frozenset(int(t) for t in Terrain) - _SAND_BORDER
+_ROCK = frozenset({int(Terrain.ROCK)})
+_BARRIERS = frozenset(int(t) for t in Terrain if t.is_barrier)
+MAX_ROUNDS = 24
 
-
-def _rock_pinches(ids: list[list[int]]) -> list[Tile]:
-    """Rock tiles whose 8-neighbourhood forms an opposing-side pinch (two non-rock corners
-    across an interior rock tile, or a straight rock edge with a non-rock notch on the
-    opposite side) that no H3 rock border sprite can draw seamlessly."""
-    grid = np.array(ids, dtype=np.int64)
-    is_rock: NDArray[np.bool_] = np.equal(grid, int(Terrain.ROCK))
-    if not bool(np.any(is_rock)):
-        return []
-    pad: NDArray[np.bool_] = np.pad(is_rock, 1, constant_values=True)
-    nw, n, ne = pad[:-2, :-2], pad[:-2, 1:-1], pad[:-2, 2:]
-    w, e = pad[1:-1, :-2], pad[1:-1, 2:]
-    sw, s, se = pad[2:, :-2], pad[2:, 1:-1], pad[2:, 2:]
-    nn, ns, nw_, ne_ = (
-        np.logical_not(n),
-        np.logical_not(s),
-        np.logical_not(w),
-        np.logical_not(e),
-    )
-    cnw, cne, csw, cse = (
-        np.logical_not(nw),
-        np.logical_not(ne),
-        np.logical_not(sw),
-        np.logical_not(se),
-    )
-    diag_open = (
-        cnw.astype(np.int64) + cne.astype(np.int64) + csw.astype(np.int64) + cse.astype(np.int64)
-    )
-    all4 = np.logical_and(np.logical_and(n, s), np.logical_and(w, e))
-    p_diag = np.logical_and(all4, np.greater(diag_open, 1))
-    p_n = np.logical_and(
-        np.logical_and(nn, np.logical_and(w, np.logical_and(e, s))), np.logical_or(csw, cse)
-    )
-    p_s = np.logical_and(
-        np.logical_and(ns, np.logical_and(w, np.logical_and(e, n))), np.logical_or(cnw, cne)
-    )
-    p_w = np.logical_and(
-        np.logical_and(nw_, np.logical_and(n, np.logical_and(s, e))), np.logical_or(cne, cse)
-    )
-    p_e = np.logical_and(
-        np.logical_and(ne_, np.logical_and(n, np.logical_and(s, w))), np.logical_or(cnw, csw)
-    )
-    pinch = np.logical_or(
-        p_diag,
-        np.logical_or(np.logical_or(p_n, p_s), np.logical_or(p_w, p_e)),
-    )
-    ys, xs = np.nonzero(np.logical_and(is_rock, pinch))
-    return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
-
-
-def _thin_tiles(ids: list[list[int]], thin_drawable: Collection[int]) -> list[Tile]:
-    """Tiles of a terrain outside ``thin_drawable`` that belong to no 2x2 same-terrain
-    square. Off-map tiles count as the same terrain, as the tiler reads them."""
-    grid = np.array(ids, dtype=np.int64)
-    padded = np.pad(grid, 1, constant_values=-1)
-    a, b, c, d = padded[:-1, :-1], padded[1:, :-1], padded[:-1, 1:], padded[1:, 1:]
-    top = np.maximum(np.maximum(a, b), np.maximum(c, d))
-    square = np.logical_and(
-        np.logical_and(_blank_or(a, top), _blank_or(b, top)),
-        np.logical_and(_blank_or(c, top), _blank_or(d, top)),
-    )
-    thick = np.logical_or(
-        np.logical_or(square[:-1, :-1], square[1:, :-1]),
-        np.logical_or(square[:-1, 1:], square[1:, 1:]),
-    )
-    thin = np.logical_and(np.logical_not(thick), np.isin(grid, list(thin_drawable), invert=True))
-    ys, xs = np.nonzero(thin)
-    return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
-
-
-def _thin_dirt_against_sand_border(ids: list[list[int]]) -> list[Tile]:
-    """``DIRT`` tiles belonging to no 2x2 square of non-sand-border land. Dirt draws no
-    transition against normal land terrains, so thin dirt inland renders clean, but
-    against sand, water, or rock dirt draws its own sand border and has no 1-wide
-    peninsula sprite."""
-    grid = np.array(ids, dtype=np.int64)
-    is_dirt: NDArray[np.bool_] = np.equal(grid, int(Terrain.DIRT))
-    if not bool(np.any(is_dirt)):
-        return []
-    padded = np.pad(grid, 1, constant_values=-1)
-    non_sand = np.isin(padded, _SAND_BORDER, invert=True)
-    ns_sq = np.logical_and(
-        np.logical_and(non_sand[:-1, :-1], non_sand[1:, :-1]),
-        np.logical_and(non_sand[:-1, 1:], non_sand[1:, 1:]),
-    )
-    ns_thick = np.logical_or(
-        np.logical_or(ns_sq[:-1, :-1], ns_sq[1:, :-1]),
-        np.logical_or(ns_sq[:-1, 1:], ns_sq[1:, 1:]),
-    )
-    ys, xs = np.nonzero(np.logical_and(is_dirt, np.logical_not(ns_thick)))
-    return list(zip(cast(list[int], xs.tolist()), cast(list[int], ys.tolist()), strict=True))
-
-
-def _blank_or(corner: NDArray[np.int64], top: NDArray[np.int64]) -> NDArray[np.bool_]:
-    return np.logical_or(np.equal(corner, -1), np.equal(corner, top))
+type Edit = dict[Tile, int]
 
 
 def keep_patch(tiles: Collection[Tile], min_patch: int = MIN_TERRAIN_PATCH) -> bool:
@@ -209,65 +123,118 @@ class _Despeckler:
                 changed = True
         return changed
 
-    def erode_thin(self) -> bool:
-        changed = False
-        for x, y in _thin_tiles(self.ids, self.thin_drawable):
-            if (x, y) in self.protect:
-                continue
-            t = self.ids[y][x]
-            if self.keep_barriers and Terrain(t).is_barrier:
-                continue
-            newt = self.dominant_neighbour([(x, y)], t)
-            if newt is not None and not (self.keep_barriers and Terrain(newt).is_barrier):
-                self.ids[y][x] = newt
-                changed = True
-        for x, y in _thin_dirt_against_sand_border(self.ids):
-            if (x, y) in self.protect:
-                continue
-            newt = self.dominant_sand_border(x, y)
-            if newt is not None:
-                self.ids[y][x] = newt
-                changed = True
-        return changed
+    def _holds(self, x: int, y: int, kin: Collection[int]) -> bool:
+        """Whether ``(x, y)`` carries a terrain of ``kin``. A tile off the map does."""
+        ids = self.ids
+        return not (0 <= y < len(ids) and 0 <= x < len(ids[0])) or ids[y][x] in kin
 
-    def _pinch_bridge(self, x: int, y: int) -> Tile | None:
+    def _in_square(self, x: int, y: int, kin: Collection[int]) -> bool:
+        """Whether some 2x2 square over ``(x, y)`` carries only terrains of ``kin``."""
+        return any(all(self._holds(x + dx, y + dy, kin) for dx, dy in sq) for sq in _SQUARES)
+
+    def _pinched(self, x: int, y: int) -> bool:
+        """Whether the rock tile ``(x, y)`` is open on two corners inside rock, or on one
+        side and a corner across from it."""
+        sides = [
+            side for side in _OPPOSITE if not self._holds(x + side[0][0], y + side[0][1], _ROCK)
+        ]
+        if len(sides) > 1:
+            return False
+        corners = sides[0][1] if sides else _CORNERS
+        gaps = sum(not self._holds(x + dx, y + dy, _ROCK) for dx, dy in corners)
+        return gaps > (0 if sides else 1)
+
+    def undrawable(self, x: int, y: int) -> bool:
+        """Whether no tile art draws ``(x, y)`` beside its neighbours: a tile outside
+        ``thin_drawable`` in no 2x2 square of its terrain, a ``DIRT`` tile in no 2x2 square
+        clear of sand, water and rock, or a pinched rock tile."""
+        t = self.ids[y][x]
+        if t not in self.thin_drawable and not self._in_square(x, y, (t,)):
+            return True
+        if t == Terrain.DIRT:
+            return not self._in_square(x, y, _NOT_SAND_BORDER)
+        return t == Terrain.ROCK and not self.keep_barriers and self._pinched(x, y)
+
+    def _allowed(self, tile: Tile, t: int) -> bool:
+        here = self.ids[tile[1]][tile[0]]
+        if self.keep_barriers and (here in _BARRIERS or t in _BARRIERS):
+            return False
+        return t not in _BARRIERS or tile not in self.protect
+
+    def _around(self, tiles: Iterable[Tile]) -> set[Tile]:
+        H, W = len(self.ids), len(self.ids[0])
+        return {
+            (x + dx, y + dy)
+            for x, y in tiles
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            if 0 <= x + dx < W and 0 <= y + dy < H
+        }
+
+    def _write(self, edit: Edit) -> Edit:
+        """Apply ``edit`` and return the edit that undoes it."""
+        undo = {(x, y): self.ids[y][x] for x, y in edit}
+        for (x, y), t in edit.items():
+            self.ids[y][x] = t
+        return undo
+
+    def _gain(self, edit: Edit) -> int:
+        """How many undrawable tiles ``edit`` removes, negative when it adds some."""
+        near = self._around(edit)
+        before = sum(self.undrawable(x, y) for x, y in near)
+        undo = self._write(edit)
+        after = sum(self.undrawable(x, y) for x, y in near)
+        _ = self._write(undo)
+        return before - after
+
+    def _erosion(self, x: int, y: int) -> int | None:
+        """The terrain ``(x, y)`` erodes into: for dirt the sand, water or rock it borders
+        most, for any other terrain the neighbour ``dominant_neighbour`` gives."""
+        t = self.ids[y][x]
+        sand = self.dominant_sand_border(x, y) if t == Terrain.DIRT else None
+        return self.dominant_neighbour([(x, y)], t) if sand is None else sand
+
+    def _edits(self, x: int, y: int) -> Iterator[Edit]:
+        """Every edit that may make ``(x, y)`` drawable: the tile in a neighbour's terrain,
+        then each 2x2 square over it filled with its own terrain or a neighbour's."""
         ids = self.ids
         H, W = len(ids), len(ids[0])
-        rock = int(Terrain.ROCK)
-        for dx, dy, ox, oy in (
-            (-1, -1, 0, -1),
-            (1, -1, 0, -1),
-            (-1, 1, 0, 1),
-            (1, 1, 0, 1),
-        ):
-            cx, cy = x + dx, y + dy
-            bx, by = x + ox, y + oy
-            if (
-                0 <= cx < W
-                and 0 <= cy < H
-                and ids[cy][cx] != rock
-                and 0 <= bx < W
-                and 0 <= by < H
-                and ids[by][bx] == rock
-                and (bx, by) not in self.protect
-            ):
-                return (bx, by)
-        return None
+        near = [(x + dx, y + dy) for dx, dy in _NB8 if 0 <= x + dx < W and 0 <= y + dy < H]
+        kinds = list(dict.fromkeys([ids[y][x], *(ids[b][a] for a, b in near)]))
+        squares = [[(x, y), *((x + dx, y + dy) for dx, dy in sq)] for sq in _SQUARES]
+        for tiles in ([(x, y)], *squares):
+            for t in kinds:
+                edit = {(a, b): t for a, b in tiles if 0 <= a < W and 0 <= b < H and ids[b][a] != t}
+                if edit and all(self._allowed(tile, t) for tile in edit):
+                    yield edit
 
-    def erode_rock_pinches(self) -> bool:
+    def _mend(self, x: int, y: int) -> Edit | None:
+        """The edit that makes ``(x, y)`` drawable: its erosion when that removes an
+        undrawable tile, otherwise the edit that removes the most, the smallest one first.
+        None when every edit adds as many as it removes."""
+        t = self._erosion(x, y)
+        if t is not None and self._allowed((x, y), t) and self._gain({(x, y): t}) > 0:
+            return {(x, y): t}
+        ranked = [
+            (-self._gain(edit), len(edit), i, edit) for i, edit in enumerate(self._edits(x, y))
+        ]
+        best = min(ranked, key=lambda r: r[:3], default=None)
+        return best[3] if best is not None and best[0] < 0 else None
+
+    def erode(self) -> bool:
+        """Mend undrawable tiles one at a time, each edit on the grid the last one left.
+        Every edit lowers their count, so the erosion ends and never undoes itself."""
+        H, W = len(self.ids), len(self.ids[0])
+        queue = collections.deque((x, y) for y in range(H) for x in range(W))
         changed = False
-        for x, y in _rock_pinches(self.ids):
-            if (x, y) in self.protect:
+        while queue:
+            x, y = queue.popleft()
+            if not self.undrawable(x, y):
                 continue
-            t = self.ids[y][x]
-            newt = self.dominant_neighbour([(x, y)], t, _NB4)
-            if newt is None:
-                newt = self.dominant_neighbour([(x, y)], t, _NB8)
-                bridge = self._pinch_bridge(x, y)
-                if newt is not None and bridge is not None:
-                    self.ids[bridge[1]][bridge[0]] = newt
-            if newt is not None:
-                self.ids[y][x] = newt
+            edit = self._mend(x, y)
+            if edit is not None:
+                _ = self._write(edit)
+                queue.extend(sorted(self._around(edit)))
                 changed = True
         return changed
 
@@ -279,23 +246,38 @@ def despeckle(
     min_patch: int = MIN_TERRAIN_PATCH,
     keep_barriers: bool = False,
 ) -> list[list[Terrain]]:
-    """Reassign every connected same-terrain patch failing ``keep_patch``, every tile
-    outside ``thin_drawable`` in no 2x2 same-terrain square, every thin ``DIRT`` tile
-    against sand/water/rock, and every rock pinch with no seamless border sprite to the
-    neighbouring terrain it borders most. Water or rock takes a land tile only when no
-    land borders it (or when thin dirt protrudes into water/rock), unless ``keep_barriers``
-    holds the barrier mask fixed. It repeats until no small patch, thin tile, or rock pinch
-    remains, since a merge can expose new ones. ``protect`` tiles are never merged: an
-    underground tunnel can flank rock on both long sides, and a short stretch of it would
-    otherwise out-vote to rock and sever a connection the generator built on purpose."""
+    """Reassign every connected same-terrain patch failing ``keep_patch`` to the terrain it
+    borders most, and mend every tile no art draws: a tile outside ``thin_drawable`` in no
+    2x2 same-terrain square, a thin ``DIRT`` tile against sand, water or rock, and a rock
+    pinch. Water or rock takes a small patch only when no land borders it, and
+    ``keep_barriers`` holds the barrier mask fixed. It repeats until no small patch is left
+    to merge, since a merge can leave a thin tile. ``protect`` tiles never turn to water or
+    rock: an underground tunnel can flank rock on both long sides, and a short stretch of it
+    would otherwise out-vote to rock and sever a connection the generator built on
+    purpose."""
     work = [row[:] for row in ids]
     despeckler = _Despeckler(
         work, frozenset(int(t) for t in thin_drawable), min_patch, protect, keep_barriers
     )
-    for _ in range(24):
+    for _ in range(MAX_ROUNDS):
         patched = despeckler.absorb_patches()
-        thinned = despeckler.erode_thin()
-        pinched = False if keep_barriers else despeckler.erode_rock_pinches()
-        if not (patched or thinned or pinched):
+        eroded = despeckler.erode()
+        if not (patched or eroded):
             break
     return [[Terrain(t) for t in row] for row in work]
+
+
+def undrawable_tiles(
+    grid: Sequence[Sequence[Terrain]], thin_drawable: Collection[Terrain]
+) -> list[Tile]:
+    """Every tile of ``grid`` no art draws, with the barrier mask taken as it is."""
+    despeckler = _Despeckler(
+        [[int(t) for t in row] for row in grid],
+        frozenset(int(t) for t in thin_drawable),
+        0,
+        (),
+        keep_barriers=True,
+    )
+    return [
+        (x, y) for y, row in enumerate(grid) for x in range(len(row)) if despeckler.undrawable(x, y)
+    ]

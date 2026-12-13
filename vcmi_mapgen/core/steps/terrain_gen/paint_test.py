@@ -6,10 +6,12 @@ from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.priors.markov import MarkovTables, empty_tables
 from vcmi_mapgen.core.reading.paint import dominant_shares
 from vcmi_mapgen.core.reading.places import PlaceRole
+from vcmi_mapgen.core.steps.terrain_gen.despeckle import despeckle, undrawable_tiles
 from vcmi_mapgen.core.steps.terrain_gen.paint import (
     Budget,
     Canvas,
     PaintPriors,
+    back_to_base,
     crossing_chance,
     grade_bands,
     grow_accents,
@@ -19,7 +21,7 @@ from vcmi_mapgen.core.steps.terrain_gen.paint import (
 from vcmi_mapgen.core.steps.terrain_gen.result import LevelPlaces, PlannedPlace
 
 G, S, D = Terrain.GRASS, Terrain.SNOW, Terrain.DIRT
-THIN = (Terrain.DIRT, Terrain.SAND, Terrain.SUBTERRANEAN)
+THIN = (Terrain.DIRT, Terrain.SAND)
 
 
 def halves(width: int, height: int) -> list[list[int]]:
@@ -97,3 +99,23 @@ def test_the_same_seed_paints_the_same_grid() -> None:
     other = paint_places(grid, two_places(label), priors, 10, THIN)
     assert first == again
     assert first.grid != other.grid
+
+
+def test_paint_erosion_cannot_mend_beside_the_fixed_coast_goes_back_to_the_base_coat() -> None:
+    rows = [
+        "88888888",
+        "88888888",
+        "55888888",
+        "55588888",
+        "55228888",
+        "55228888",
+        "55222888",
+        "55522888",
+    ]
+    painted = [[int(t) for t in row] for row in rows]
+    coat = [[Terrain.ROUGH if t == G.value else Terrain(t) for t in row] for row in painted]
+    grid = despeckle(painted, THIN, min_patch=0, keep_barriers=True)
+    assert undrawable_tiles(coat, THIN) == []
+    assert undrawable_tiles(grid, THIN) != []
+    back_to_base(grid, coat, THIN)
+    assert undrawable_tiles(grid, THIN) == []
