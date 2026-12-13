@@ -494,7 +494,7 @@
                 "water": ["avaflot0"]
             },
             "LEAN_TO": {
-                "land": ["avmlean0"]
+                "snow": ["avmlean0"]
             },
             "PANDORAS_BOX": {
                 "land": ["ava0128"]

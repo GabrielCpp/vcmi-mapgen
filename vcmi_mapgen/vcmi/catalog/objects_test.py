@@ -83,3 +83,9 @@ def test_the_snow_trading_post_stands_only_on_snow() -> None:
     assert ON.allowed_on("avxpssn", "snow")
     assert not ON.allowed_on("avxpssn", "lava")
     assert not ON.allowed_on("avxpssn", "grass")
+
+
+def test_the_snowy_lean_to_stands_only_on_snow() -> None:
+    assert ON.allowed_on("avmlean0", "snow")
+    assert not ON.allowed_on("avmlean0", "dirt")
+    assert not ON.allowed_on("avmlean0", "grass")
