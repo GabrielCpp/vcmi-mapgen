@@ -36,7 +36,7 @@ class Ground:
     """One level read for place inference. ``walk`` is the land minus every blocking
     footprint cell and gate-blocked tile. ``zoc`` is the walkable part of the Chebyshev-1
     ring around every guard's interactive cells. ``rewards`` holds one tile per reward
-    object."""
+    object, and ``passages`` the tiles a hero crosses a garrison or a quest gate on."""
 
     width: int
     height: int
@@ -46,6 +46,7 @@ class Ground:
     zoc: frozenset[Tile]
     towns: tuple[TownSite, ...]
     rewards: tuple[Tile, ...]
+    passages: frozenset[Tile] = frozenset()
 
     @property
     def blocked(self) -> frozenset[Tile]:
@@ -91,6 +92,7 @@ def read_ground(catalog: Catalog, map_state: MapState, level: int) -> Ground | N
     guards: list[Tile] = []
     towns: list[TownSite] = []
     rewards: list[Tile] = []
+    passages: list[Tile] = []
     for obj in map_state.objs_by_level([level])[level]:
         barrier = isinstance(obj.payload, (Garrison, QuestBarrier))
         blocked.update(
@@ -98,6 +100,8 @@ def read_ground(catalog: Catalog, map_state: MapState, level: int) -> Ground | N
             for t, role in obj.footprint.at(obj.x, obj.y)
             if role.blocks and not (barrier and role.interactive)
         )
+        if barrier:
+            passages.extend(_interactive(obj))
         purpose = purpose_of(catalog, obj)
         if purpose == Purpose.GUARD:
             guards.extend(_interactive(obj))
@@ -116,4 +120,5 @@ def read_ground(catalog: Catalog, map_state: MapState, level: int) -> Ground | N
         zoc=frozenset(_ring(guards) & walk),
         towns=tuple(sorted(towns, key=lambda s: s.key)),
         rewards=tuple(rewards),
+        passages=frozenset(passages),
     )

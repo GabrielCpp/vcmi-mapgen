@@ -3,6 +3,7 @@
 from vcmi_mapgen.core.grid.segment import label_zones
 from vcmi_mapgen.core.model import Tile, Zone
 from vcmi_mapgen.core.model.terrain import Terrain
+from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.planning import entrances as ZF
 from vcmi_mapgen.core.reading.borders import AdjacencyKind
 
@@ -118,3 +119,19 @@ def test_a_door_pair_gets_its_count_of_one_tile_doors() -> None:
     assert len(doors) == 2 and all(len(e.band) == ZF.DOOR_W for e in doors)
     gated = [e for e in passages.entrances[1] if e.other == 2]
     assert gated and all(len(e.band) == 1 for e in gated)
+
+
+def test_the_doors_of_two_pairs_keep_a_guard_apart() -> None:
+    """Defect caught: two doors meet at a corner and only one of them can take its guard."""
+    label = [[0 if x < 8 else 1 if y < 4 else 2 for x in range(12)] for y in range(16)]
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    kinds = dict.fromkeys(pairs, AdjacencyKind.GATED)
+    passages = ZF.plan_passages(label, kinds, doors=dict.fromkeys(pairs, 1))
+    posts = {
+        pair: [e.rep for zid in pair for e in passages.entrances[zid] if e.other in pair]
+        for pair in pairs
+    }
+    assert all(len(reps) == 2 for reps in posts.values())
+    for pair in pairs:
+        others = [t for p in pairs if p != pair for t in posts[p]]
+        assert all(guard_spaced(t, others) for t in posts[pair])

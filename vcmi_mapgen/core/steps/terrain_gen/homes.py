@@ -1,33 +1,31 @@
-"""The home places, chosen on the grown shapes: the roomy places of the largest land mass,
-taken farthest-first by walking distance, and accepted once the homes stand the corpus gap
-apart."""
+"""The home sites, planned on the bare land before any shape grows: each seat gets the room
+its town needs, as far by walking from the other seats as a few draws find."""
 
-import collections
 import math
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.grid.reach import STEPS4, distances
 from vcmi_mapgen.core.model import Tile
-from vcmi_mapgen.core.steps.terrain_gen.layout import Layout, main_land, roomy
+from vcmi_mapgen.core.steps.terrain_gen.layout import Land, main_land, roomy
 from vcmi_mapgen.core.steps.terrain_gen.place_draws import HOME_FLOOR
-from vcmi_mapgen.core.steps.terrain_gen.place_map import label_adjacency
 
 HOME_DRAWS = 12
-"""How many first homes the choice tries before it settles for the best set."""
+"""How many sets of sites the plan tries before it settles for the widest."""
+
+SITE_CANDIDATES = 10
+"""How many random sites each seat after the first chooses among."""
 
 
 @dataclass(frozen=True, slots=True)
 class Homes:
     """Player ``i`` is at home in place ``places[i]``, its town room centred on
-    ``points[i]``. ``gap`` is the least walking distance between two points over the side,
-    and ``crowded`` counts the home pairs that touch or share a neighbour."""
+    ``points[i]``. ``gap`` is the least walking distance between two points over the side."""
 
     places: tuple[int, ...]
     points: tuple[Tile, ...]
     gap: float
-    crowded: int
 
 
 def room_side() -> int:
@@ -42,108 +40,54 @@ def room_tiles(point: Tile, side: int) -> frozenset[Tile]:
     return frozenset((x + dx, y + dy) for dx in range(-h, h + 1) for dy in range(-h, h + 1))
 
 
-def _centre(layout: Layout, place: int, tiles: Sequence[Tile]) -> Tile:
-    if place < len(layout.anchors):
-        cx, cy = layout.anchors[place]
-    else:
-        cx = sum(x for x, _ in tiles) / len(tiles)
-        cy = sum(y for _, y in tiles) / len(tiles)
-    return min(tiles, key=lambda t: ((t[0] - cx) ** 2 + (t[1] - cy) ** 2, t))
+def home_size(cap: int, budget: float, share: float) -> int:
+    """The tiles one home place is planned at: its corpus size ``cap``, held under the
+    ``budget`` of its territory and half the land ``share`` of one seat, so land to fight
+    over is left between two homes, and never under the tiles a town needs."""
+    return max(HOME_FLOOR, round(min(cap, budget, share / 2)))
 
 
-def home_points(layout: Layout) -> dict[int, Tile]:
-    """The places a home fits in, each with its town point: the place's tile nearest its
-    anchor whose square of ``room_side`` tiles is nearly all land. A place fits when it
-    lies on the largest land mass, holds ``HOME_FLOOR`` tiles and has such a tile. Without
-    one per player the caller falls back on ``fallback_points``."""
-    land = [[z >= 0 for z in row] for row in layout.label]
-    room = roomy(main_land(land), room_side())
-    tiles: dict[int, list[Tile]] = collections.defaultdict(list)
-    for y, row in enumerate(layout.label):
-        for x, z in enumerate(row):
-            if z >= 0:
-                tiles[z].append((x, y))
-    out: dict[int, Tile] = {}
-    for p in sorted(tiles):
-        roomy_tiles = [t for t in tiles[p] if t in room]
-        if len(tiles[p]) >= HOME_FLOOR and roomy_tiles:
-            out[p] = _centre(layout, p, roomy_tiles)
-    return out
+def _clear(site: Tile, taken: Sequence[Tile]) -> bool:
+    side = room_side()
+    return all(max(abs(site[0] - x), abs(site[1] - y)) >= side for x, y in taken)
 
 
-def fallback_points(layout: Layout) -> dict[int, Tile]:
-    """Every place on the largest land mass with its tile nearest its anchor."""
-    land = [[z >= 0 for z in row] for row in layout.label]
+def _pick(
+    pool: Sequence[Tile], near: Sequence[dict[Tile, int]], taken: Sequence[Tile], rng: random.Random
+) -> Tile:
+    free = [t for t in pool if _clear(t, taken)]
+    picks = rng.sample(free, min(SITE_CANDIDATES, len(free))) if free else list(pool)
+    return max(picks, key=lambda t: (min((d.get(t, 0) for d in near), default=0), t))
+
+
+def plan_homes(land: Land, k: int, target_gap: float, rng: random.Random) -> tuple[Tile, ...]:
+    """The town point of each of ``k`` seats on the largest mass of ``land``, in seat order,
+    fewer only when the mass holds fewer tiles. Every point is the middle of a square of
+    nearly all land, ``room_side`` tiles wide or the widest the mass holds. Each draw starts
+    from a random site and adds the farthest by walking among a few random ones, its square
+    clear of the others where one is. The first draw of clear squares whose sites stand
+    ``target_gap`` of the side apart wins, else the widest of those drawn, clear ones first."""
     mass = main_land(land)
-    tiles: dict[int, list[Tile]] = collections.defaultdict(list)
-    for y, row in enumerate(layout.label):
-        for x, z in enumerate(row):
-            if z >= 0 and mass[y][x]:
-                tiles[z].append((x, y))
-    return {p: _centre(layout, p, tiles[p]) for p in sorted(tiles)}
-
-
-def _neighbours(layout: Layout) -> dict[int, set[int]]:
-    out: dict[int, set[int]] = collections.defaultdict(set)
-    for a, b in label_adjacency(layout.label):
-        out[a].add(b)
-        out[b].add(a)
-    return out
-
-
-def _crowded(a: int, b: int, nbr: Mapping[int, set[int]]) -> bool:
-    return b in nbr[a] or bool(nbr[a] & nbr[b])
-
-
-def _areas(layout: Layout) -> collections.Counter[int]:
-    return collections.Counter(z for row in layout.label for z in row if z >= 0)
-
-
-def choose_homes(layout: Layout, k: int, targets: tuple[float, float], rng: random.Random) -> Homes:
-    """``k`` home places on ``layout``. ``targets`` holds the home gap over the side and
-    the tiles a home territory grows toward. A home stands in a place no larger than that
-    budget while ``k`` such places fit a home. Each draw starts from a random place a home
-    fits in and adds the place farthest by walking from the homes so far, among the places
-    that neither touch a home nor share a neighbour with one while such a place is left.
-    The first draw whose homes stand the target gap apart with none crowded wins.
-    Otherwise the draw with the fewest crowded pairs, then the widest gap, wins."""
-    target_gap, budget = targets
-    points = home_points(layout)
-    if len(points) < k:
-        points = fallback_points(layout) | points
-    area = _areas(layout)
-    fitting = sorted(p for p in points if area[p] <= budget)
-    candidates = fitting if len(fitting) >= k else sorted(points)
-    walk = frozenset(
-        (x, y) for y, row in enumerate(layout.label) for x, z in enumerate(row) if z >= 0
+    walk = frozenset((x, y) for y, row in enumerate(mass) for x, v in enumerate(row) if v)
+    pool = next(
+        (sorted(r) for side in range(room_side(), 1, -2) if len(r := roomy(mass, side)) >= k),
+        sorted(walk),
     )
-    side = len(layout.label)
-    nbr = _neighbours(layout)
-    memo: dict[int, dict[Tile, int]] = {}
-
-    def apart(a: int, b: int) -> float:
-        if a not in memo:
-            memo[a] = distances(walk, [points[a]], STEPS4)
-        return memo[a].get(points[b], math.inf)
-
-    best: Homes | None = None
-    for start in rng.sample(candidates, min(HOME_DRAWS, len(candidates))):
-        chosen = [start]
-        while len(chosen) < min(k, len(candidates)):
-            left = [c for c in candidates if c not in chosen]
-            pool = [c for c in left if not any(_crowded(c, h, nbr) for h in chosen)] or left
-            chosen.append(max(pool, key=lambda c: (min(apart(h, c) for h in chosen), -c)))
-        homes = sorted(chosen)
-        gap = min(
-            (apart(a, b) / side for i, a in enumerate(homes) for b in homes[i + 1 :]),
-            default=math.inf,
-        )
-        crowded = sum(_crowded(a, b, nbr) for i, a in enumerate(homes) for b in homes[i + 1 :])
-        drawn = Homes(tuple(homes), tuple(points[h] for h in homes), gap, crowded)
-        if best is None or (drawn.crowded, -drawn.gap) < (best.crowded, -best.gap):
-            best = drawn
-        if crowded == 0 and gap >= target_gap:
-            return drawn
-    if best is None:
-        return Homes((), (), math.inf, 0)
-    return best
+    best: tuple[bool, float, tuple[Tile, ...]] = (False, -1.0, ())
+    for _ in range(HOME_DRAWS):
+        sites: list[Tile] = []
+        near: list[dict[Tile, int]] = []
+        gap = math.inf
+        clear = True
+        while len(sites) < min(k, len(pool)):
+            site = _pick([t for t in pool if t not in sites], near, sites, rng)
+            gap = min([gap, *(d.get(site, 0) / len(land) for d in near)])
+            clear = clear and _clear(site, sites)
+            sites.append(site)
+            near.append(distances(walk, [site], STEPS4))
+        if (clear, gap) > best[:2]:
+            rng.shuffle(sites)
+            best = (clear, gap, tuple(sites))
+        if clear and gap >= target_gap:
+            break
+    return best[2]

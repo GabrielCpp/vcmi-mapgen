@@ -62,14 +62,15 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     - `steps/`: one subpackage per pipeline step, each with a `step.py` and a `result.py`
       for the values it publishes. A named artifact stands at most once on a map.
       `roads/gift.py` picks the first road tile out of a seat's home that the seat owns and the cover accepts, where the roads step stands the `Gift` map event of a seat the loot step found no room for its hut (`RoadsResult` lists the gifts and the seats left without). `roads/step.py` also places non-blocking `NON_BLOCKING_DRESSING` holes via `planning/overlays.py`. No step places `LAND_OVERLAY` terrain modifiers: the corpus lays them as thematic zones, and the generator has no zone theme.
-      `obelisk/choose.py` ranks the tiles for two obelisks per player, outside every object allowance: one within a week of each home, then one per player on the way between those, so one hero visits them all within 100 days. `obelisk/stand.py` stands each one unguarded, in the sprite of its terrain.
+      `obelisk/choose.py` ranks the tiles for two obelisks per player, outside every object allowance: one on the room each home kept near its town, then one per player on ground the seats reach on days alike, so one hero visits them all within 100 days and no seat holds one alone at its door. The step runs before the loot step, so the guards it posts later stay off the way to each obelisk. `obelisk/stand.py` stands each one unguarded, in the sprite of its terrain.
+      `gameplay/home_rooms.py` stands the sawmill, ore pit and obelisk of each home on the rooms the zone plan kept, before any other object takes the land.
       `grail/site.py` names the tile the grail lies under: the free land tile every seat
       reaches on days as alike as the map allows.
       `doors/way_out.py` weakens the door from a short land to neutral land, by up to two levels.
       `doors/garrison.py` upgrades eligible inter-zone chokepoint doors into axis-matched neutral `Garrison`s or level-gated `QuestBarrier`s with zero local 8-connected bypass.
       `vegetation/ponds.py` places decorative `INTERIOR_POND` lakes inside zone interiors before island checks.
       `scatter/wild.py` places off-route `WILD_GUARD` random monsters and open blocking pickups (`corpse`, `wagon`, `leanTo`).
-      `portal/one_way.py` places safe matched `(monolithOneWayEntrance, monolithOneWayExit)` pairs whose exit shares the main connected land component so no hero can soft-lock.
+      `portal/one_way.py` places safe matched `(monolithOneWayEntrance, monolithOneWayExit)` pairs between two zones of one player or two neutral zones, so no pair leads into a rival's land, whose exit shares the main connected land component so no hero can soft-lock.
     - `grid/`: pure grid algorithms: segmentation (`segment.py`), the quota flood (`quota.py`), components, geodesic
       paths, pockets, edge distance and noise.
     - `placement/`: where an object stands: footprint cells (`footprint.py`), the ground
@@ -86,7 +87,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       geometry (`entrances.py`), the one `ZoneRecord` per zone (`zone_index.py`) and the
       content intent per place, its role, hop from home, reward and guard level
       (`content.py`), and the guard level in front of each prize in a cut-off place
-      (`guarding.py`). `finished.py` reads a level once its gameplay objects stand, as the remote and obelisk steps build on it. `seat_plan.py` makes the `SeatPlan`, which the loot step provides once its guards stand: the seat
+      (`guarding.py`). `rooms.py` keeps a room in each home for its own sawmill, ore pit and obelisk before any tree grows (`PlanZone.kept`). `finished.py` reads a level once its gameplay objects stand, as the remote and obelisk steps build on it. `seat_plan.py` makes the `SeatPlan`, which the loot step provides once its guards stand: the seat
       forecast first to each tile within 40 days, each seat's forecast gold, and the factor on
       its piles, held between 0.75 and 3, with `deal_piles` to apply it. It also holds each seat's hero account by those days, with the prize slots the places hold counted at their fallback artifact (its `Forecast` carries the zones and those slots), and the hero power its bound seer hut owes, which `place_seat_huts` in the loot step pays on the seat's own land. It holds each seat's army account the same way (`SeatPlan.army`) and the army strength it owes (`army_owed`, from `seat_gap`, the gap to the mean), which `place_seat_army` in the loot step pays on the seat's own land with creature banks and creature boxes, the carrier drawn by corpus share (`army_pay` in `placement/rewards.py`), and one `Joiner` stack that joins any hero for free. `SeatLand` and `mostly` in `steps/loot/lands.py` name the land both pay on. `town_pay.py` owes each seat's home town what its sum, town row or army row lacks against a fair floor (`fair_floor`) and spreads it over five dated pays (`TownPay`, days 8, 15, 22, 29 and 36). `pay_home_towns` in `steps/loot/home.py` sets them as the `Town` payload once the loot objects stand, from the town account of what stands plus `scatter_forecast`, the piles the scatter step is still to add counted at the least fill seen, and `vcmi.options` writes each as a timed event of the town.
     - `reading/`: the place reader both sides share. It infers places from a corpus or a
@@ -116,6 +117,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       palette regions, one dominant terrain each. A `TerritoryFront` draws the layout, homes and
       territories: `ShapesFirst` (`shapes_first.py`) grows the shapes first, and `PlannedFront`
       (`planned.py`) cuts the land by a corpus territory plan first. `--front shapes|planned` picks it.
+      `homes.py` plans the town points on the bare land before any shape grows, and `seats.py` sends a seat to live underground when the surface is too small for every home.
       `islands.py` raises the corpus islands out of the flooded sea, each a new place.
     - `priors/`: the corpus priors as frozen values. `army.py` holds the army curve, the army a
       seat fields on each day, and the `Ladder` that maps a guard level to its strength.

@@ -109,7 +109,7 @@ def _place_open_pickups(
             continue
         room = _ZoneRoom(set(pz.passable), pz.prot)
         candidates = sorted(
-            (pz.open_set - zone.ent_bands - zone.prot - zone.town.clear - work.zoc - work.forbid)
+            (pz.open_set - zone.ent_bands - zone.prot - zone.clear - work.zoc - work.forbid)
             & room.passable
         )
         target = stoch_round(rng, len(candidates) * OPEN_PICKUP_RATE)
@@ -136,9 +136,7 @@ def _wild_candidates(lv: PileLevel, work: _ScatterWork) -> list[tuple[Tile, str]
             continue
         zone = lv.plan.zones[zr.zid]
         pz = lv.placed[zr.zid]
-        open_tiles = (
-            pz.open_set - zone.ent_bands - zone.prot - zone.town.clear - work.zoc - work.forbid
-        )
+        open_tiles = pz.open_set - zone.ent_bands - zone.prot - zone.clear - work.zoc - work.forbid
         for t in sorted(open_tiles):
             out.append((t, zone.terrain))
     return out

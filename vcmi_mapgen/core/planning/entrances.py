@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from vcmi_mapgen.core.grid.geometry import NB4
 from vcmi_mapgen.core.grid.segment import ZoneLabel
 from vcmi_mapgen.core.model import Entrance, Tile
+from vcmi_mapgen.core.placement.guards import guard_spaced
 from vcmi_mapgen.core.reading.borders import AdjacencyKind
 
 ENTRANCE_W = 3  # entrance band width in front tiles per side (hero + guard fit through)
@@ -162,6 +163,10 @@ def _gated(
     ]
 
 
+def _clear_of(front: list[Tile], posts: Sequence[Tile]) -> list[Tile]:
+    return [t for t in front if guard_spaced(t, posts)] or front
+
+
 def _zids(zone_label: ZoneLabel) -> list[int]:
     return sorted({zz for row in zone_label for zz in row if zz >= 0})
 
@@ -233,28 +238,38 @@ def plan_passages(
     the entrances ``plan_entrances`` plans with bands ``gated_w`` tiles wide, across an open
     border one entrance whose band is the whole front on each side, and none across a closed
     border or a pair ``kinds`` leaves out. A gated pair in ``doors`` gets up to its count of
-    doors instead, each ``DOOR_W`` tiles wide, the second only where the front has room."""
+    doors instead, each ``DOOR_W`` tiles wide, the second only where the front has room, and
+    none so near the door of another pair that one guard crowds the other, while its front
+    has tiles farther off. The pairs with the shortest fronts choose first."""
     fronts = _pair_fronts(zone_label)
     doors = doors or {}
     out: dict[int, list[Entrance]] = {zid: [] for zid in _zids(zone_label)}
     opened: set[tuple[int, int]] = set()
-    for a, b in sorted(fronts):
+    posts: list[Tile] = []
+    crossings: dict[tuple[int, int], list[tuple[Tile, frozenset[Tile], Tile, frozenset[Tile]]]] = {}
+    for a, b in sorted(fronts, key=lambda p: (p not in doors, len(fronts[p]), p)):
         if a >= b or kinds.get((a, b), AdjacencyKind.CLOSED) == AdjacencyKind.CLOSED:
             continue
         Ta, Tb = sorted(fronts[(a, b)]), sorted(fronts.get((b, a), ()))
         if not Ta or not Tb:
             continue
+        if (a, b) in doors:
+            Ta, Tb = _clear_of(Ta, posts), _clear_of(Tb, posts)
         geometry = (
             EntranceGeometry(entrance_w=DOOR_W, max_entrances=doors[(a, b)])
             if (a, b) in doors
             else EntranceGeometry(entrance_w=gated_w)
         )
-        crossings = _gated(Ta, Tb, geometry)
+        found = _gated(Ta, Tb, geometry)
+        if (a, b) in doors:
+            posts += [t for ra, _ba, rb, _bb in found for t in (ra, rb)]
         if kinds[(a, b)] == AdjacencyKind.OPEN:
-            ra, _ba, rb, _bb = crossings[0]
-            crossings = [(ra, frozenset(Ta), rb, frozenset(Tb))]
+            ra, _ba, rb, _bb = found[0]
+            found = [(ra, frozenset(Ta), rb, frozenset(Tb))]
             opened.add((a, b))
-        for ra, band_a, rb, band_b in crossings:
+        crossings[(a, b)] = found
+    for (a, b), found in sorted(crossings.items()):
+        for ra, band_a, rb, band_b in found:
             out[a].append(Entrance(ra, band_a, b))
             out[b].append(Entrance(rb, band_b, a))
     return Passages(out, frozenset(opened))

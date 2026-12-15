@@ -205,20 +205,11 @@ def seat_homes(
     order, and each place's player."""
     points = tuple(home_seat(label, cell, site) for cell, site in seats)
     places = tuple(layout.label[y][x] for x, y in points)
-    neighbours: dict[int, set[int]] = {p: set() for p in range(layout.places)}
-    for a, b in label_adjacency(layout.label):
-        neighbours[a].add(b)
-        neighbours[b].add(a)
-    crowded = sum(
-        b in neighbours[a] or bool(neighbours[a] & neighbours[b])
-        for i, a in enumerate(places)
-        for b in places[i + 1 :]
-    )
     gap = home_gap([[z >= 0 for z in row] for row in layout.label], points)
     owners: list[int | None] = [None] * layout.places
     for player, place in enumerate(places):
         owners[place] = player
-    return Homes(places, points, gap, crowded), owners
+    return Homes(places, points, gap), owners
 
 
 class PlannedFront:

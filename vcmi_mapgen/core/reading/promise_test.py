@@ -42,3 +42,18 @@ def test_the_way_leads_to_the_nearest_mine(catalog: Catalog) -> None:
     ways = promise_ways(catalog, mines, [em], _RES)
     assert (0, 0) in ways[0]
     assert max(x for x, _y in ways[0]) <= 10
+
+
+def test_the_way_holds_the_entrance_of_the_mine_and_the_nearest_obelisk(catalog: Catalog) -> None:
+    """Defect caught: a later guard stands on the doorstep of a player's own mine or obelisk."""
+    em = effort_map(grid_route(["." * 40] * 8), [Spot(0, 0, 0)], TOLL)
+    mine = _sawmill(catalog, 10, 4)
+    ident = catalog.candidates(Purpose.OBELISK, "grass")[0]
+    obelisks = [PlacedObject.at(ident, (x, 6), purpose=Purpose.OBELISK) for x in (20, 36)]
+    ways = promise_ways(catalog, [mine, *obelisks], [em], _RES)[0]
+    entrances = [
+        {t for t, role in o.footprint.at(o.x, o.y) if role.interactive} for o in (mine, *obelisks)
+    ]
+    assert entrances[0] & ways
+    assert entrances[1] & ways
+    assert not entrances[2] & ways

@@ -1,7 +1,7 @@
 """Safe one-way monolith pairs (`monolithOneWayEntrance` + `monolithOneWayExit`).
 
-Every pair links two distinct neutral zones that are both verified on the same connected
-land component so stepping through a one-way entrance can never soft-lock a hero
+Every pair links two zones of one side, a player's land or neutral land, both verified on the
+same connected land component so stepping through a one-way entrance can never soft-lock a hero
 (Invariant I5)."""
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import random
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 from vcmi_mapgen.core.catalog import Catalog, Crossing, PlacementContext
 from vcmi_mapgen.core.grid.reach import STEPS8, reach
@@ -19,8 +20,11 @@ from vcmi_mapgen.core.placement.cells import CellRules, legal_cells
 from vcmi_mapgen.core.placement.ground import stands
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.steps.portal import rescue as RS
+from vcmi_mapgen.core.steps.portal.crossing import side_of
+from vcmi_mapgen.core.steps.terrain_gen.result import TerritoryPlan
 
 ONE_WAY_SALT = 0x10AE
+MAX_PAIR_TRIES = 12
 MIN_PAIR_DISTANCE_SQ = 12 * 12
 MAX_ONE_WAY_PAIRS = 1
 
@@ -122,20 +126,31 @@ def _try_pair(
     return obj_in, obj_out
 
 
+def same_side_pairs(
+    zones: Sequence[ZoneRecord], plan: TerritoryPlan
+) -> list[tuple[ZoneRecord, ZoneRecord]]:
+    """The pairs of ``zones`` a free jump may join: both in one player's land or both in land no
+    player owns, so no seat lands behind the doors of another."""
+    owner = {zr.zid: side_of(plan, zr.zid).owner for zr in zones}
+    return [(a, b) for a, b in combinations(zones, 2) if owner[a.zid] == owner[b.zid]]
+
+
 def place_safe_one_way(
     catalog: Catalog,
     world: RS.PortalWorld,
     home_zids: Collection[tuple[int, int]],
     seed: int,
 ) -> int:
-    """Place up to `MAX_ONE_WAY_PAIRS` matched one-way monolith pairs on surface neutral zones
-    within the same connected land component, returning the number of pairs placed."""
+    """Place up to `MAX_ONE_WAY_PAIRS` matched one-way monolith pairs on the ``same_side_pairs``
+    of the surface zones, the homes aside, within the same connected land component. Returns the
+    number of pairs placed."""
     if 0 not in world.grids or 0 not in world.zone_records_by_level:
         return 0
     grid = world.grids[0]
     objs = world.objs_by_level[0]
     cover = world.covers[0]
     homes0 = {zid for lv, zid in home_zids if lv == 0}
+    plan = world.territories.get(0, TerritoryPlan())
     neutrals = [
         zr for zr in world.zone_records_by_level[0] if not zr.loot_zone and zr.zid not in homes0
     ]
@@ -156,17 +171,16 @@ def place_safe_one_way(
     ctx = _SiteCtx(catalog, grid, cover, main_comp, CellRules(bounds=(world.size, world.size)), rng)
     placed = 0
     used_zids: set[int] = set()
-    for ch_idx in range(min(MAX_ONE_WAY_PAIRS, len(pairs))):
+    for idents in pairs[:MAX_ONE_WAY_PAIRS]:
         avail = [zr for zr in eligible if zr.zid not in used_zids]
-        if len(avail) < 2:
+        tried = same_side_pairs(avail, plan)[:MAX_PAIR_TRIES]
+        found = ((z, _try_pair(ctx, idents, z, walkable, main_targets)) for z in tried)
+        for zones, result in found:
+            if result is None:
+                continue
+            objs.extend(result)
+            walkable -= {(o.x, o.y) for o in result}
+            used_zids.update(zr.zid for zr in zones)
+            placed += 1
             break
-        result = _try_pair(
-            ctx, pairs[ch_idx % len(pairs)], (avail[0], avail[1]), walkable, main_targets
-        )
-        if result is None:
-            continue
-        objs.extend(result)
-        walkable -= {(result[0].x, result[0].y), (result[1].x, result[1].y)}
-        used_zids.update((avail[0].zid, avail[1].zid))
-        placed += 1
     return placed

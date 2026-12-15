@@ -115,16 +115,19 @@ def promise_ways(
     resources: Sequence[str],
 ) -> dict[int, frozenset[Tile]]:
     """Per level, the tiles each player's hero walks to its nearest mine of each of
-    ``resources`` among ``objs``."""
+    ``resources`` and to its nearest obelisk among ``objs``, their entrances included."""
+    stood = list(objs)
+    obelisks = [o for o in stood if o.purpose == Purpose.OBELISK]
     out: dict[int, set[Tile]] = {}
-    for ms in _mines(catalog, objs, resources).values():
+    for ms in (*_mines(catalog, stood, resources).values(), obelisks):
         doors_of = [d for o in ms for d in doors(o)]
         for em in maps:
             priced = [
                 (e.total, i) for i, d in enumerate(doors_of) if (e := em.visit(d)) is not None
             ]
             if priced:
-                for s in em.way(doors_of[min(priced)[1]]):
+                door = doors_of[min(priced)[1]]
+                for s in (*em.way(door), door):
                     out.setdefault(s.level, set()).add((s.x, s.y))
     return {level: frozenset(tiles) for level, tiles in sorted(out.items())}
 

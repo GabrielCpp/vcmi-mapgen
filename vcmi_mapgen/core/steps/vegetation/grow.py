@@ -101,8 +101,8 @@ def grow_level(
     plan_zones = lv.plan.zones.values()
     web = frozenset[Tile]().union(*(z.prot for z in plan_zones))
     land = frozenset[Tile]().union(*(z.ts for z in plan_zones))
-    towns = frozenset[Tile]().union(*(z.town.blk for z in plan_zones))
-    forbid = lv.taken | landings | frozenset[Tile]().union(*(z.town.clear for z in plan_zones))
+    towns = frozenset[Tile]().union(*(z.walls for z in plan_zones))
+    forbid = lv.taken | landings | frozenset[Tile]().union(*(z.clear for z in plan_zones))
     level_blocked: set[Tile] = set()
     objs: list[PlacedObject] = []
     zones: dict[int, VegetatedZone] = {}

@@ -1,44 +1,54 @@
-"""Tests for choosing the home places on the grown shapes."""
+"""Tests for planning the home sites on the bare land."""
 
-import math
 import random
 
-from vcmi_mapgen.core.steps.terrain_gen.homes import choose_homes, home_points
-from vcmi_mapgen.core.steps.terrain_gen.layout import Layout
+import pytest
+
+from vcmi_mapgen.core.grid.reach import STEPS4, distances
+from vcmi_mapgen.core.model import Tile
+from vcmi_mapgen.core.steps.terrain_gen.homes import home_size, plan_homes, room_side, room_tiles
+from vcmi_mapgen.core.steps.terrain_gen.layout import Land
+from vcmi_mapgen.core.steps.terrain_gen.place_draws import HOME_FLOOR
 
 
-def _strips(n: int, width: int, side: int) -> Layout:
-    label = [[min(x // width, n - 1) for x in range(side)] for _ in range(side)]
-    anchors = tuple((p * width + width // 2, side // 2) for p in range(n))
-    return Layout(label, anchors, n)
+def _square(side: int) -> Land:
+    return [[True] * side for _ in range(side)]
 
 
-def test_a_home_fits_only_a_place_with_the_tiles_a_town_needs() -> None:
-    layout = _strips(4, 15, 60)
-    assert sorted(home_points(layout)) == [0, 1, 2, 3]
-    assert not home_points(_strips(30, 2, 60))
+def _tiles(land: Land) -> frozenset[Tile]:
+    return frozenset((x, y) for y, row in enumerate(land) for x, v in enumerate(row) if v)
 
 
-def test_the_homes_stand_apart_and_share_no_neighbour() -> None:
-    layout = _strips(6, 12, 72)
-    for seed in range(5):
-        homes = choose_homes(layout, 2, (0.5, math.inf), random.Random(seed))
-        assert len(homes.places) == 2
-        assert homes.crowded == 0
-        assert homes.gap >= 0.5
+@pytest.mark.parametrize(("side", "seats"), [(36, 2), (36, 4), (72, 4)])
+def test_each_seat_gets_the_room_of_a_town_to_itself(side: int, seats: int) -> None:
+    """Defect caught: two players of a small map start in one territory."""
+    land = _square(side)
+    for seed in range(6):
+        points = plan_homes(land, seats, 0.5, random.Random(seed))
+        rooms = [room_tiles(p, room_side()) for p in points]
+        assert len(points) == seats
+        assert len(frozenset[Tile]().union(*rooms)) == sum(len(r) for r in rooms)
+        assert all(len(r & _tiles(land)) >= HOME_FLOOR * 0.9 for r in rooms)
 
 
-def test_too_few_roomy_places_fall_back_on_any_place() -> None:
-    layout = _strips(3, 4, 12)
-    homes = choose_homes(layout, 2, (0.0, math.inf), random.Random(0))
-    assert len(homes.places) == 2
+def test_two_seats_stand_far_apart_by_walking() -> None:
+    land = _square(36)
+    for seed in range(6):
+        a, b = plan_homes(land, 2, 0.6, random.Random(seed))
+        assert distances(_tiles(land), [a], STEPS4)[b] >= 0.6 * 36
 
 
-def test_a_home_stands_in_a_place_no_larger_than_the_budget_when_enough_fit() -> None:
-    label = [[0 if x < 30 else 1 if x < 45 else 2 if x < 60 else 3 for x in range(72)]] * 72
-    layout = Layout(label, ((15, 36), (37, 36), (52, 36), (66, 36)), 4)
-    for seed in range(5):
-        homes = choose_homes(layout, 2, (0.0, 15 * 72), random.Random(seed))
-        assert 0 not in homes.places
-    homes = choose_homes(layout, 2, (0.0, 12 * 72), random.Random(0))
-    assert len(homes.places) == 2
+def test_a_home_never_stands_on_a_small_island() -> None:
+    land = [[x < 24 or x > 26 for x in range(30)] for _ in range(30)]
+    for seed in range(6):
+        assert all(x < 24 for x, _ in plan_homes(land, 2, 0.5, random.Random(seed)))
+
+
+def test_land_too_small_for_a_town_room_still_seats_every_player() -> None:
+    assert len(set(plan_homes(_square(10), 3, 0.5, random.Random(1)))) == 3
+
+
+def test_a_home_leaves_half_the_share_of_a_seat_and_keeps_the_room_of_a_town() -> None:
+    assert home_size(600, 1000.0, 800.0) == 400
+    assert home_size(600, 300.0, 800.0) == 300
+    assert home_size(600, 1000.0, 100.0) == HOME_FLOOR

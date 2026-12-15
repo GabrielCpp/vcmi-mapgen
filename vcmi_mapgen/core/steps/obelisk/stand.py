@@ -53,15 +53,16 @@ def tiles_by_level(free: NDArray[np.bool_], em: EffortMap) -> dict[int, set[Tile
 @final
 @dataclass(frozen=True, slots=True)
 class OpenDoorFooting:
-    """The zone footing with every door of the body and its approach on ``tiles``, and no door
-    on ``kept``, which the sprite above the door may overhang."""
+    """The zone footing with every door of the body on ``doors`` and its approach on ``tiles``,
+    and no door on ``kept``, which the sprite above the door may overhang."""
 
+    doors: AbstractSet[Tile]
     tiles: AbstractSet[Tile]
     kept: AbstractSet[Tile]
 
     def admits(self, site: ZoneSite, ident: Identity, anchor: Tile) -> bool:
         return ZONE_FOOTING.admits(site, ident, anchor) and all(
-            t in self.tiles and t not in self.kept for t in door_cells(ident.footprint, anchor)
+            t in self.doors and t not in self.kept for t in door_cells(ident.footprint, anchor)
         )
 
     def fit(self, site: ZoneSite, ident: Identity, anchor: Tile) -> Fit | None:
@@ -83,19 +84,22 @@ class Stander:
     _sites: dict[tuple[int, int], ZoneSite] = field(default_factory=dict)
 
     def stand(self, spots: Sequence[Spot]) -> Spot | None:
-        """Stand one obelisk at or beside the first of ``spots`` with room, and return its
-        door, None when none has room. It keeps off the ways to every other door, or off the
-        last ways alone when the level is too crowded for that."""
+        """Stand one obelisk with its door on one of ``spots``, at or beside the first with
+        room, and return that door, None when none has room. It keeps off the ways to every
+        other door, or off the last ways alone when the level is too crowded for that."""
+        doors: dict[int, set[Tile]] = {}
+        for s in spots:
+            doors.setdefault(s.level, set()).add((s.x, s.y))
         for crowded in (False, True):
             for spot in spots:
-                obj = self._at(spot, crowded=crowded)
+                obj = self._at(spot, doors[spot.level], crowded=crowded)
                 if obj is not None:
                     self.objs.append(obj)
                     x, y = door_cells(obj.footprint, (obj.x, obj.y))[0]
                     return Spot(spot.level, x, y)
         return None
 
-    def _at(self, spot: Spot, *, crowded: bool) -> PlacedObject | None:
+    def _at(self, spot: Spot, doors: AbstractSet[Tile], *, crowded: bool) -> PlacedObject | None:
         fl = self.levels.get(spot.level)
         tile = (spot.x, spot.y)
         site = None if fl is None else self._site(fl, tile)
@@ -106,7 +110,7 @@ class Stander:
         if not pool:
             return None
         rng = random.Random(f"{self.seed}/{OBELISK_SALT}/{spot.level}/{spot.x}/{spot.y}")
-        footing = OpenDoorFooting(self.tiles[spot.level], fl.last if crowded else fl.kept)
+        footing = OpenDoorFooting(doors, self.tiles[spot.level], fl.last if crowded else fl.kept)
         return site.place(Purpose.OBELISK, rng.choice(pool), [tile], footing, guard=0)
 
     def _site(self, fl: FinishedLevel, tile: Tile) -> ZoneSite | None:

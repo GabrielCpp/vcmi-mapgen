@@ -13,6 +13,7 @@ from vcmi_mapgen.core.steps.doors.guards import (
     open_zones,
     player_door_cap,
     territory_areas,
+    unguarded,
 )
 from vcmi_mapgen.core.steps.terrain_gen.result import PlannedDoor, PlannedPlace, TerritoryPlan
 
@@ -145,3 +146,11 @@ def test_a_door_past_the_open_land_of_a_home_leaves_days_to_reach_the_mines() ->
     assert land == {0, 1}
     assert player_door_cap(CHAIN.doors[1], land, TOLL, 14) == 3
     assert player_door_cap(CHAIN.doors[2], land, TOLL, 14) == TOP_LEVEL
+
+
+def test_a_door_between_two_players_is_guarded_even_into_a_free_zone() -> None:
+    """Defect caught: two players attack each other on day 1 through a door left open."""
+    rivals = PlannedDoor((0, 1), (0, 1), (0, 1), ((4, 2), (5, 2)))
+    assert not unguarded(rivals, {0, 1})
+    assert unguarded(PLAYER_DOOR, {1})
+    assert not unguarded(PLAYER_DOOR, {7})

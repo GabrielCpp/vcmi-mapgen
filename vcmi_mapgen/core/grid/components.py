@@ -3,6 +3,7 @@ walled off from every walkable anchor."""
 
 from __future__ import annotations
 
+import collections
 from collections.abc import Collection
 from collections.abc import Set as AbstractSet
 
@@ -46,3 +47,9 @@ def components(tiles: AbstractSet[Tile], steps: Steps = STEPS4) -> dict[Tile, in
             label[t] = n
         n += 1
     return label
+
+
+def cut_off(ts: AbstractSet[Tile]) -> int:
+    """The tiles of ``ts`` outside its largest 4-connected piece."""
+    pieces = collections.Counter(components(ts, STEPS4).values())
+    return pieces.total() - max(pieces.values(), default=0)

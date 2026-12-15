@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from typing import final
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
+from vcmi_mapgen.core.grid.components import cut_off
 from vcmi_mapgen.core.grid.geometry import NB8, edge_dist
 from vcmi_mapgen.core.grid.paths import geodesic_path
 from vcmi_mapgen.core.grid.reach import HERO_STEPS
@@ -21,11 +22,20 @@ from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement import footprint as FP
 from vcmi_mapgen.core.placement import water as WT
 from vcmi_mapgen.core.placement.footprint import footprint_cells, overlay_cells
+from vcmi_mapgen.core.placement.ground import Ground
 from vcmi_mapgen.core.placement.guards import inflate_gap
 from vcmi_mapgen.core.placement.site import door_cells, path_to_web
 from vcmi_mapgen.core.planning.borders import wall_shares
 from vcmi_mapgen.core.planning.entrances import Passages, all_passages
 from vcmi_mapgen.core.planning.player_zones import select_player_zones
+from vcmi_mapgen.core.planning.rooms import (
+    NO_ROOM,
+    HomeLand,
+    HomeRoom,
+    Room,
+    home_pools,
+    home_rooms,
+)
 from vcmi_mapgen.core.planning.web import WebOptions, ZoneRef, protected_web
 from vcmi_mapgen.core.priors.gameplay import GameplayStats, TerrainStats
 
@@ -35,22 +45,11 @@ MIN_AREA = 25
 
 
 @dataclass(frozen=True, slots=True)
-class TownRoom:
-    cells: frozenset[Tile]
-    clear: frozenset[Tile]
-    blk: frozenset[Tile]
-    path: tuple[Tile, ...]
-
-
-NO_ROOM = TownRoom(NO_TILES, NO_TILES, NO_TILES, ())
-
-
-@dataclass(frozen=True, slots=True)
 class PlanZone:
     """One zone before any tree grows: its terrain and tiles, its planned entrances and their
     bands, its 8-connected rim, the walkable web, and the room kept for a player town
     (``NO_ROOM`` in any other zone), and the zone's share of the walls between it and its
-    walled neighbours."""
+    walled neighbours. A home also keeps ``kept``, the rooms of its sawmill, ore pit and obelisk."""
 
     terrain: str
     ts: frozenset[Tile]
@@ -58,8 +57,24 @@ class PlanZone:
     prot: frozenset[Tile]
     rim8: frozenset[Tile]
     ent_bands: frozenset[Tile]
-    town: TownRoom = NO_ROOM
+    town: Room = NO_ROOM
     wall: frozenset[Tile] = NO_TILES
+    kept: tuple[HomeRoom, ...] = ()
+
+    @property
+    def rooms(self) -> tuple[Room, ...]:
+        """The room of the town and of each other building of a home."""
+        return (self.town, *(k.room for k in self.kept))
+
+    @property
+    def clear(self) -> frozenset[Tile]:
+        """The tiles of the kept rooms no tree covers."""
+        return NO_TILES.union(*(r.clear for r in self.rooms))
+
+    @property
+    def walls(self) -> frozenset[Tile]:
+        """The tiles the kept rooms will block."""
+        return NO_TILES.union(*(r.blk for r in self.rooms))
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,13 +330,38 @@ class _ZonePlanner:
         )
 
 
+def _splits(ts: AbstractSet[Tile], blk: AbstractSet[Tile]) -> bool:
+    return cut_off(ts - blk) > cut_off(ts) + WT.SHORE_NOOK
+
+
+@dataclass(frozen=True, slots=True)
+class Shut:
+    """The ``doors`` room no cell of a town covers, and the ``gates`` room that walls the zone
+    with it."""
+
+    doors: frozenset[Tile] = NO_TILES
+    gates: frozenset[Tile] = NO_TILES
+
+    def bars(self, zone: PlanZone, town: Room) -> bool:
+        """Whether ``town`` covers a door, opens onto the border of the zone, where the wall
+        could not close, or parts the zone with the gates."""
+        if town.cells & self.doors or (town.clear - town.blk) & zone.rim8:
+            return True
+        return _splits(zone.ts - self.gates, town.blk)
+
+
 def town_room(
-    catalog: Catalog, zone: PlanZone, off: AbstractSet[Tile], size: int = 0
-) -> TownRoom | None:
+    catalog: Catalog,
+    zone: PlanZone,
+    off: AbstractSet[Tile],
+    size: int = 0,
+    shut: Shut | None = None,
+) -> Room | None:
     """The town spot nearest the zone centre before any tree grows: the footprint and approach
     inside the zone and clear of ``off``, the blocking cells off the web, and a walk from the
     approach to the web. Given the map ``size``, the sprite's overlay cells block nothing, so
-    they may lie anywhere on the map, outside the zone and on ``off``."""
+    they may lie anywhere on the map, outside the zone and on ``off``. The town
+    never stands where ``shut`` bars it."""
     ident = catalog.random_town()
     area = len(zone.ts)
     cx = sum(t[0] for t in zone.ts) / area + (ident.footprint.width - 1) / 2.0
@@ -339,9 +379,12 @@ def town_room(
         if any(t in zone.prot for t in blk):
             continue
         path = path_to_web(approach, zone.prot, zone.ts - set(blk))
-        if path:
-            clear = frozenset([*blk, *door_cells(ident.footprint, anchor), approach])
-            return TownRoom(cells, clear, frozenset(blk), tuple(path))
+        if not path:
+            continue
+        clear = frozenset([*blk, *door_cells(ident.footprint, anchor), approach])
+        town = Room(cells, clear, frozenset(blk), tuple(path), anchor)
+        if shut is None or not shut.bars(zone, town):
+            return town
     return None
 
 
@@ -351,14 +394,52 @@ def _room_off(landings: Landings, zone: PlanZone, tunnels: AbstractSet[Tile]) ->
     return off
 
 
+def _around(tiles: AbstractSet[Tile]) -> frozenset[Tile]:
+    return frozenset((x + dx, y + dy) for x, y in tiles for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def _with_rooms(
+    catalog: Catalog,
+    home: PlanZone,
+    off: AbstractSet[Tile],
+    doors: AbstractSet[Tile],
+    ground: Ground,
+) -> PlanZone:
+    """``home`` with room kept for its own sawmill, ore pit and obelisk, opening onto neither the
+    border nor its wall."""
+    taken = set(off)
+    inflate_gap(taken, home.town.cells)
+    anchor = home.town.anchor
+    if anchor is None:
+        return home
+    door = door_cells(catalog.random_town().footprint, anchor)[0]
+    land = HomeLand(
+        home.ts,
+        home.prot,
+        frozenset(taken),
+        home.ent_bands | _around(doors),
+        home.rim8 | home.wall,
+        home.town.blk,
+        door,
+        ground,
+    )
+    kept, web = home_rooms(catalog, land, home_pools(catalog, home.terrain))
+    return replace(home, kept=kept, prot=web)
+
+
 @dataclass(frozen=True, slots=True)
 class HomeRequest:
-    """How many player zones to pick, the ``(level, zid)`` zones to try first, and the map
-    side a preferred zone's town may spread its overlay cells over."""
+    """How many player zones to pick, the ``(level, zid)`` zones to try first, the map side a
+    preferred zone's town may spread its overlay cells over, the room the planned gates keep
+    on both levels, which no town takes, and each level's door tiles, which no town's sprite
+    covers, and the terrain of each level."""
 
     players: int
     preferred: Sequence[tuple[int, int]] = ()
     size: int = 0
+    gates: frozenset[Tile] = NO_TILES
+    doors: Mapping[int, frozenset[Tile]] = field(default_factory=dict[int, frozenset[Tile]])
+    grounds: Mapping[int, Ground] = field(default_factory=dict[int, Ground])
 
 
 def plan_player_zones(
@@ -371,21 +452,28 @@ def plan_player_zones(
     """Pick the player zones among those with room for a town, the preferred ones first, and
     keep that room: the town's blocking cells, door and approach stay free of vegetation,
     count as walls when vegetation keeps its ground reachable, and its approach joins the web.
-    A preferred zone's town may lay its overlay cells anywhere on the map."""
+    A preferred zone's town may lay its overlay cells anywhere on the map, and stands on a
+    tunnel, then on an entrance, when no other tile of the zone takes it."""
     players, preferred = homes.players, homes.preferred
-    rooms: dict[tuple[int, int], TownRoom | None] = {}
+    rooms: dict[tuple[int, int], Room | None] = {}
 
-    def room(level: int, zid: int) -> TownRoom | None:
+    def room(level: int, zid: int) -> Room | None:
         if (level, zid) not in rooms:
             pl = levels.get(level)
             zone = pl.zones.get(zid) if pl is not None else None
-            off = (
-                NO_TILES
-                if zone is None or pl is None
-                else _room_off(pl.landings, zone, tunnels if level == 1 else NO_TILES)
-            )
-            loose = homes.size if (level, zid) in preferred else 0
-            rooms[level, zid] = None if zone is None else town_room(catalog, zone, off, loose)
+            if zone is None or pl is None:
+                rooms[level, zid] = None
+                return None
+            dug = tunnels if level == 1 else NO_TILES
+            home = (level, zid) in preferred
+            offs = [_room_off(pl.landings, zone, dug | homes.gates)]
+            if home:
+                offs += [_room_off(pl.landings, zone, homes.gates), set(homes.gates), set[Tile]()]
+            shut = Shut(_around(homes.doors.get(level, NO_TILES)), homes.gates)
+            size = homes.size if home else 0
+            tries = [(off, shut) for off in offs] + ([(set[Tile](), None)] if home else [])
+            found = (town_room(catalog, zone, off, size, kept) for off, kept in tries)
+            rooms[level, zid] = next((r for r in found if r is not None), None)
         return rooms[level, zid]
 
     picks = select_player_zones(
@@ -397,7 +485,12 @@ def plan_player_zones(
         if kept is None:
             continue
         zone = zones[level][zid]
-        zones[level][zid] = replace(zone, town=kept, prot=zone.prot | frozenset(kept.path))
+        home = replace(zone, town=kept, prot=zone.prot | frozenset(kept.path))
+        dug = tunnels if level == 1 else NO_TILES
+        off = set(dug | homes.gates)
+        inflate_gap(off, levels[level].landings.blk | levels[level].landings.appr)
+        doors = _around(homes.doors.get(level, NO_TILES))
+        zones[level][zid] = _with_rooms(catalog, home, off | doors, doors, homes.grounds[level])
     if players and len(picks) < players:
         print(f"  WARNING: only {len(picks)} zones can host a player town (requested {players})")
     return ZonePlan(

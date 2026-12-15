@@ -151,9 +151,10 @@ def straighten(
 ) -> Straightened:
     """Lift the decorations off each road tile off ``walk`` that a lift opens, then lay each
     corner join of ``roads`` along a side. ``walk`` is the walkable land, ``zoc``
-    the tiles beside a guard, ``open_land`` the land no gate blocks and ``objs`` the level's
-    objects. Of the two tiles beside a join, the one whose decorations free the fewest tiles
-    is lifted and joins the road. A join stays as it is when neither side holds decorations
+    the tiles beside a guard or inside a gate, ``open_land`` the land no gate blocks and
+    ``objs`` the level's objects. Of the two tiles beside a join, the one whose decorations free the
+    fewest tiles is lifted and joins the road. A join stays as it is when neither side holds
+    decorations
     alone, or when freeing a side would open a way past a guard or between two places a
     wall keeps apart."""
     ground = _Ground(walk, zoc, open_land, objs)

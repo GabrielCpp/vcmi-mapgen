@@ -156,6 +156,15 @@ def open_zones(
     }
 
 
+def unguarded(door: PlannedDoor, free: AbstractSet[int]) -> bool:
+    """Whether ``door`` stays open because it leads into one of the ``free`` zones. A door
+    between the lands of two players never does."""
+    a, b = door.owners
+    if a is not None and b is not None and a != b:
+        return False
+    return any(z in free for z in door.zones)
+
+
 def door_tile(door: PlannedDoor, fits: Callable[[Tile], bool]) -> Tile | None:
     """The first tile of the door a guard ``fits`` on, None when neither takes one."""
     return next((t for t in door.tiles if fits(t)), None)

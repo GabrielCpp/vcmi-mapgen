@@ -11,7 +11,7 @@ its home zone."""
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import final, override
 
 from vcmi_mapgen.core.catalog import Catalog
@@ -38,6 +38,7 @@ from vcmi_mapgen.core.planning import zone_plan as ZPL
 from vcmi_mapgen.core.planning.conditions import read_conditions
 from vcmi_mapgen.core.planning.content import ContentPlan
 from vcmi_mapgen.core.planning.pricing import effort_with
+from vcmi_mapgen.core.planning.rooms import Room
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.reading.contest import enemy_pairs, gold_mines
 from vcmi_mapgen.core.reading.effort import EffortMap
@@ -52,7 +53,7 @@ from vcmi_mapgen.core.reading.promise import (
 )
 from vcmi_mapgen.core.reading.repeats import level_land
 from vcmi_mapgen.core.reading.routes import Spot, route_map
-from vcmi_mapgen.core.reading.supply import supply_gaps
+from vcmi_mapgen.core.reading.supply import entrance, supply_gaps
 from vcmi_mapgen.core.steps.doors.result import DoorGuards
 from vcmi_mapgen.core.steps.gameplay.allocate import (
     Guarding,
@@ -65,8 +66,9 @@ from vcmi_mapgen.core.steps.gameplay.allocate import (
 )
 from vcmi_mapgen.core.steps.gameplay.economy import assign_prisons, tie_dwellings
 from vcmi_mapgen.core.steps.gameplay.exclusion import SpacingRule
-from vcmi_mapgen.core.steps.gameplay.gate_pairs import place_gate_pairs
+from vcmi_mapgen.core.steps.gameplay.gate_pairs import GatePlan, place_gate_pairs
 from vcmi_mapgen.core.steps.gameplay.gold import GoldSpot
+from vcmi_mapgen.core.steps.gameplay.home_rooms import HomeRooms, stand_home_rooms, waiting_walls
 from vcmi_mapgen.core.steps.gameplay.homes import player_towns
 from vcmi_mapgen.core.steps.gameplay.landmark import (
     LANDMARK_FLOOR,
@@ -89,7 +91,7 @@ from vcmi_mapgen.core.steps.gameplay.result import (
 )
 from vcmi_mapgen.core.steps.gameplay.sea_links import SeaLinks, sea_way
 from vcmi_mapgen.core.steps.gameplay.shipyards import Link, Shore, place_link, place_shipyards
-from vcmi_mapgen.core.steps.gameplay.supply import stand_pairs
+from vcmi_mapgen.core.steps.gameplay.supply import HomeLands, stand_pairs
 from vcmi_mapgen.core.steps.terrain_gen.result import Accents, PlaceMap, Segmentation
 from vcmi_mapgen.core.steps.vegetation.result import LootZones, VegetationResult
 
@@ -242,14 +244,14 @@ class GameplayStep(PipelineStep):
             level: self._index(catalog, level, map_state) for level in sorted(self._plan.levels)
         }
         gates = self._place_gates(catalog, indexes, map_state)
-        self._place_player_towns(catalog, indexes)
+        homes = self._place_homes(catalog, indexes)
         self._keep_home_ways(indexes, map_state)
         if 0 in indexes:
             self._place_shipyards(indexes[0], map_state, catalog)
             self._link_starts(catalog, indexes, map_state)
         sites = _sites(indexes, self._loot)
         towns = [o for s in sites for o in s.objs if o.purpose == Purpose.TOWN]
-        _ = stand_pairs(sites, site_variants(catalog), towns, self._guarding)
+        _ = stand_pairs(sites, site_variants(catalog), towns, self._guarding, homes)
         self._place_landmarks(catalog, indexes, map_state)
         first = self._keep_promise(catalog, indexes, map_state)
         for line in first.warnings:
@@ -368,7 +370,10 @@ class GameplayStep(PipelineStep):
         picker = Picker(catalog, rng, has_water, self.subterrain)
         variants = site_variants(catalog)
         short, self._ranking = placement.place(
-            plan, picker, price, lambda new: stand_pairs(sites, variants, new, self._guarding)
+            plan,
+            picker,
+            price,
+            lambda new: stand_pairs(sites, variants, new, self._guarding, HomeLands(self._lands())),
         )
         self._log += [f"WARNING: gameplay shortfall: {line}" for line in short.lines()]
         self._short = short
@@ -414,6 +419,13 @@ class GameplayStep(PipelineStep):
             player_towns=self._player_towns(towns),
         )
 
+    def _lands(self) -> dict[tuple[int, int], int]:
+        return {
+            (level, zid): land
+            for level, lp in self._places.levels.items()
+            for zid, land in lp.territories.zones.items()
+        }
+
     def _pick_player_zones(self) -> None:
         self._player_zids = list(self._plan.player_zids)
         self._ctx.provide(TownsIndex(player_zids=self._player_zids))
@@ -421,19 +433,33 @@ class GameplayStep(PipelineStep):
     def _place_gates(
         self, catalog: Catalog, indexes: dict[int, SiteIndex], map_state: MapState
     ) -> GateResult:
-        landings = self._landings() if 0 in indexes else set[Tile]()
-        for level, idx in indexes.items():
-            rooms = (zone.town.cells for zone in self._plan.levels[level].zones.values())
-            idx.lf.avoid = frozenset[Tile]().union(*rooms) | (landings if level == 0 else NO_TILES)
+        self._hold(indexes, lambda zone: zone.rooms)
         gates = GateResult()
         if self.subterrain and 0 in indexes and 1 in indexes:
             pair = (indexes[0], indexes[1])
-            plan = (self.priors.gates, self._places.gates)
+            seated = any(level == 1 for level, _ in self._content.homes)
+            plan = GatePlan(self.priors.gates, self._places.gates, seated)
             gates = place_gate_pairs(catalog, pair, plan, map_state.size, self.seed)
-        for level, idx in indexes.items():
-            idx.lf.avoid = landings if level == 0 else NO_TILES
         map_state.gate_blk = gates.gate_blk
         return gates
+
+    def _hold(
+        self, indexes: Mapping[int, SiteIndex], rooms: Callable[[ZPL.PlanZone], Iterable[Room]]
+    ) -> None:
+        """Keep every object off the landings and off the ``rooms`` of each zone, and off
+        nothing else."""
+        for level, idx in indexes.items():
+            held = self._landings() if level == 0 else set[Tile]()
+            zones = self._plan.levels[level].zones.values()
+            idx.lf.avoid = held.union(*(r.cells for zone in zones for r in rooms(zone)))
+
+    def _place_homes(self, catalog: Catalog, indexes: dict[int, SiteIndex]) -> HomeLands:
+        self._hold(indexes, lambda zone: [k.room for k in zone.kept])
+        self._place_player_towns(catalog, indexes)
+        stood = stand_home_rooms(self._home_rooms(indexes), self._guarding)
+        self._hold(indexes, lambda _zone: ())
+        self._move_player_towns(catalog, indexes)
+        return HomeLands(self._lands(), stood)
 
     def _place_player_towns(self, catalog: Catalog, indexes: dict[int, SiteIndex]) -> None:
         self._homes, self._moved = {}, []
@@ -444,13 +470,26 @@ class GameplayStep(PipelineStep):
                 continue
             ident = catalog.random_town()
             footing = HOME_FOOTING if (level, zid) in self._content.homes else None
-            town = site.place(Purpose.TOWN, ident, site.centroid_order(ident), footing)
+            zone = self._plan.levels[level].zones[zid]
+            kept = zone.town.anchor
+            site.waiting = waiting_walls(zone.kept)
+            town = site.stand(Purpose.TOWN, ident, kept, HOME_FOOTING) if kept else None
+            if town is None:
+                town = site.place(Purpose.TOWN, ident, site.centroid_order(ident), footing)
             if town is None:
                 print(f"  WARNING: player zone {zid} (level {level}) could not fit its town")
             else:
                 self._homes[level, zid] = town
                 self._starts[level].protect(town)
-        self._move_player_towns(catalog, indexes)
+
+    def _home_rooms(self, indexes: Mapping[int, SiteIndex]) -> HomeRooms:
+        return {
+            (level, entrance(town)): (
+                indexes[level].sites[zid],
+                self._plan.levels[level].zones[zid].kept,
+            )
+            for (level, zid), town in self._homes.items()
+        }
 
     def _move_player_towns(self, catalog: Catalog, indexes: dict[int, SiteIndex]) -> None:
         sites = _sites(indexes, self._loot)

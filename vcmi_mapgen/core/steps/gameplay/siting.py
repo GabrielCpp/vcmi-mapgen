@@ -33,7 +33,7 @@ from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.fallback import smaller
 from vcmi_mapgen.core.placement.guard_draw import GuardDraw
 from vcmi_mapgen.core.placement.late import late_guard
-from vcmi_mapgen.core.placement.power import guard_floor
+from vcmi_mapgen.core.placement.power import front_floor, guard_floor
 from vcmi_mapgen.core.placement.site import (
     NEIGHBOURHOOD,
     Footing,
@@ -45,7 +45,9 @@ from vcmi_mapgen.core.placement.site import (
     large,
     openness,
 )
+from vcmi_mapgen.core.placement.stack import DAYS_PER_WEEK
 from vcmi_mapgen.core.priors.effort import BANDS
+from vcmi_mapgen.core.reading.accounts import TOWN_GOLD
 from vcmi_mapgen.core.reading.contest import soonest
 from vcmi_mapgen.core.reading.effort import EffortMap
 from vcmi_mapgen.core.reading.families import (
@@ -433,6 +435,8 @@ class Siting:
 
     def _stand_drawn(self, slot: Slot, purpose: str, guard: int) -> tuple[str, PlacedObject] | None:
         self._kind = None
+        if slot.player is None and purpose == Purpose.TOWN:
+            guard = max(guard, self._town_guard())
         if self.gold is not None and slot.family in CONTESTED_FAMILIES:
             return self._stand_gold(slot, purpose, guard)
         if self.gold is not None and slot.family == PlacementContext.MARITIME_SUPPORT:
@@ -443,6 +447,13 @@ class Siting:
             return self._stand_spread(slot, purpose, guard)
         groups = self._pool = self._groups(slot, purpose, guard)
         return self._stand(slot.family, groups, {})
+
+    def _town_guard(self) -> int:
+        """The guard level a neutral town stands behind, the price of its week of pay. The
+        corpus records none."""
+        if not self.sites:
+            return 0
+        return self.sites[0].stacks.ladder.level_of(front_floor(DAYS_PER_WEEK * TOWN_GOLD))
 
     def _weighted(self, slot: Slot, purpose: str) -> bool:
         """Whether ``slot`` is drawn over the whole map by the spacing weight of its kind: it
@@ -856,7 +867,8 @@ class Siting:
 
     def _spreads(self, family: str, level: int) -> Codes:
         rows, back = self._patterns(level)
-        cost = [self.reach.cost(family, row, SLACK) for row in rows]
+        slack = 0 if family_purpose(family) == Purpose.TOWN else SLACK
+        cost = [self.reach.cost(family, row, slack) for row in rows]
         return np.array(cost, dtype=np.int64)[back]
 
     def _patterns(self, level: int) -> tuple[list[Bands], NDArray[np.intp]]:

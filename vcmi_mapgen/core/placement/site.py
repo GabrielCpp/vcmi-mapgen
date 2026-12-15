@@ -53,6 +53,7 @@ from vcmi_mapgen.core.model import (
 )
 from vcmi_mapgen.core.model.purpose import DECOR, FLANKED, Purpose
 from vcmi_mapgen.core.model.terrain import Terrain
+from vcmi_mapgen.core.placement import water as WT
 from vcmi_mapgen.core.placement.footprint import footprint_cells, overlay_cells
 from vcmi_mapgen.core.placement.ground import Ground, stands
 from vcmi_mapgen.core.placement.guards import (
@@ -323,7 +324,9 @@ class ZoneSite:
     approaches) is off-limits to any footprint; ``reach`` is every tile the web reaches
     through ``passable`` and ``comp`` labels its connected pieces. ``lifted`` holds the trees
     the zone's objects took the place of. ``stacks`` names the creature and count of each guard
-    the zone posts and starts as the default army, which a step with priors replaces."""
+    the zone posts and starts as the default army, which a step with priors replaces.
+    ``waiting`` holds the cells planned buildings will block, which no tree or seal may
+    shut in."""
 
     def __init__(
         self, catalog: Catalog, zid: int, zone: SiteZone, lf: LevelField, seed: int
@@ -353,6 +356,7 @@ class ZoneSite:
         self.town_center: tuple[float, float] | None = None
         self.gates: int = 0
         self.lifted: list[PlacedObject] = []
+        self.waiting: frozenset[Tile] = frozenset()
 
     def fit(
         self, ident: Identity, anchor: Tile, mine: bool = False, spill: bool = False
@@ -434,10 +438,12 @@ class ZoneSite:
         self.comp = components(reach, HERO_STEPS)
         self.comp4 = components(reach, STEPS4)
 
-    def reach_without(self, blk: Iterable[Tile], spare: int = 0) -> set[Tile] | None:
+    def reach_without(
+        self, blk: Iterable[Tile], spare: int = 0, *, squeeze: bool = False
+    ) -> set[Tile] | None:
         """The reach once ``blk`` closes, or None when the cut splits a piece a hero walks or
-        leaves one joined only through a diagonal squeeze, or strands more than ``spare``
-        tiles or a reserved one."""
+        leaves one joined only through a diagonal ``squeeze`` it does not allow, or strands
+        more than ``spare`` tiles or a reserved one."""
         cut = set(blk) & self.reach
         left = self.reach - cut
         if not cut:
@@ -454,6 +460,8 @@ class ZoneSite:
         if len(stranded) > spare or stranded & self.reserved:
             return None
         left -= stranded
+        if squeeze:
+            return left
         after4 = components(left, STEPS4)
         kept4: dict[int, int] = {}
         if any(kept4.setdefault(self.comp4[t], after4[t]) != after4[t] for t in left):
@@ -514,19 +522,49 @@ class ZoneSite:
                 rejected.add(t)
         return None
 
-    def try_commit(
-        self, purpose: str, ident: Identity, anchor: Tile, fit: Fit, guard: int | None = None
+    def stand(
+        self,
+        purpose: str,
+        ident: Identity,
+        anchor: Tile,
+        footing: Footing,
+        guard: int | None = None,
     ) -> PlacedObject | None:
-        obj = PlacedObject.at(
+        """``ident`` at ``anchor``, a spot an earlier step kept clear for it, even when its body
+        sends a hero the long way round."""
+        fit = spot(self, footing, ident, anchor)
+        if fit is None:
+            return None
+        return self._try(self._object(purpose, ident, anchor), ident, fit, guard, kept=True)
+
+    def try_commit(
+        self,
+        purpose: str,
+        ident: Identity,
+        anchor: Tile,
+        fit: Fit,
+        guard: int | None = None,
+    ) -> PlacedObject | None:
+        return self._try(self._object(purpose, ident, anchor), ident, fit, guard, kept=False)
+
+    def _object(self, purpose: str, ident: Identity, anchor: Tile) -> PlacedObject:
+        return PlacedObject.at(
             ident,
             anchor,
             level=self.lf.level,
             purpose=purpose,
             payload=self._payload(purpose, anchor),
         )
+
+    def _try(
+        self, obj: PlacedObject, ident: Identity, fit: Fit, guard: int | None, *, kept: bool
+    ) -> PlacedObject | None:
         mark = self.lf.covers.mark()
         carved = self.carve(obj)
-        reach = None if carved is None else self._admit(obj, ident, fit, guard)
+        if carved is None or (not kept and self.detours(fit[1])):
+            reach = None
+        else:
+            reach = self._admit(obj, ident, fit, guard, kept=kept)
         if carved is None or reach is None:
             self.lf.covers.rollback(mark)
             return None
@@ -535,14 +573,15 @@ class ZoneSite:
         return obj
 
     def _admit(
-        self, obj: PlacedObject, ident: Identity, fit: Fit, guard: int | None
+        self, obj: PlacedObject, ident: Identity, fit: Fit, guard: int | None, *, kept: bool
     ) -> set[Tile] | None:
-        if not self.lf.accepts(obj) or self.detours(fit[1]):
+        if not self.lf.accepts(obj):
             return None
         guarded = obj.purpose == Purpose.MINE if guard is None else guard > 0
         if guarded and self.lf.parts(self.guard_tile(ident, fit[2]), fit[1]):
             return None
-        return self.reach_without(fit[1])
+        spare = WT.SHORE_NOOK if kept else 0
+        return self.reach_without(fit[1], spare, squeeze=kept)
 
     def carve(self, obj: PlacedObject) -> tuple[list[PlacedObject], list[PlacedObject]] | None:
         """Lift the trees under ``obj``'s doors off the cover index and cover the blocking cells
@@ -651,7 +690,7 @@ class ZoneSite:
         plant = PlacedObject.at(self.rng.choice(pool), t, level=self.lf.level, purpose="")
         if not self.lf.accepts(plant) or self.detours([t]):
             return False
-        reach = self.reach_without([t])
+        reach = self._reach_past(t)
         if reach is None:
             return False
         self.lf.plant(plant, t)
@@ -742,11 +781,18 @@ class ZoneSite:
             and self.lf.walkable(s)
         )
 
+    def _reach_past(self, t: Tile) -> set[Tile] | None:
+        """The reach once one tree closes ``t``, or None when it shuts land in, today or once
+        the ``waiting`` buildings stand."""
+        if self.reach_without([t, *self.waiting], WT.SHORE_NOOK, squeeze=True) is None:
+            return None
+        return self.reach_without([t])
+
     def _seal(self, ident: Identity, s: Tile) -> None:
         seal = PlacedObject.at(ident, s, level=self.lf.level, purpose=Purpose.MINE_SEAL)
         if not self.lf.accepts(seal):
             return
-        reach = self.reach_without([s])
+        reach = self._reach_past(s)
         if reach is None:
             return
         self.lf.claim(seal, [s], [s])
@@ -961,6 +1007,7 @@ def footing_for(purpose: str, guard: int) -> Footing:
 ZONE_FOOTING = ZoneFooting()
 HOME_FOOTING = TownFooting(loose_overlay=True)
 MINE_FOOTING = ZoneFooting(mine=True)
+SPILL_FOOTING = ZoneFooting(spill=True)
 SUPPLY_FOOTING = ZoneFooting(mine=True, spill=True)
 FOOTINGS: dict[str, Footing] = {Purpose.TOWN: HOME_FOOTING, Purpose.MINE: MINE_FOOTING}
 GUARDED_FOOTINGS: dict[str, Footing] = {Purpose.TOWN: GuardedFooting(HOME_FOOTING)}

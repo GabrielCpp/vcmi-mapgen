@@ -2,8 +2,8 @@
 land, the homes and the territories stand on them, the water floods, and the roles label
 them. Each place is base-coated with its dominant terrain, then painted with transition
 bands, accents and texture. The underground keeps the macro path for its caves, and its places
-split into territories by the same front as the surface, with no home, the gates between
-the levels counted as doors."""
+split into territories by the same front as the surface, around the homes of the seats that
+live there, the gates between the levels counted as doors."""
 
 import collections
 import random
@@ -23,7 +23,7 @@ from vcmi_mapgen.core.reading.paint import read_paint
 from vcmi_mapgen.core.reading.palette import palette_regions, same_share
 from vcmi_mapgen.core.steps.terrain_gen import macro as MTOPO
 from vcmi_mapgen.core.steps.terrain_gen.border_kinds import draw_kinds
-from vcmi_mapgen.core.steps.terrain_gen.coastline import Shore, SurfaceForm
+from vcmi_mapgen.core.steps.terrain_gen.coastline import Shore, SurfaceForm, target_gap
 from vcmi_mapgen.core.steps.terrain_gen.despeckle import despeckle
 from vcmi_mapgen.core.steps.terrain_gen.gate_sites import (
     Gate,
@@ -56,6 +56,13 @@ from vcmi_mapgen.core.steps.terrain_gen.result import (
     PlannedPlace,
 )
 from vcmi_mapgen.core.steps.terrain_gen.roles import label_roles
+from vcmi_mapgen.core.steps.terrain_gen.seats import (
+    SeatedFront,
+    house_below,
+    largest_place,
+    seat_levels,
+    without_homes,
+)
 from vcmi_mapgen.core.steps.terrain_gen.streams import stream
 from vcmi_mapgen.core.steps.terrain_gen.territories import (
     Across,
@@ -389,13 +396,14 @@ def underground_places(
     priors: tuple[PlaceStats, TerritoryStats],
     seed: int,
     links: Across | None = None,
+    players: int = 0,
 ) -> LevelPlaces:
-    """The underground's places ``plan``, one per same-terrain region as ``flood_places``
-    gives them, split by ``bordered`` with no home into as many territories as one corpus
-    underground and its land holds. Each gated passage is ``UNDERGROUND_ENTRANCE_W`` wide,
+    """The underground's places ``plan``, split by ``bordered`` around the homes of the
+    ``players`` seats that live there into as many territories as one corpus underground and
+    its land holds. Each gated passage is ``UNDERGROUND_ENTRANCE_W`` wide,
     and ``links`` joins the territories through the gates to the surface."""
     front = Front(1, UNDERGROUND_ENTRANCE_W, links or Across())
-    return bordered(plan, priors, 0, seed, front)
+    return bordered(plan, priors, players, seed, front)
 
 
 def gate_doors(
@@ -472,24 +480,66 @@ def palette_line(k: int, grid: Sequence[Sequence[Terrain]], plan: LevelPlaces) -
 
 def underground(
     priors: TerrainPriors,
-    surface_grid: Sequence[Sequence[Terrain]],
     anchors: list[Tile],
     seed: int,
     size: int,
 ) -> tuple[list[list[int]], frozenset[Tile]]:
     """Today's underground with its gate sites carved around ``anchors``, and its tunnel
-    cells. The surface copy the carving paints is thrown away."""
+    cells. The surface the carving paints is thrown away."""
     protect: set[Tile] = set()
     grid1 = MTOPO.generate(
         size, seed ^ UNDERGROUND_SALT, priors, MTOPO.MacroOptions(level=1), protect_out=protect
     )
-    scratch = [[t.value for t in row] for row in surface_grid]
+    scratch = [[Terrain.WATER.value] * size for _ in range(size)]
     protect |= carve_gate_sites(scratch, grid1, anchors, seed)
     return grid1, frozenset(protect)
 
 
+def gate_core(room: Sequence[Tile]) -> tuple[Tile, ...]:
+    """The cells of ``room`` with every neighbour in it too, its outer ring dropped."""
+    cells = frozenset(room)
+    return tuple(
+        (x, y)
+        for x, y in room
+        if all((x + dx, y + dy) in cells for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    )
+
+
+def planned_gates(
+    plans: tuple[LevelPlaces, LevelPlaces],
+    anchors: Sequence[Tile],
+    room: Sequence[Tile],
+    spacing: tuple[int, float],
+    rng: random.Random,
+) -> list[Gate]:
+    """The gates between the surface and the underground of ``plans``, shared among the seats at
+    home on the surface. With fewer caves than seats the gates open on neutral land first, so
+    no seat has the caves to itself. A home place takes a gate only when the land and the caves
+    around the homes have no room for one. When no place takes the whole room of a gate, the gate
+    keeps its core alone in one place, then on a front too, so an underground with land
+    under the surface is never sealed."""
+    plan0, plan1 = plans
+    fronts = front_cells(plan0.label) | front_cells(plan1.label)
+    owners = {z: plan0.territories.owners[t] for z, t in plan0.territories.zones.items()}
+    core = gate_core(room)
+    grounds = (
+        GateGround((without_homes(plan0), without_homes(plan1)), fronts, room),
+        GateGround((plan0.label, plan1.label), fronts, room),
+        GateGround((plan0.label, plan1.label), fronts, core),
+        GateGround((plan0.label, plan1.label), frozenset[Tile](), core),
+    )
+    for ground in grounds:
+        shared = len({z for row in ground.labels[1] for z in row if z >= 0})
+        count = (min(spacing[0], shared), spacing[1])
+        gates = plan_gates(anchors, ground, count, rng, owners)
+        if gates:
+            return gates
+    return []
+
+
 class PlacesTerrain:
-    """A place-first surface on the land its surface form gives, and today's underground."""
+    """A place-first surface on the land its surface form gives, and the underground's caves,
+    where a seat the surface has no room for is at home."""
 
     def __init__(self, form: SurfaceForm, front: TerritoryFront) -> None:
         self.form: SurfaceForm = form
@@ -498,33 +548,45 @@ class PlacesTerrain:
     def draw(
         self, catalog: Catalog, priors: Priors, seed: int, options: TerrainOptions
     ) -> TerrainDraw:
-        grid0, plan0, lines = surface(catalog, (self.form, self.front), priors, seed, options)
         if not options.subterrain:
+            grid0, plan0, lines = surface(catalog, (self.form, self.front), priors, seed, options)
             return TerrainDraw({0: grid0}, frozenset(), PlaceMap({0: plan0}), lines)
         size = options.size
         anchors = gate_anchor_points(size, size, seed)
-        raw1, tunnels = underground(priors.terrain[1], grid0, anchors, seed, size)
+        raw1, tunnels = underground(priors.terrain[1], anchors, seed, size)
         grid1 = despeckle(raw1, catalog.thin_terrains(), tunnels)
         flood = flood_places(grid1, UNDERGROUND_ENTRANCE_W)
+        land = self.form.land(priors, seed, options).planned
+        seats = seat_levels(
+            options.players, land, largest_place(flood)[1], stream(seed, "seat_levels")
+        )
+        grid0, plan0, lines = surface(
+            catalog,
+            (self.form, SeatedFront(self.front, seats.above)),
+            priors,
+            seed,
+            replace(options, players=len(seats.above)),
+        )
+        gap = target_gap(priors.places[0])
+        caves = house_below(flood, seats.below, gap, stream(seed, "homes_below"))
         rng = stream(seed, "gates")
         drawn_gates = priors.gates.draw_count(size, rng)
         target_gates = max(drawn_gates, options.players) if options.players >= 2 else drawn_gates
         spacing = (target_gates, priors.gates.min_gap(size))
-        fronts = front_cells(plan0.label) | front_cells(flood.label)
         room = room_offsets(catalog.subterranean_gate().footprint)
-        ground = GateGround((plan0.label, flood.label), fronts, room)
-        gate_owners = {z: plan0.territories.owners[t] for z, t in plan0.territories.zones.items()}
-        gates = plan_gates(anchors, ground, spacing, rng, gate_owners)
+        gates = planned_gates((plan0, caves), anchors, room, spacing, rng)
         plan1 = underground_places(
-            flood,
+            caves,
             (priors.places[1], priors.territories.get(1, TerritoryStats())),
             seed,
             gate_links(gates, 1, plan0),
+            len(seats.below),
         )
         plan0 = relinked(plan0, gate_links(gates, 0, plan1))
         protect = tunnels - front_cells(plan1.label)
         lines = (
             *lines,
+            f"  seats: {len(seats.above)} on the surface, underground {list(seats.below)}",
             territory_line(plan1, "underground territories"),
             f"  gates: {len(gates)} planned of {spacing[0]} drawn",
         )

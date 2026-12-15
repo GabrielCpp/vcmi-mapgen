@@ -46,13 +46,13 @@ def _run(
 
 
 @pytest.mark.parametrize("terrain", [Terrain.GRASS, Terrain.SNOW, Terrain.LAVA, Terrain.SWAMP])
-def test_two_obelisks_per_player_wear_the_colour_of_their_terrain(
+def test_the_shared_obelisks_wear_the_colour_of_their_terrain(
     catalog: Catalog, priors: Priors, terrain: Terrain
 ) -> None:
     state, result = _run(catalog, priors, terrain, HOMES)
     stood = [o for o in state.objs if o.purpose == Purpose.OBELISK]
     offered = catalog.candidates(Purpose.OBELISK, catalog.terrain_name(terrain))
-    assert len(stood) == PER_SEAT * len(HOMES)
+    assert len(stood) == (PER_SEAT - 1) * len(HOMES)
     assert sorted(stood, key=repr) == sorted(result.objs, key=repr)
     assert {o.kind for o in stood} <= {i.kind for i in offered}
 

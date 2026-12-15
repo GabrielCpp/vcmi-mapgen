@@ -36,9 +36,12 @@ def _side(idx: SiteIndex) -> GateSide:
 
 @final
 class _GatePlacer:
-    def __init__(self, catalog: Catalog, idx0: SiteIndex, idx1: SiteIndex, seed: int) -> None:
+    def __init__(
+        self, catalog: Catalog, idxs: tuple[SiteIndex, SiteIndex], seed: int, guarded: bool = False
+    ) -> None:
+        self.guarded = guarded
         self.catalog = catalog
-        self.idx = (idx0, idx1)
+        self.idx = idxs
         self.ident = catalog.subterranean_gate()
         self.rng = random.Random(seed ^ GUARD_SALT)
         self.cache: dict[tuple[int, Tile], Side | None] = {}
@@ -80,10 +83,17 @@ class _GatePlacer:
                     if a is not None and b is not None:
                         cands.append((-self._cover(t, a, b), cheb(t, c), t, a, b))
             cands.sort(key=lambda k: (k[0], k[1], k[2]))
+            if self.guarded:
+                cands.sort(key=lambda k: not self._takes_guard(k[4]))
             for _cover, _d, t, a, b in cands:
                 if self._commit(t, a, b):
                     return t
         return None
+
+    @staticmethod
+    def _takes_guard(side: Side) -> bool:
+        site, fit = side
+        return site.guard_ok(fit[2]) and not site.lf.parts(fit[2], fit[1])
 
     def _commit(self, t: Tile, a: Side, b: Side) -> bool:
         staged: list[tuple[ZoneSite, Fit, PlacedObject, set[Tile]]] = []
@@ -101,24 +111,34 @@ class _GatePlacer:
             self.blk[site.lf.level].update(fit[1])
             self.objs.append(obj)
         self.cache.clear()
-        if self.rng.random() < GUARD_P and b[0].guard_ok(b[1][2]) and not b[0].lf.parts(b[1][2]):
+        drawn = self.rng.random() < GUARD_P
+        if (self.guarded or drawn) and b[0].guard_ok(b[1][2]) and not b[0].lf.parts(b[1][2]):
             self.objs.append(b[0].add_guard(3, b[1][2]))
         return True
+
+
+@dataclass(frozen=True, slots=True)
+class GatePlan:
+    """What the gates stand by: the corpus statistics, the gates the terrain planned, and
+    whether a seat is at home underground, so every gate is guarded as its front door."""
+
+    stats: GateStats
+    planned: Sequence[PlannedDoor]
+    seated: bool = False
 
 
 def place_gate_pairs(
     catalog: Catalog,
     indexes: tuple[SiteIndex, SiteIndex],
-    plan: tuple[GateStats, Sequence[PlannedDoor]],
+    plan: GatePlan,
     size: int,
     seed: int,
 ) -> GateResult:
     """The gate pairs and the tiles they block, the planned gates of ``plan`` first."""
-    stats, planned = plan
     idx0, idx1 = indexes
-    placer = _GatePlacer(catalog, idx0, idx1, seed)
-    pins = [(g.tiles[0], g.zones) for g in planned]
-    anchors = gate_anchors((_side(idx0), _side(idx1)), (stats, pins), size, seed, placer.place)
+    placer = _GatePlacer(catalog, indexes, seed, plan.seated)
+    pins = [(g.tiles[0], g.zones) for g in plan.planned]
+    anchors = gate_anchors((_side(idx0), _side(idx1)), (plan.stats, pins), size, seed, placer.place)
     kept = sum(placer.zones_at(a) in {z for _, z in pins} for a in anchors)
     print(
         f"  gates: {len(anchors)} Subterranean Gate pair(s) placed"

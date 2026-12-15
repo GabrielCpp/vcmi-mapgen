@@ -59,7 +59,7 @@ class _ZoneWork:
 
 def _interior_tiles(zone: PlanZone, veg: VegetatedZone, avoid: AbstractSet[Tile]) -> set[Tile]:
     ts = zone.ts
-    forbid = avoid | zone.ent_bands | zone.prot | zone.town.clear
+    forbid = avoid | zone.ent_bands | zone.prot | zone.clear
     return {
         t
         for t in veg.open_set

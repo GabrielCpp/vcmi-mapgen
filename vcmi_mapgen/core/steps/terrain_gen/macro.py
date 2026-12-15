@@ -26,7 +26,7 @@ import collections
 import heapq
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from vcmi_mapgen.core.grid.noise import value_noise
@@ -269,14 +269,14 @@ def _assign_terrains(
 # ---------------------------------------------------------------------------
 
 
-def grow_regions(
+def claim_regions(
     land: Sequence[Sequence[bool]],
-    seeds: Sequence[Tile],
+    seeds: Sequence[Collection[Tile]],
     caps: Sequence[int],
     rng: random.Random,
 ) -> list[list[int]]:
-    """Multi-source Dijkstra with jittered costs; a zone stops claiming at its capacity.
-    Leftover pockets (all reachable zones full) are attached to the nearest assigned zone."""
+    """Multi-source Dijkstra with jittered costs, where region ``i`` starts from every tile
+    of ``seeds[i]`` and stops claiming at ``caps[i]`` tiles. Land no region claimed is -1."""
     H = len(land)
     W = len(land[0])
     noise = value_noise(W, H, 5, rng)
@@ -285,9 +285,10 @@ def grow_regions(
     count = [0] * len(seeds)
     heap: list[tuple[float, int, int, int, int]] = []
     cnt = 0
-    for i, (sx, sy) in enumerate(seeds):
-        heapq.heappush(heap, (0.0, cnt, sx, sy, i))
-        cnt += 1
+    for i, tiles in enumerate(seeds):
+        for sx, sy in sorted(tiles):
+            heapq.heappush(heap, (0.0, cnt, sx, sy, i))
+            cnt += 1
     while heap:
         d, _, x, y, i = heapq.heappop(heap)
         if label[y][x] != -1 or not land[y][x] or count[i] >= caps[i]:
@@ -299,7 +300,13 @@ def grow_regions(
             if 0 <= nx2 < W and 0 <= ny2 < H and land[ny2][nx2] and label[ny2][nx2] == -1:
                 heapq.heappush(heap, (d + cost[ny2][nx2], cnt, nx2, ny2, i))
                 cnt += 1
-    # leftovers: BFS attach to nearest labelled neighbour (capacity soft here)
+    return label
+
+
+def attach_leftovers(land: Sequence[Sequence[bool]], label: list[list[int]]) -> None:
+    """Every unlabelled land tile joins the nearest region that reaches it over land."""
+    H = len(land)
+    W = len(land[0])
     q = collections.deque(
         (x, y) for y in range(H) for x in range(W) if land[y][x] and label[y][x] != -1
     )
@@ -310,6 +317,18 @@ def grow_regions(
             if 0 <= nx2 < W and 0 <= ny2 < H and land[ny2][nx2] and label[ny2][nx2] == -1:
                 label[ny2][nx2] = label[y][x]
                 q.append((nx2, ny2))
+
+
+def grow_regions(
+    land: Sequence[Sequence[bool]],
+    seeds: Sequence[Tile],
+    caps: Sequence[int],
+    rng: random.Random,
+) -> list[list[int]]:
+    """One region per tile of ``seeds``, each claimed up to its cap. Leftover pockets, where
+    every reachable region is full, join the nearest region."""
+    label = claim_regions(land, [(s,) for s in seeds], caps, rng)
+    attach_leftovers(land, label)
     return label
 
 

@@ -233,3 +233,13 @@ def test_the_cells_a_door_leaves_bare_take_the_largest_pieces_that_fit(catalog: 
     assert len(planted) == 1
     assert not site.lf.walkable((5, 4))
     assert not site.lf.walkable((6, 4))
+
+
+def test_a_tree_never_closes_the_way_round_a_building_still_to_stand(catalog: Catalog) -> None:
+    """Defect caught: the trees around the sawmill leave the planned ore pit no way round."""
+    site = _whole(catalog)
+    site.waiting = frozenset((5, y) for y in range(1, 10))
+    gap = (5, 0)
+    assert not site._plant(gap)  # pyright: ignore[reportPrivateUsage]
+    site.waiting = frozenset()
+    assert site._plant(gap)  # pyright: ignore[reportPrivateUsage]

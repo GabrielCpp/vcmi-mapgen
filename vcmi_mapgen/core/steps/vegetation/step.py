@@ -284,7 +284,14 @@ class VegetationStep(PipelineStep):
             ZPL.plan_zones(catalog, terrain, self.priors.gameplay, self.seed),
             self._segmentation.zones,
             self._terrain.tunnel_protect,
-            ZPL.HomeRequest(self.players, content.homes, map_state.size),
+            ZPL.HomeRequest(
+                self.players,
+                content.homes,
+                map_state.size,
+                _gates(catalog, self._places)[0],
+                {level: _doors(self._places, level) for level in seg.zones},
+                map_state.terrain,
+            ),
         )
 
     def _grow_level(
@@ -309,7 +316,8 @@ class VegetationStep(PipelineStep):
         pl: ZPL.PlanLevel,
         taken: frozenset[Tile],
     ) -> frozenset[Tile]:
-        land = _land(self._segmentation.zones[level])
+        towns = frozenset[Tile]().union(*(z.walls for z in pl.zones.values()))
+        land = _land(self._segmentation.zones[level]) - towns
         bands: set[Tile] = set()
         avoid: set[Tile] = set(pl.landings.blk | pl.landings.appr)
         web: set[Tile] = set(pl.landings.blk | pl.landings.appr) | _doors(self._places, level)
@@ -322,7 +330,7 @@ class VegetationStep(PipelineStep):
             bands |= zone.ent_bands
             ends |= {(t, e.other) for e in zone.entrances for t in e.band}
             web |= zone.prot
-            avoid |= zone.town.clear
+            avoid |= zone.clear
         level_objs = [o for o in [*pl.sea, *map_state.objs] if o.level == level]
         sealers, sealed = seal_borders(
             catalog,

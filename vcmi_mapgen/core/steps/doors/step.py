@@ -33,6 +33,7 @@ from vcmi_mapgen.core.steps.doors.guards import (
     open_zones,
     player_door_cap,
     territory_areas,
+    unguarded,
 )
 from vcmi_mapgen.core.steps.doors.result import DoorGuard, DoorGuards, ShortPair
 from vcmi_mapgen.core.steps.doors.rivals import RivalDoor, cut_rivals
@@ -138,7 +139,7 @@ class DoorsStep(PipelineStep):
         stacks = Stacks.of(self.priors, self.seed)
         posted: list[tuple[DoorGuard, int]] = []
         for i, door in enumerate(plan.doors):
-            if i in home or any(z in skip for z in door.zones):
+            if i in home or unguarded(door, skip):
                 continue
             cap = player_door_cap(door, land, self.priors.effort.toll, PROMISE_DAYS)
             drawn = door_level(spread, door, rng, cap)
