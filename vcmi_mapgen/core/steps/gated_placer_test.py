@@ -4,6 +4,7 @@ steps.treasure.fill loot-zone content restrictions."""
 import collections
 
 from vcmi_mapgen.core.catalog import Catalog
+from vcmi_mapgen.core.grid.reach import HERO_STEPS, reach
 from vcmi_mapgen.core.model import (
     Footprint,
     PlacedObject,
@@ -13,14 +14,16 @@ from vcmi_mapgen.core.model import (
     Tile,
     footprint,
 )
-from vcmi_mapgen.core.model.purpose import Purpose
+from vcmi_mapgen.core.model.purpose import PICKUP_PURPOSES, Purpose
 from vcmi_mapgen.core.model.resource import Resource
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.placement import footprint as FP
+from vcmi_mapgen.core.placement.start_room import walls
 from vcmi_mapgen.core.planning.zone_index import ZoneRecord
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.effort import EffortPriors
 from vcmi_mapgen.core.steps.gated.placer import GatedLevel, find_entry_corridor, place_gated_zones
+from vcmi_mapgen.core.steps.gated.result import LootAccess
 from vcmi_mapgen.core.steps.treasure.fill import (
     LOOT_HERO_STRUCTURE_MIN_SEP,
     LootLevel,
@@ -247,6 +250,35 @@ def test_the_fill_stands_nothing_on_a_zone_tile_outside_the_access_object(
             filled += len(fill.objs)
             assert not stray, f"seed {seed}: the fill used the outside tiles {stray}"
     assert filled, "fixture assumption broke: no seed filled a loot zone"
+
+
+def test_the_fill_keeps_the_one_tile_a_gate_opens_onto_free_of_walls(
+    catalog: Catalog, priors: Priors
+) -> None:
+    """Seed 4451890568108630033 at size 180 (2026-12): the fill stood a shrub on (46, 5),
+    the only tile the quest gate at (45, 5) opens onto, so the box and the artifact behind
+    it were lost."""
+    gate = (45, 5)
+    entry = (46, 5)
+    room = {entry, (47, 5), (48, 6)}
+    record = _record(0, {gate, *room})
+    access = {0: LootAccess(entry, frozenset({gate}), frozenset({gate}))}
+    for seed in range(1, 40):
+        level = LootLevel(
+            [record],
+            access,
+            {0: EffortPriors().offer(3)},
+            [],
+            priors.gameplay[0],
+            ground=GatedLevel([record], [], priors.gameplay[0]).ground,
+        )
+        fill = fill_loot_zones(catalog, level, seed, _BOUNDS)
+        closed = {t for o in fill.objs for t in walls(o)}
+        walked = reach(room - closed, [gate], HERO_STEPS)
+        prizes = {(o.x, o.y) for o in fill.objs if o.purpose in PICKUP_PURPOSES}
+        prizes |= {h.tile for h in fill.held.values()}
+        assert prizes, f"seed {seed}: the fill placed no prize"
+        assert prizes <= walked, f"seed {seed}: no way to {sorted(prizes - walked)}"
 
 
 def test_seal_all_passages_never_stacks_blocking_decor_onto_the_access_objects_footprint(

@@ -1,6 +1,6 @@
 """The sealed room: a hero who enters a loot zone walks every open tile of it. A solid object
-is refused when its walls split the open tiles of a room it stands in. Pickups, heroes and
-towns never count as walls."""
+is refused when its walls split the open tiles of a room it stands in, or stand on the tile
+the room is entered by. Pickups, heroes and towns never count as walls."""
 
 from __future__ import annotations
 
@@ -25,7 +25,10 @@ def _whole(tiles: AbstractSet[Tile]) -> bool:
 class RoomRule:
     """The sealed rooms of one level, as a placement rule."""
 
-    def __init__(self, rooms: Iterable[AbstractSet[Tile]] = ()) -> None:
+    def __init__(
+        self, rooms: Iterable[AbstractSet[Tile]] = (), entries: Iterable[Tile] = ()
+    ) -> None:
+        self._entries = frozenset(entries)
         self._room_of: dict[Tile, frozenset[Tile]] = {}
         for room in rooms:
             frozen = frozenset(room)
@@ -33,6 +36,9 @@ class RoomRule:
 
     def refuses(self, covers: CoverIndex, obj: PlacedObject) -> list[str]:
         closed = walls(obj)
+        shut = closed & self._entries
+        if shut:
+            return [f"{obj.kind} shuts the entry of the sealed room at {min(shut)}"]
         rooms = {self._room_of[t] for t in closed if t in self._room_of}
         for room in sorted(rooms, key=min):
             open_ts = {t for t in room if _open(covers, t, obj)}

@@ -272,7 +272,8 @@ def fill_loot_zones(
         for zr in zone_records
         if zr.zid in access
     }
-    cover = CoverIndex(level_objs, level.claims, (*level.rules, RoomRule(reaches.values())))
+    rooms = RoomRule(reaches.values(), (acc.entry for acc in access.values()))
+    cover = CoverIndex(level_objs, level.claims, (*level.rules, rooms))
     all_ts: set[Tile] = set()
     for zr in zone_records:
         all_ts |= zr.ts

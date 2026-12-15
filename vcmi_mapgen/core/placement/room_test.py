@@ -28,3 +28,9 @@ def test_a_pickup_in_the_neck_stands() -> None:
 
 def test_a_rock_outside_every_room_stands() -> None:
     assert _covers().accepts(_obj(2, 0, Purpose.DECORATION))
+
+
+def test_a_rock_on_the_entry_of_a_room_is_refused() -> None:
+    covers = CoverIndex(rules=(RoomRule([_ROOM], [(0, 0)]),))
+    assert not covers.accepts(_obj(0, 0, Purpose.DECORATION))
+    assert covers.accepts(_obj(0, 0, Purpose.RESOURCE_PILE, Role.VISIT))
