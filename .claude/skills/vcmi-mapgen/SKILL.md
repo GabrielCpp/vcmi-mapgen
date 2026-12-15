@@ -118,6 +118,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
       territories: `ShapesFirst` (`shapes_first.py`) grows the shapes first, and `PlannedFront`
       (`planned.py`) cuts the land by a corpus territory plan first. `--front shapes|planned` picks it.
       `homes.py` plans the town points on the bare land before any shape grows, and `seats.py` sends a seat to live underground when the surface is too small for every home.
+      `outline.py` grows each home round and uneven, and bends every place that reads as a square or a rectangle, on the land and again once painted.
       `islands.py` raises the corpus islands out of the flooded sea, each a new place.
     - `priors/`: the corpus priors as frozen values. `army.py` holds the army curve, the army a
       seat fields on each day, and the `Ladder` that maps a guard level to its strength.

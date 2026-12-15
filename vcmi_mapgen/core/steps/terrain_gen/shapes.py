@@ -2,6 +2,8 @@
 land, anchors spread over the largest land mass, and the regions grown from them. Nothing
 here knows a role, an owner or a border the shapes should realise."""
 
+from __future__ import annotations
+
 import collections
 import random
 from collections.abc import Sequence
@@ -12,9 +14,9 @@ import numpy as np
 from vcmi_mapgen.core.grid.components import components
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.priors.places import PlaceStats
-from vcmi_mapgen.core.steps.terrain_gen.homes import room_side, room_tiles
 from vcmi_mapgen.core.steps.terrain_gen.layout import Land, Layout, grow, main_land
-from vcmi_mapgen.core.steps.terrain_gen.macro import attach_leftovers, claim_regions
+from vcmi_mapgen.core.steps.terrain_gen.macro import attach_leftovers
+from vcmi_mapgen.core.steps.terrain_gen.outline import grow_homes
 from vcmi_mapgen.core.steps.terrain_gen.place_draws import (
     MIN_PLACE_AREA,
     SIZE_FLOOR,
@@ -84,14 +86,12 @@ def grow_around(
     land: Land, homes: Sequence[tuple[Tile, int]], caps: Sequence[int], rng: random.Random
 ) -> Layout:
     """The homes first, then the other places on the land they leave. Home ``i`` is place
-    ``i``: it holds the whole room around its point and grows to its planned size. One place
+    ``i``: it grows around its point to its planned size, round and uneven. One place
     per cap then grows from anchors spread over the largest piece left, the caps scaled to
     the land there is. A piece under ``SIZE_FLOOR`` tiles joins the home beside it, and any
     other piece no anchor reached is a place of its own."""
     points = [p for p, _ in homes]
-    rooms = [frozenset(room_tiles(p, room_side())) for p in points]
-    sizes = [max(size, len(room)) for (_, size), room in zip(homes, rooms, strict=True)]
-    label = claim_regions(land, rooms, sizes, rng)
+    label = grow_homes(land, homes, rng)
     rest = [
         [v and z < 0 for v, z in zip(row, held, strict=True)]
         for row, held in zip(land, label, strict=True)

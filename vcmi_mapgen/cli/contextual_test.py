@@ -194,7 +194,7 @@ def test_invariant_i3_garrison_payload_roundtrip() -> None:
 
 
 @needs_stats
-@pytest.mark.parametrize("seed", [3, 8])
+@pytest.mark.parametrize("seed", [9, 8])
 def test_invariant_i3_directional_garrison_chokepoints(
     catalog: Catalog, priors: Priors, seed: int
 ) -> None:
@@ -263,14 +263,14 @@ def test_invariant_i5_quest_barrier_payload_roundtrip() -> None:
 
 @needs_stats
 @pytest.mark.parametrize(
-    ("seed", "quests"), [(1, False), (2, False), (10, False), (6, True), (7, False)]
+    ("seed", "quests"), [(1, False), (2, False), (10, False), (8, True), (7, False)]
 )
 def test_invariant_i5_quest_barriers_and_safe_one_way_monoliths(
     catalog: Catalog, priors: Priors, seed: int, quests: bool
 ) -> None:
     """Invariant I5: a quest barrier gates RouteMap at L4+, and every one-way monolith pair
     matches channels and has a walkable land return path from its exit back to its entrance
-    and a home town (zero soft-locks). Seed 6 holds a quest barrier."""
+    and a home town (zero soft-locks). Seed 8 holds a quest barrier."""
     state, _cond = _generate(
         catalog, priors, StepConfig(seed=seed, size=72, players=2, water_mode="none")
     )

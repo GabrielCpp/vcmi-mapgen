@@ -6,7 +6,13 @@ import pytest
 
 from vcmi_mapgen.core.grid.reach import STEPS4, distances
 from vcmi_mapgen.core.model import Tile
-from vcmi_mapgen.core.steps.terrain_gen.homes import home_size, plan_homes, room_side, room_tiles
+from vcmi_mapgen.core.steps.terrain_gen.homes import (
+    HOME_ROOM,
+    home_size,
+    plan_homes,
+    room_side,
+    room_tiles,
+)
 from vcmi_mapgen.core.steps.terrain_gen.layout import Land
 from vcmi_mapgen.core.steps.terrain_gen.place_draws import HOME_FLOOR
 
@@ -51,4 +57,4 @@ def test_land_too_small_for_a_town_room_still_seats_every_player() -> None:
 def test_a_home_leaves_half_the_share_of_a_seat_and_keeps_the_room_of_a_town() -> None:
     assert home_size(600, 1000.0, 800.0) == 400
     assert home_size(600, 300.0, 800.0) == 300
-    assert home_size(600, 1000.0, 100.0) == HOME_FLOOR
+    assert home_size(600, 1000.0, 100.0) == HOME_ROOM

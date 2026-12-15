@@ -10,8 +10,14 @@ rival's door. The homes are now planned before any shape grows.
   holds less than three homes per seat, a random seat moves to the largest cave, when the cave
   gives it more land.
 - **The town points come before the shapes.** `homes.py` draws sets of points on the bare land,
-  each in the middle of a clear square. It takes the first set whose points stand far enough
+  each in the middle of clear land. It takes the first set whose points stand far enough
   apart by walking, else the widest set. The shapes then grow around the points.
+- **No place is a square or a rectangle.** A home grows round and uneven, to at least 215 tiles.
+  `outline.py` bends every place that reads as a box: one whose largest rectangle holds over 72%
+  of its tiles, or with a long straight border against other places. The box trades its corners
+  for tiles along its sides, with its neighbours first and the water or rock after. Painting can
+  square a place off again, so the bend repeats on the painted level. A neutral box the paint
+  keeps squaring off joins its neutral neighbour.
 - **A town needs its entrance.** The overlay cells of its sprite may lie on trees, on another
   zone or past the edge of the map.
 - **A home keeps its own supply.** `planning/rooms.py` keeps a room for a sawmill, an ore pit

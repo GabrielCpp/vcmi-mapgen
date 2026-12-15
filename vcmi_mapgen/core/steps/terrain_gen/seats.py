@@ -1,14 +1,22 @@
 """Which level each seat is at home on, planned before any place is drawn, and the homes of
 the seats that live underground."""
 
+from __future__ import annotations
+
 import random
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
+from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.priors.places import PlaceStats
 from vcmi_mapgen.core.priors.territories import TerritoryStats
 from vcmi_mapgen.core.reading.places import PlaceRole
-from vcmi_mapgen.core.steps.terrain_gen.homes import home_size, plan_homes
+from vcmi_mapgen.core.steps.terrain_gen.homes import (
+    CORE_SIDE,
+    home_size,
+    plan_homes,
+    room_tiles,
+)
 from vcmi_mapgen.core.steps.terrain_gen.layout import Land
 from vcmi_mapgen.core.steps.terrain_gen.model import FrontDraw, TerrainOptions, TerritoryFront
 from vcmi_mapgen.core.steps.terrain_gen.place_draws import HOME_FLOOR
@@ -59,11 +67,12 @@ def largest_place(plan: LevelPlaces) -> tuple[int, int]:
 
 def house_below(
     plan: LevelPlaces, seats: Sequence[int], target_gap: float, rng: random.Random
-) -> LevelPlaces:
+) -> tuple[LevelPlaces, frozenset[Tile]]:
     """``plan`` with one home per seat of ``seats`` cut out of its largest place, each owned by
-    its seat and grown around its town room, the rest of that place around them."""
+    its seat and grown around its town room, the rest of that place around them, with
+    the land around each town point that must stay in its home."""
     if not seats:
-        return plan
+        return plan, frozenset()
     host, tiles = largest_place(plan)
     cave = [[z == host for z in row] for row in plan.label]
     points = plan_homes(cave, len(seats), target_gap, rng)
@@ -82,7 +91,8 @@ def house_below(
         home = n < len(points)
         role = PlaceRole.HOME if home else PlaceRole.MIDDLE
         places[z] = PlannedPlace(role, seats[n] if home else None, ground)
-    return replace(plan, label=label, places=places, adjacency=label_adjacency(label))
+    core = frozenset(t for p in points for t in room_tiles(p, CORE_SIDE))
+    return replace(plan, label=label, places=places, adjacency=label_adjacency(label)), core
 
 
 def without_homes(plan: LevelPlaces) -> list[list[int]]:

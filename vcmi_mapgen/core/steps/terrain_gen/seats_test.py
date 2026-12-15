@@ -41,7 +41,7 @@ def _cave() -> LevelPlaces:
 def test_the_homes_below_are_cut_out_of_the_largest_place() -> None:
     cave = _cave()
     assert largest_place(cave) == (1, 32 * 36)
-    housed = house_below(cave, (1, 3), 0.5, random.Random(2))
+    housed, _ = house_below(cave, (1, 3), 0.5, random.Random(2))
     homes = {z: p.owner for z, p in housed.places.items() if p.owner is not None}
     assert sorted(homes.values()) == [1, 3]
     for zone in homes:
@@ -54,4 +54,4 @@ def test_the_homes_below_are_cut_out_of_the_largest_place() -> None:
 
 def test_a_cave_with_no_seat_is_left_as_it_was_drawn() -> None:
     cave = _cave()
-    assert house_below(cave, (), 0.5, random.Random(2)) is cave
+    assert house_below(cave, (), 0.5, random.Random(2))[0] is cave

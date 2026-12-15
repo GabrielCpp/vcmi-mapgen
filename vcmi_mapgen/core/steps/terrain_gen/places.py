@@ -5,6 +5,8 @@ bands, accents and texture. The underground keeps the macro path for its caves, 
 split into territories by the same front as the surface, around the homes of the seats that
 live there, the gates between the levels counted as doors."""
 
+from __future__ import annotations
+
 import collections
 import random
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -32,7 +34,7 @@ from vcmi_mapgen.core.steps.terrain_gen.gate_sites import (
     gate_anchor_points,
     plan_gates,
 )
-from vcmi_mapgen.core.steps.terrain_gen.homes import room_side, room_tiles
+from vcmi_mapgen.core.steps.terrain_gen.homes import CORE_SIDE, room_side, room_tiles
 from vcmi_mapgen.core.steps.terrain_gen.identity import (
     Palette,
     assign_dominants,
@@ -40,6 +42,7 @@ from vcmi_mapgen.core.steps.terrain_gen.identity import (
 )
 from vcmi_mapgen.core.steps.terrain_gen.layout import home_gap
 from vcmi_mapgen.core.steps.terrain_gen.model import TerrainDraw, TerrainOptions, TerritoryFront
+from vcmi_mapgen.core.steps.terrain_gen.outline import unbox, unbox_painted
 from vcmi_mapgen.core.steps.terrain_gen.paint import paint_places, paint_priors
 from vcmi_mapgen.core.steps.terrain_gen.palette import draw_palette
 from vcmi_mapgen.core.steps.terrain_gen.place_map import (
@@ -147,8 +150,9 @@ def surface(
     """The painted surface, its place map with its bands, and lines on how the shapes, the
     water and the palette went. The shapes grow on the form's land, the homes and the
     territories stand on them, a neutral territory too small to expect a prize joins its
-    neighbour, the form floods its water, and the roles label the shapes
-    before the palette paints them."""
+    neighbour, the form floods its water, and the roles label the shapes before the palette
+    paints them. Every place that reads as a box is bent, before the flood, after
+    it and once painted."""
     form, front = models
     macro = priors.terrain[0].macro
     stats = priors.places[0]
@@ -163,6 +167,8 @@ def surface(
         fd.owners,
         fd.record,
     )
+    core = frozenset(t for p in homes.points for t in room_tiles(p, CORE_SIDE))
+    layout = replace(layout, label=unbox(layout.label, stream(seed, "outline"), core))
     grown = label_adjacency(layout.label)
     doors = draw_doors(
         territory,
@@ -180,6 +186,7 @@ def surface(
         homes=homes.points,
     )
     layout, water_log = form.flood(shore, priors, seed, options)
+    layout = replace(layout, label=unbox(layout.label, stream(seed, "outline_shore"), core))
     isles = layout.places - len(territory)
     territory = (
         *territory,
@@ -206,6 +213,13 @@ def surface(
     )
     places = {i: PlannedPlace(roles[i], owners[i], dominants[i]) for i in range(layout.places)}
     plan = reconcile_places(grid, LevelPlaces(layout.label, places, adjacency))
+    grid, plan = unbox_painted(
+        grid,
+        plan,
+        lambda ids: coast(ids, catalog.thin_terrains()),
+        stream(seed, "outline_paint"),
+        core,
+    )
     plan = bordered(
         plan,
         (stats, spread),
@@ -568,7 +582,14 @@ class PlacesTerrain:
             replace(options, players=len(seats.above)),
         )
         gap = target_gap(priors.places[0])
-        caves = house_below(flood, seats.below, gap, stream(seed, "homes_below"))
+        housed, core = house_below(flood, seats.below, gap, stream(seed, "homes_below"))
+        grid1, caves = unbox_painted(
+            grid1,
+            housed,
+            lambda ids: despeckle(ids, catalog.thin_terrains(), tunnels),
+            stream(seed, "outline_below"),
+            core,
+        )
         rng = stream(seed, "gates")
         drawn_gates = priors.gates.draw_count(size, rng)
         target_gates = max(drawn_gates, options.players) if options.players >= 2 else drawn_gates

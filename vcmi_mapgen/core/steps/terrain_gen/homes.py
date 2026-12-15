@@ -1,6 +1,8 @@
 """The home sites, planned on the bare land before any shape grows: each seat gets the room
 its town needs, as far by walking from the other seats as a few draws find."""
 
+from __future__ import annotations
+
 import math
 import random
 from collections.abc import Sequence
@@ -13,6 +15,13 @@ from vcmi_mapgen.core.steps.terrain_gen.place_draws import HOME_FLOOR
 
 HOME_DRAWS = 12
 """How many sets of sites the plan tries before it settles for the widest."""
+
+CORE_SIDE = 7
+"""The width of the land around a town point that never leaves its home."""
+
+HOME_ROOM = 215
+"""The least tiles a home place grows to: what its town, sawmill, ore pit and obelisk need
+inside an uneven round outline."""
 
 SITE_CANDIDATES = 10
 """How many random sites each seat after the first chooses among."""
@@ -29,22 +38,27 @@ class Homes:
 
 
 def room_side() -> int:
-    """The side of the square a home town needs, ``HOME_FLOOR`` tiles."""
+    """The width of the land a home town needs, and the least gap between two town points."""
     return math.ceil(math.sqrt(HOME_FLOOR))
 
 
 def room_tiles(point: Tile, side: int) -> frozenset[Tile]:
-    """The square of ``side`` tiles centred on ``point``."""
+    """The disc ``side`` tiles wide centred on ``point``."""
     h = side // 2
     x, y = point
-    return frozenset((x + dx, y + dy) for dx in range(-h, h + 1) for dy in range(-h, h + 1))
+    return frozenset(
+        (x + dx, y + dy)
+        for dx in range(-h, h + 1)
+        for dy in range(-h, h + 1)
+        if math.hypot(dx, dy) <= side / 2
+    )
 
 
 def home_size(cap: int, budget: float, share: float) -> int:
     """The tiles one home place is planned at: its corpus size ``cap``, held under the
     ``budget`` of its territory and half the land ``share`` of one seat, so land to fight
-    over is left between two homes, and never under the tiles a town needs."""
-    return max(HOME_FLOOR, round(min(cap, budget, share / 2)))
+    over is left between two homes, and never under ``HOME_ROOM``."""
+    return max(HOME_ROOM, round(min(cap, budget, share / 2)))
 
 
 def _clear(site: Tile, taken: Sequence[Tile]) -> bool:

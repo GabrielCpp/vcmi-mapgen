@@ -4,6 +4,8 @@ the same share of their area targets, and stops at its target. Land left over
 joins the territory that reaches it first, and border tiles then pass from territories over
 their share to neighbours under it."""
 
+from __future__ import annotations
+
 import heapq
 import math
 from collections import deque
@@ -41,19 +43,22 @@ def quota_flood(
     h, w = land.shape
     rows = cast("list[list[bool]]", land.tolist())
     label: Grid = [[-1] * w for _ in range(h)]
-    _flood(rows, label, sites, targets, noise)
+    flood(rows, label, sites, targets, noise)
     _spread(rows, label, sites)
     _balance(label, sites, targets)
     return np.asarray(label, dtype=np.int64)
 
 
-def _flood(
+def flood(
     rows: list[list[bool]],
     label: Grid,
     sites: Sequence[Tile],
     targets: Sequence[float],
     noise: Sequence[Field],
 ) -> None:
+    """Each site in turn, the one holding the smallest share of its target first, labels the
+    free land on its frontier nearest to it, swayed by ``REACH`` tiles of its noise, until it
+    holds its target."""
     h, w = len(rows), len(rows[0])
     grids = [cast("list[list[float]]", f.tolist()) for f in noise]
     held = [0] * len(sites)
@@ -100,7 +105,7 @@ def _spread(rows: list[list[bool]], label: Grid, sites: Sequence[Tile]) -> None:
                 )
 
 
-def _cuts(label: Grid, x: int, y: int) -> bool:
+def cuts(label: Grid, x: int, y: int) -> bool:
     """Whether taking tile ``(x, y)`` from its territory splits the territory's tiles
     around it into more than one 4-connected group within its 3x3 ring."""
     h, w = len(label), len(label[0])
@@ -155,7 +160,7 @@ def _balance(label: Grid, sites: Sequence[Tile], targets: Sequence[float]) -> No
         for _, _, y, x, i in _wants(label, anchored, share):
             j = label[y][x]
             after_gain, after_loss = (count[i] + 1) / targets[i], (count[j] - 1) / targets[j]
-            if j == i or count[i] >= targets[i] or after_loss < after_gain or _cuts(label, x, y):
+            if j == i or count[i] >= targets[i] or after_loss < after_gain or cuts(label, x, y):
                 continue
             label[y][x] = i
             count[i] += 1

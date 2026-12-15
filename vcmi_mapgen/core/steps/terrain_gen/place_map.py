@@ -2,6 +2,8 @@
 adjacency a label grid realises, and the repair that keeps every place one terrain and one
 piece once despeckle and the gate sites have changed the grid under it."""
 
+from __future__ import annotations
+
 import collections
 from collections.abc import Mapping, Sequence
 
@@ -148,13 +150,14 @@ def _orphans(grid: Grid, label: list[list[int]], places: dict[int, PlannedPlace]
                 label[y][x] = pid
 
 
-def _tiles_of(label: list[list[int]]) -> dict[int, set[Tile]]:
+def place_tiles(label: Sequence[Sequence[int]]) -> dict[int, set[Tile]]:
+    """The tiles of each place of ``label``, by its id."""
     out: dict[int, set[Tile]] = collections.defaultdict(set)
     for y, row in enumerate(label):
         for x, z in enumerate(row):
             if z >= 0:
                 out[z].add((x, y))
-    return out
+    return dict(sorted(out.items()))
 
 
 def _piece_home(
@@ -185,9 +188,10 @@ def _split_pieces(label: list[list[int]], places: dict[int, PlannedPlace]) -> No
 
 def _split_pass(label: list[list[int]], places: dict[int, PlannedPlace], *, last: bool) -> bool:
     split = False
-    for pid in sorted(_tiles_of(label)):
+    held = place_tiles(label)
+    for pid in sorted(held):
         pieces: dict[int, list[Tile]] = collections.defaultdict(list)
-        for tile, c in components(_tiles_of(label)[pid]).items():
+        for tile, c in components(held[pid]).items():
             pieces[c].append(tile)
         if len(pieces) < 2:
             continue
@@ -200,13 +204,15 @@ def _split_pass(label: list[list[int]], places: dict[int, PlannedPlace], *, last
             if target is None:
                 target = max(places) + 1
                 places[target] = PlannedPlace(PlaceRole.POCKET, None, places[pid].dominant)
+            held[pid] -= set(pieces[c])
+            held.setdefault(target, set()).update(pieces[c])
             for x, y in pieces[c]:
                 label[y][x] = target
     return split
 
 
 def _renumber(label: list[list[int]], places: Mapping[int, PlannedPlace]) -> LevelPlaces:
-    alive = sorted(_tiles_of(label))
+    alive = sorted(place_tiles(label))
     new = {old: i for i, old in enumerate(alive)}
     grid = [[new[z] if z >= 0 else -1 for z in row] for row in label]
     return LevelPlaces(grid, {new[p]: places[p] for p in alive}, label_adjacency(grid))
