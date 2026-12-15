@@ -610,7 +610,8 @@ def main() -> None:
         "--name",
         default=None,
         help="the map's title in VCMI, also the name of its folder in out/ and of its .vmap "
-        + "(default: 'pp-map s<seed>' in out/ppmap_s<seed>_<size>/)",
+        + "(default: two words drawn from the seed and the flags, then the seed, "
+        + "as in 'Epic Conundrum (234)')",
     )
     _ = pg.add_argument(
         "--install",

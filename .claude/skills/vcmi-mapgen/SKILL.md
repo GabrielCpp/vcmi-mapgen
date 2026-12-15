@@ -45,6 +45,7 @@ rendering. Load `vcmi-mapgen-pipeline` before adding or changing a pipeline step
     on a `.vmap`, a corpus map or a seed generated in memory. `crop.py` cuts a map PNG
     down to the tiles around one tile. `inspect_territories.py`
     prints the same map's territories, their doors and an ASCII map of them.
+    `naming.py` draws the two-word title of a map the user gave no `--name`, from its replay flags.
     `provenance.py` holds the project link and the generator version that `generate` writes
     into each map's description beside the flags that replay it. `pack/` fills a VCMI map mod:
     `lineup.py` gives each numbered slot of a size its recipe, `select.py` tries seeds on a
@@ -167,8 +168,8 @@ uv run python -m vcmi_mapgen.cli pack --sizes 36 --count 7 --jobs 4 --no-play --
 uv run python -m vcmi_mapgen.cli inspect --seed 25 --size 72 route P0 P1 --verbose
 uv run python -m vcmi_mapgen.cli inspect --corpus "All for One" tile 23,8
 uv run python -m vcmi_mapgen.cli inspect --corpus "All for One" territories
-uv run python -m vcmi_mapgen.cli inspect --vmap out/ppmap_s7_72/ppmap_s7_72.vmap near 30,30 --radius 4
-uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 out/ppmap_s1029_144/surface.png
+uv run python -m vcmi_mapgen.cli inspect --vmap "out/Stormy Frontier (7)/Stormy Frontier (7).vmap" near 30,30 --radius 4
+uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 "out/Daring Throne (1029)/surface.png"
 make check
 make golden
 ```

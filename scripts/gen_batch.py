@@ -13,7 +13,7 @@ SIZES = [36, 72, 108, 144]
 NAMED_SIZES = {"S": 36, "M": 72, "L": 108, "XL": 144, "H": 180}
 COUNT = 100
 WORKERS = max(1, (os.cpu_count() or 2) // 2)
-INT64_MAX = 2**63 - 1
+MAX_SEED = 999_999
 OUT_DIR = Path(__file__).resolve().parent.parent / "out"
 VCMI_DIR = Path.home() / ".var" / "app" / "eu.vcmi.VCMI" / "data" / "vcmi" / "Maps" / "VcmiMapsGen"
 PLAYERS = 4
@@ -21,7 +21,6 @@ PLAYERS = 4
 
 def generate(seed: int, args: Args, vcmi_dir: Path | None) -> tuple[int, int, int]:
     size = NAMED_SIZES[args.size] if args.size is not None else SIZES[seed % len(SIZES)]
-    name = f"ppmap_s{seed}-{size}"
     cmd = [
         "uv",
         "run",
@@ -43,20 +42,19 @@ def generate(seed: int, args: Args, vcmi_dir: Path | None) -> tuple[int, int, in
 
     if args.teams is not None:
         cmd += ["--teams", args.teams]
-        name += f"-{args.teams.replace(',', '-')}"
-    cmd += ["--name", name]
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         print(f"seed {seed} size {size} failed:\n{result.stderr[-2000:]}", file=sys.stderr)
     elif vcmi_dir is not None:
-        _ = shutil.copy2(OUT_DIR / name / f"{name}.vmap", vcmi_dir / f"{name}.vmap")
+        written = OUT_DIR.glob(f"* ({seed})/*.vmap")
+        _ = shutil.copy2(max(written, key=lambda path: path.stat().st_mtime), vcmi_dir)
     return seed, size, result.returncode
 
 
 def find_seed(seeds: set[int]) -> int:
-    seed = random.randint(1, INT64_MAX)
+    seed = random.randint(1, MAX_SEED)
     while seed in seeds:
-        seed = random.randint(1, INT64_MAX)
+        seed = random.randint(1, MAX_SEED)
     seeds.add(seed)
     return seed
 

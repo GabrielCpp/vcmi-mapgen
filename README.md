@@ -82,8 +82,8 @@ Everything is **learned from real maps** (`data/corpus/h3m/`, 159 classic `.h3m`
 ## Generate maps
 
 ```bash
-# One 72x72 two-player island map -> out/ppmap_s7_72/ holds the playable
-# ppmap_s7_72.vmap, surface.png, territories.png, overlays.png, run.json and topology.json (each player slot is
+# One 72x72 two-player island map -> out/Stormy Frontier (7)/ holds the playable
+# Stormy Frontier (7).vmap, surface.png, territories.png, overlays.png, run.json and topology.json (each player slot is
 # wired to its own starting town, so the map is playable immediately — victory:
 # defeat all)
 uv run python -m vcmi_mapgen.cli generate \
@@ -103,6 +103,11 @@ uv run python -m vcmi_mapgen.cli generate \
 uv run python -m vcmi_mapgen.cli generate \
     --seed 9 --size 72 --name "Twin Lakes" --install
 ```
+
+Without `--name`, `generate` names the map with two random words and its seed, as in
+`Stormy Frontier (7)`. The folder, the `.vmap` and the title in the game all carry that
+name. The seed and the flags pick the words, so a rerun gives the same name and another
+size of the same seed gets its own.
 
 `generate` empties the map's folder before it writes, so a rerun leaves no file from an
 earlier run. `run.json` records the seed, the size and every flag of the run.
@@ -180,7 +185,7 @@ player's home town. `--level 1` reads the underground.
 It saves the piece beside the input as `<name>_crop_<x>_<y>_r<n>.png`, or at `--out`.
 
 ```bash
-uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 out/ppmap_s1029_144/surface.png
+uv run python -m vcmi_mapgen.cli crop --at 5,138 --tiles-around 20 "out/Daring Throne (1029)/surface.png"
 ```
 
 ### Build a map pack

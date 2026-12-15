@@ -15,9 +15,9 @@ from vcmi_mapgen.cli.generate import (
     file_stem,
     fresh_folder,
     install_map,
-    map_folder,
     parse_overlays,
     replay_flags,
+    title_of,
     write_run,
     write_topology,
 )
@@ -93,16 +93,21 @@ def test_install_map_copies_into_the_pp_gen_folder(tmp_path: Path) -> None:
     assert installed.read_bytes() == b"map"
 
 
-def test_map_folder_names_the_seed_and_the_size() -> None:
-    assert map_folder(OPTS) == "ppmap_s3_72"
+def test_title_ends_with_the_seed() -> None:
+    assert title_of(OPTS).endswith(" (3)")
 
 
-def test_map_folder_tags_a_sampler_other_than_the_default() -> None:
-    assert map_folder(replace(OPTS, vegetation="gibbs")) == "ppmap_s3_72_gibbs"
+@pytest.mark.parametrize("other", [replace(OPTS, size=144), replace(OPTS, vegetation="gibbs")])
+def test_title_differs_between_two_maps_of_one_seed(other: GenerateOptions) -> None:
+    assert title_of(other) != title_of(OPTS)
 
 
-def test_map_folder_takes_the_map_name() -> None:
-    assert map_folder(replace(OPTS, name="Twin: Lakes")) == "Twin_ Lakes"
+def test_title_ignores_flags_that_leave_the_map_alone() -> None:
+    assert title_of(replace(OPTS, renderers="vmap", install=True)) == title_of(OPTS)
+
+
+def test_title_takes_the_map_name() -> None:
+    assert title_of(replace(OPTS, name="Twin Lakes")) == "Twin Lakes"
 
 
 def test_fresh_folder_empties_what_an_earlier_run_left(tmp_path: Path) -> None:

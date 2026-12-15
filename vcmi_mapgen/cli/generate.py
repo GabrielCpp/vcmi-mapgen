@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from vcmi_mapgen.cli.decisions import write_decisions
+from vcmi_mapgen.cli.naming import map_title
 from vcmi_mapgen.cli.provenance import PROJECT_LINK, generator_version
 from vcmi_mapgen.cli.settings import Settings
 from vcmi_mapgen.cli.steps import (
@@ -253,18 +254,8 @@ def install_map(vmap: str, install: VcmiInstall) -> Path:
     return Path(shutil.copy2(vmap, folder / Path(vmap).name))
 
 
-def map_folder(opts: GenerateOptions) -> str:
-    """The name of the folder that holds one map's files, and of its .vmap: the map name
-    when the user gave one, otherwise the seed, the size and a vegetation tag when the
-    sampler or the territory front is not the default."""
-    if opts.name is not None:
-        return file_stem(opts.name)
-    stem = f"ppmap_s{opts.seed}_{opts.size}"
-    if opts.vegetation != DEFAULT_VEGETATION:
-        stem = f"{stem}_{opts.vegetation}"
-    if opts.front != DEFAULT_FRONT:
-        stem = f"{stem}_{opts.front}"
-    return stem
+def title_of(opts: GenerateOptions) -> str:
+    return opts.name or map_title(opts.seed, replay_flags(opts))
 
 
 def fresh_folder(out_dir: Path, name: str) -> Path:
@@ -429,7 +420,8 @@ def generate(install: VcmiInstall, settings: Settings, opts: GenerateOptions) ->
     )
 
     tables = load_tiler(settings.pp_dir)
-    stem = map_folder(opts)
+    title = title_of(opts)
+    stem = file_stem(title)
     folder = fresh_folder(settings.out_dir, stem)
     print(f"  {write_run(folder, opts)}")
     if (places := pipeline.ctx.get(PlaceMap)) is not None:
@@ -456,7 +448,7 @@ def generate(install: VcmiInstall, settings: Settings, opts: GenerateOptions) ->
         vmap = vmap_renderer.render(
             map_state,
             f"{stem}.vmap",
-            name=opts.name or f"pp-map s{opts.seed}",
+            name=title,
             teams_spec=opts.teams,
             provenance=provenance_of(settings.root, opts),
         )

@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-from vcmi_mapgen.cli.generate import GenerateOptions, generate, map_folder, open_catalog
+from vcmi_mapgen.cli.generate import GenerateOptions, file_stem, generate, open_catalog
 from vcmi_mapgen.cli.pack.judge import Judge, PlayJudge, ReadingJudge
 from vcmi_mapgen.cli.pack.lineup import Slot, lineup
 from vcmi_mapgen.cli.pack.mod import LICENSE_FILE, Credits, write_mod
@@ -97,7 +97,7 @@ def make_candidate(
     if target.exists():
         shutil.rmtree(target)
     _ = shutil.move(written, target)
-    vmap = target / f"{map_folder(opts)}.vmap"
+    vmap = target / f"{file_stem(slot.title)}.vmap"
     return vmap.rename(target / f"{slot.stem}.vmap")
 
 
