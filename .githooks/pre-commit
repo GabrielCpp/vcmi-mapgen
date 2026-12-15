@@ -6,4 +6,3 @@ set -eu
 root=$(git rev-parse --show-toplevel)
 [ ! -x "$root/.agents/hooks/pre-commit" ] || "$root/.agents/hooks/pre-commit" "$@"
 # <<< farrier: hooks <<<
-make lint

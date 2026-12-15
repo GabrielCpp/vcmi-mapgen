@@ -30,8 +30,14 @@ golden-update:
 delete-vcmi-maps:
 	rm -rf ~/.var/app/eu.vcmi.VCMI/data/vcmi/Maps/VcmiMapsGen/* && rm -rf ./out/*
 
-build-6-player-allies:
+build-6-player-allies-H:
 	uv run python ./scripts/gen_batch.py --dest vcmi --players 6 --team 0,0,1,1,2,2 --size H --count 4
 
-build-4v4:
+build-4-player-allies-S:
+	uv run python ./scripts/gen_batch.py --dest vcmi --players 4 --team 0,0,1,1 --size S --count 4
+
+build-4v4-xl:
 	uv run python ./scripts/gen_batch.py --dest vcmi --players 4 --size XL --count 4
+
+build-4v4-small:
+	uv run python ./scripts/gen_batch.py --dest vcmi --players 4 --size S --count 4
