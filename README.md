@@ -5,23 +5,22 @@ Might & Magic III engine), learned from a corpus of 159 real maps. It generates
 **playable `.vmap` maps** — terrain, towns, mines, creature dwellings, guarded
 treasure, vegetation — that you can open in the VCMI editor and play right away.
 
-![Generated 72×72 island map](docs/img/pp-map-islands-s7.png)
+![Generated 72×72 island map](docs/img/vcmi-random-map-islands.png)
 
 *A 72×72 two-player island map generated from a single seed
 (`cli generate --seed 7 --size 72 --water-mode islands --players 2`)
 and rendered with the real H3 sprites, exactly as the VCMI editor shows it.*
 
-The colored discs are the editor's genuine **random-object** sprites (random
-monster / artifact / resource / town, by level band) — VCMI rolls them when the
-game starts, so every playthrough of a generated map is different while the
-economy and guard strength stay balanced.
+The colored discs are the editor's **random-object** sprites: random towns, dwellings,
+artifacts, resources and some monsters. VCMI rolls them when the game starts, so two games
+on one map differ. Most guards are a fixed creature, and they stay the same.
 
-![Detail: generated coastline with a random town, sawmill and guarded loot](docs/img/pp-map-islands-s7-detail.png)
+![Detail: a generated coastline with a random town, roads and a dwelling](docs/img/vcmi-random-map-detail.png)
 
 ## How it works
 
 Everything is **learned from real maps** (`data/corpus/h3m/`, 159 classic `.h3m` maps) and
-**deterministic** (same seed ⇒ bit-identical map):
+**deterministic** (the same seed, flags and generator version give the same map):
 
 1. **Places.** Place shapes grown on the land at the corpus count and sizes,
    then the homes chosen on them as far apart as the corpus spaces towns, and the
@@ -69,9 +68,9 @@ Everything is **learned from real maps** (`data/corpus/h3m/`, 159 classic `.h3m`
 ## Requirements
 
 - [`uv`](https://docs.astral.sh/uv/) — run everything through `uv run`; it
-  resolves the environment (Pillow + numpy, the rest is stdlib).
-- A local **VCMI install with the Heroes III data files** — used for sprite
-  rendering and as the `.vmap` header template. The standard per-OS locations
+  installs the Python dependencies.
+- A local **VCMI install with the Heroes III data files** — the generator
+  reads the game's object definitions and sprites from it. The standard per-OS locations
   are auto-detected (Linux flatpak `~/.var/app/eu.vcmi.VCMI/data/vcmi`, Linux
   `~/.local/share/vcmi`, macOS `~/Library/Application Support/vcmi`, Windows
   `Documents/My Games/vcmi`); point the `VCMI_HOME` environment variable at the
@@ -83,14 +82,14 @@ Everything is **learned from real maps** (`data/corpus/h3m/`, 159 classic `.h3m`
 
 ```bash
 # One 72x72 two-player island map -> out/Stormy Frontier (7)/ holds the playable
-# Stormy Frontier (7).vmap, surface.png, territories.png, overlays.png, run.json and topology.json (each player slot is
+# Stormy Frontier (7).vmap, surface.png, territories.png, overlays.png, run.json, topology.json and decisions.jsonl (each player slot is
 # wired to its own starting town, so the map is playable immediately — victory:
 # defeat all)
 uv run python -m vcmi_mapgen.cli generate \
     --seed 7 --size 72 --water-mode islands --players 2
 
 # Two levels: surface + underground, linked by subterranean gates; the folder
-# also holds underground.png
+# also holds underground.png and territories_underground.png
 uv run python -m vcmi_mapgen.cli generate \
     --seed 3 --size 72 --subterrain
 
