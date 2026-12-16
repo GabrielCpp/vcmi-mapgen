@@ -1,7 +1,7 @@
 [project]
 name = "vcmi-mapgen"
 version = "0.1.0"
-description = "Learned procedural map generator for VCMI"
+description = "Random map generator for VCMI, the open-source Heroes of Might and Magic III engine"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
