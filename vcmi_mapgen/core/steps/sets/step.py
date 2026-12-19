@@ -21,9 +21,9 @@ from vcmi_mapgen.core.steps.sets.deal import (
     Dealer,
     deal_sets,
     dealable,
+    eligible_slots,
     set_quota,
     tiers_of,
-    top_slots,
 )
 from vcmi_mapgen.core.steps.sets.result import PlacedSet, SetsResult
 from vcmi_mapgen.core.steps.sets.slots import price_slots
@@ -35,8 +35,9 @@ from vcmi_mapgen.core.steps.treasure.result import TreasureResult
 class SetsStep(PipelineStep):
     """Combined artifacts. The treasure, portal and loot steps each hold one prize slot back
     per place. This step prices every slot by the effort from its nearest home, deals whole
-    sets onto the slots from the third band on, one part per place and round-robin over the
-    homes, and fills every slot no set took with the artifact its place drew.
+    sets onto eligible slots matching each part's artifact tier, one part per place and
+    round-robin over the homes, and fills every slot no set took with the artifact its place
+    drew.
 
     Config:
         priors      The corpus priors; the step reads the effort priors and the level-0
@@ -82,7 +83,10 @@ class SetsStep(PipelineStep):
         filled = sum(o is not None for o in stood.fallbacks)
         empty = len(stood.fallbacks) - filled
         names = [d.name for d, _ in stood.sets]
-        found = f"slots={len(slots)} top={len(top_slots(slots))} filled={filled} empty={empty}"
+        found = (
+            f"slots={len(slots)} eligible={len(eligible_slots(slots))}"
+            f" filled={filled} empty={empty}"
+        )
         print(f"  sets: {len(names)}/{quota} {names} {found}")
         placed = [
             PlacedSet(d.name, tuple(parts), tuple(s.band for s, _ in d.parts))

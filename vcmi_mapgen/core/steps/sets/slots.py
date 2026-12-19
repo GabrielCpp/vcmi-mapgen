@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import MapState
+from vcmi_mapgen.core.model.artifact import ArtifactTier
 from vcmi_mapgen.core.placement.prizes import HeldPrize
 from vcmi_mapgen.core.priors.effort import EffortPriors
 from vcmi_mapgen.core.reading.effort import effort_map
@@ -19,13 +20,25 @@ NO_HOME = -1
 
 @dataclass(frozen=True, slots=True)
 class Slot:
-    """A held prize slot, the band and effort of its cheapest home, and that home's index.
-    A slot no home reaches has band 0 and ``NO_HOME``."""
+    """A held prize slot, the band and effort of its cheapest home, that home's index, and
+    the artifact tier its fallback prize represents. A slot no home reaches has band 0 and
+    ``NO_HOME``."""
 
     held: HeldPrize
     band: int
     effort: int
     home: int
+    tier: ArtifactTier | None = None
+
+
+def slot_tier(catalog: Catalog, held: HeldPrize) -> ArtifactTier | None:
+    """The artifact tier a held slot was guarded for, read from its fallback prize."""
+    tier = catalog.artifact_tier(held.fallback.kind)
+    if tier is not None:
+        return tier
+    if catalog.can_roll_late(held.fallback.kind):
+        return "relic"
+    return None
 
 
 def price_slots(
@@ -37,10 +50,11 @@ def price_slots(
     slots: list[Slot] = []
     for h in held:
         spot = Spot(h.level, *h.tile)
+        tier = slot_tier(catalog, h)
         found = [(e.total, i) for i, em in enumerate(maps) if (e := em.at(spot)) is not None]
         if not found:
-            slots.append(Slot(h, 0, 0, NO_HOME))
+            slots.append(Slot(h, 0, 0, NO_HOME, tier))
             continue
         total, home = min(found)
-        slots.append(Slot(h, effort.band(total), total, home))
+        slots.append(Slot(h, effort.band(total), total, home, tier))
     return slots

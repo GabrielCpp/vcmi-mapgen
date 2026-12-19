@@ -1,11 +1,19 @@
 """The artifact classes a map's treasure draws from."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Literal
 
 type ArtifactTier = Literal["treasure", "minor", "major", "relic"]
 
 TIERS: tuple[ArtifactTier, ...] = ("treasure", "minor", "major", "relic")
+
+MAX_GUARD_LEVEL: dict[ArtifactTier, int] = {
+    "treasure": 2,
+    "minor": 3,
+    "major": 5,
+}
 
 
 @dataclass(frozen=True)

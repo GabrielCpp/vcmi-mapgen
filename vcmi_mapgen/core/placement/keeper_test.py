@@ -8,7 +8,7 @@ import pytest
 
 from vcmi_mapgen.core.catalog import Catalog, Trait
 from vcmi_mapgen.core.model import CoverIndex, Keeper, PlacedObject, Reward, Scroll
-from vcmi_mapgen.core.model.artifact import ArtifactTier
+from vcmi_mapgen.core.model.artifact import MAX_GUARD_LEVEL, ArtifactTier
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.placement.keeper import (
     LEAST_SHARE,
@@ -52,16 +52,37 @@ def test_an_artifact_keeps_a_stack_of_the_level_its_class_draws(
     assert own >= stacks.strength(level)
 
 
-@pytest.mark.parametrize("front", [0.0, 3000.0, 90000.0])
-def test_a_front_guard_does_not_change_an_artifacts_own_guard(
-    catalog: Catalog, front: float
-) -> None:
-    """Defect caught: a major behind a level 7 front still kept a stack priced past its
-    worth, and a minor behind a level 5 front kept one too, so heroes fought two guards for
-    one artifact."""
+def test_a_front_guard_covering_an_artifacts_own_guard_suppresses_it(catalog: Catalog) -> None:
+    """Defect caught: a minor behind a front guard that already covered its drawn level still
+    kept its own stack, so heroes fought two guards for one artifact."""
     stacks = _drawing(3, "minor")
     obj = _artifact(catalog, "minor")
-    assert Keepers(stacks, front).of(catalog, obj) == Keepers(stacks).of(catalog, obj)
+    assert Keepers(stacks, stacks.strength(3)).of(catalog, obj) is None
+    assert Keepers(stacks, 90000.0).of(catalog, obj) is None
+
+
+def test_a_front_guard_leaving_a_shortfall_sizes_an_artifacts_own_guard(catalog: Catalog) -> None:
+    stacks = _drawing(3, "minor")
+    obj = _artifact(catalog, "minor")
+    own_full = stacks.strength(3)
+    front = own_full * 0.5
+    want = own_need(own_full, front, False)
+    assert want >= LEAST_SHARE * own_full
+    assert Keepers(stacks, front).of(catalog, obj) == stacks.keep(catalog, want, (obj.x, obj.y))
+
+
+@pytest.mark.parametrize("tier", ["treasure", "minor", "major"])
+def test_artifact_level_caps_levels_above_its_class(tier: ArtifactTier) -> None:
+    cap = MAX_GUARD_LEVEL[tier]
+    over_only = tuple(0 if i <= cap else 10 for i in range(8))
+    capped = replace(Stacks.default(3), artifact_guards={tier: over_only})
+    assert {capped.artifact_level(tier, (x, y)) for x in range(10) for y in range(10)} == {0}
+
+    mixed = tuple(0 if i == 0 else (1 if i <= cap else 100) for i in range(8))
+    stacks = replace(Stacks.default(3), artifact_guards={tier: mixed})
+    drawn = {stacks.artifact_level(tier, (x, y)) for x in range(10) for y in range(10)}
+    assert drawn
+    assert all(1 <= lvl <= cap for lvl in drawn)
 
 
 def test_the_artifact_level_draws_only_the_levels_its_class_has() -> None:

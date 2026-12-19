@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from vcmi_mapgen.core.catalog import Catalog
 from vcmi_mapgen.core.model import Guard, Identity, Keeper, Tile
-from vcmi_mapgen.core.model.artifact import ArtifactTier
+from vcmi_mapgen.core.model.artifact import MAX_GUARD_LEVEL, ArtifactTier
 from vcmi_mapgen.core.priors.army import WEEKLY_GROWTH, ArmyCurve, Ladder
 from vcmi_mapgen.core.priors.bundle import Priors
 from vcmi_mapgen.core.priors.effort import DEFAULT_ARTIFACT_GUARDS, DEFAULT_TOLL
@@ -117,8 +117,12 @@ class Stacks:
 
     def artifact_level(self, tier: ArtifactTier, tile: Tile) -> int:
         """The level of the guard set on an artifact of class `tier` at `tile`, drawn from
-        the corpus spread of its class, 0 for none. One draw of the tile's own stream."""
+        the corpus spread of its class capped at `MAX_GUARD_LEVEL`, 0 for none. One draw of
+        the tile's own stream."""
         counts = self.artifact_guards.get(tier, ())
+        cap = MAX_GUARD_LEVEL.get(tier)
+        if cap is not None:
+            counts = counts[: cap + 1]
         if not any(counts):
             return 0
         rng = random.Random(f"{self.seed}/artifact/{tile[0]}/{tile[1]}")
