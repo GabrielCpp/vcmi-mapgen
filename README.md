@@ -1,9 +1,9 @@
-# vcmi-mapgen: a random map generator for VCMI
+# vcmi-mapgen: a random map generator (RMG) for VCMI and Heroes 3
 
-vcmi-mapgen is a random map generator for [VCMI](https://vcmi.eu), the open-source engine
-for Heroes of Might and Magic III. It runs from the command line, apart from the random map
-generator built into VCMI. It writes `.vmap` files that you can play in VCMI or open in the
-VCMI map editor.
+vcmi-mapgen is a procedural random map generator (RMG) for [VCMI](https://vcmi.eu), the
+open-source engine for Heroes of Might and Magic III (HoMM3 / Heroes 3). It runs from the
+command line, apart from the random map generator built into VCMI. It writes `.vmap` files
+that you can play in VCMI or open in the VCMI map editor.
 
 - **Full maps:** terrain, towns, mines, creature dwellings, guarded treasure, roads and vegetation.
 - **Your choice of map:** size, number of players, teams, water or islands, and an underground level.
