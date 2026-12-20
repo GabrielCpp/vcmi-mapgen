@@ -10,7 +10,7 @@ that you can play in VCMI or open in the VCMI map editor.
 - **Learned from real maps:** object counts, spacing and terrain follow 159 hand-made Heroes III maps.
 - **Repeatable:** the same seed, flags and generator version give the same map.
 
-![Generated 72×72 island map](docs/img/vcmi-random-map-islands.png)
+![Generated 72×72 island map](https://raw.githubusercontent.com/GabrielCpp/vcmi-mapgen/main/docs/img/vcmi-random-map-islands.png)
 
 *A 72×72 two-player island map generated from a single seed
 (`generate --seed 7 --size 72 --water-mode islands --players 2`)
@@ -20,47 +20,57 @@ The colored discs are the editor's **random-object** sprites: random towns, dwel
 artifacts, resources and some monsters. VCMI rolls them when the game starts, so two games
 on one map differ. Most guards are a fixed creature, and they stay the same.
 
-![Detail: a generated coastline with a random town, roads and a dwelling](docs/img/vcmi-random-map-detail.png)
+![Detail: a generated coastline with a random town, roads and a dwelling](https://raw.githubusercontent.com/GabrielCpp/vcmi-mapgen/main/docs/img/vcmi-random-map-detail.png)
 
 ## Requirements
 
-- [`uv`](https://docs.astral.sh/uv/). `uv run` installs the Python dependencies.
+- Python 3.12 or later.
+- [`uv`](https://docs.astral.sh/uv/) if you run from a source checkout. `uv run` installs the Python dependencies.
 - A local **VCMI install with the Heroes III data files**. The generator
-  reads the game's sprites from it, and the mods you enable. The standard per-OS locations
-  are auto-detected (Linux flatpak `~/.var/app/eu.vcmi.VCMI/data/vcmi`, Linux
-  `~/.local/share/vcmi`, macOS `~/Library/Application Support/vcmi`, Windows
-  `Documents/My Games/vcmi`); point the `VCMI_HOME` environment variable at the
-  `vcmi` data directory if yours lives elsewhere.
+  reads VCMI's configuration files, the game's sprites, and the mods you enable from it.
+  It auto-detects the standard per-OS locations:
+  Linux flatpak `~/.var/app/eu.vcmi.VCMI/data/vcmi`,
+  Linux `$XDG_DATA_HOME/vcmi` (defaulting to `~/.local/share/vcmi`),
+  macOS `~/Library/Application Support/vcmi`,
+  Windows `Documents/My Games/vcmi`, and
+  WSL `/mnt/c/Users/<user>/Documents/My Games/vcmi`.
+  Point the `VCMI_HOME` environment variable at the `vcmi` data directory if yours lives elsewhere.
   A command that needs the install and finds none stops with a message
   naming `VCMI_HOME`.
 
 ## Generate a map
 
-Get the code first:
+Install the package from PyPI:
+
+```bash
+pip install vcmi-mapgen
+```
+
+Or run from a source checkout:
 
 ```bash
 git clone https://github.com/GabrielCpp/vcmi-mapgen.git
 cd vcmi-mapgen
 ```
 
-Then run `generate`:
+After installing from PyPI, run `vcmi-mapgen generate`. It writes maps under `out/` in your current working directory. From a source checkout, run `uv run python -m vcmi_mapgen.cli generate`. It writes maps under `out/` in the repository root.
 
 ```bash
 # A 72x72 two-player island map, written to out/Stormy Frontier (7)/
-uv run python -m vcmi_mapgen.cli generate \
+vcmi-mapgen generate \
     --seed 7 --size 72 --water-mode islands --players 2
 
 # Two levels: surface and underground, linked by subterranean gates
-uv run python -m vcmi_mapgen.cli generate \
+vcmi-mapgen generate \
     --seed 3 --size 72 --subterrain
 
 # 4 players in two teams
-uv run python -m vcmi_mapgen.cli generate \
+vcmi-mapgen generate \
     --seed 5 --size 108 --players 4 --teams 2v2
 
 # Named "Twin Lakes", written to out/Twin Lakes/ and copied into the VCMI
 # install's Maps/pp-gen/ folder, so it shows in the game's map list
-uv run python -m vcmi_mapgen.cli generate \
+vcmi-mapgen generate \
     --seed 9 --size 72 --name "Twin Lakes" --install
 ```
 
@@ -75,13 +85,13 @@ size of the same seed gets its own.
 
 Useful flags: `--size` takes the map's side in tiles (36 is S, 72 is M, 108 is L, 144 is XL),
 `--no-water` makes a land-only map, `--mods` adds objects from installed VCMI mods, and
-`--ban` keeps objects, creatures, artifacts or spells off the map. `generate --help` lists
+`--ban` keeps objects, creatures, artifacts or spells off the map. `vcmi-mapgen generate --help` lists
 the rest.
 
 ## More documentation
 
-- [How it works](docs/how-it-works.md): how the generator builds places, terrain, vegetation, guards and loot.
-- [Commands](docs/commands.md): inspect a map, build a map pack, and compare maps with the corpus.
+- [How it works](https://github.com/GabrielCpp/vcmi-mapgen/blob/main/docs/how-it-works.md): how the generator builds places, terrain, vegetation, guards and loot.
+- [Commands](https://github.com/GabrielCpp/vcmi-mapgen/blob/main/docs/commands.md): inspect a map, build a map pack, and compare maps with the corpus.
 
 ## Repository layout
 
@@ -92,6 +102,7 @@ the rest.
 - `data/corpus/vmap/`: one `.vmap` per corpus map, regenerable from `data/corpus/h3m/`.
 - `data/catalog/`: the VCMI object, creature, artifact and spell tables. `regen-ontology` rebuilds the object and creature ones.
 - `data/pp/`: corpus-derived priors and fitted statistics, written by `mine-stats`.
+- `data/pockets.txt`: pocket templates bundled with the package.
 - `data/golden.json`: the golden map hashes.
 - `docs/`: specs, architecture and the VCMI H3M format reference notes.
 
@@ -103,19 +114,22 @@ uv run pytest
 
 Covers the sprite renderer (all four H3 DEF formats, decode coverage, renderer
 determinism), the point-process sampler (determinism, protected-web
-legality), gameplay placement rules, and `.vmap` export contracts. Tests that
-need the H3 data files skip when no VCMI install is present.
+legality), gameplay placement rules, and `.vmap` export contracts. It skips the `slow`
+and `golden` markers by default. Tests that need the H3 data files or VCMI config skip
+when no VCMI install is present.
 
 ## License
 
-The code and the maps it generates are under the MIT License. `LICENSE` holds
-the text.
+The code and the maps it generates are under the MIT License.
+[`LICENSE`](https://github.com/GabrielCpp/vcmi-mapgen/blob/main/LICENSE) holds the text.
 
-The maps under `data/corpus/` are the work of their authors. They are kept here
-as source data and this license does not cover them. The files under
-`vcmi-h3m-format-reference/` come from VCMI and keep VCMI's license, the GNU
+The maps under `data/corpus/` are the work of their authors. They live in the GitHub
+repository as source data, are excluded from the PyPI package, and this license does not
+cover them. The files under `vcmi-h3m-format-reference/` come from VCMI, live in the GitHub
+repository, and are excluded from the PyPI package. They keep VCMI's license, the GNU
 General Public License, version 2 or any later version.
-`vcmi-h3m-format-reference/LICENSE` holds that text.
+[`vcmi-h3m-format-reference/LICENSE`](https://github.com/GabrielCpp/vcmi-mapgen/blob/main/vcmi-h3m-format-reference/LICENSE)
+holds that text.
 
 Two parts of the code follow VCMI's work. `vcmi_mapgen/vcmi/formats/h3m.py` re-implements
 VCMI's `.h3m` loader, and the tables under `data/catalog/` are drawn from VCMI's
