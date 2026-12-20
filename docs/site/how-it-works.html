@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How vcmi-mapgen builds a VCMI / Heroes 3 random map</title>
+  <meta name="description" content="How vcmi-mapgen procedurally builds deterministic VCMI and Heroes 3 (HoMM3) .vmap maps across seven corpus-learned stages: places, terrain, vegetation, doors, gameplay, loot, and roads.">
+  <link rel="canonical" href="https://gabrielcpp.github.io/vcmi-mapgen/how-it-works.html">
+  <meta property="og:title" content="How vcmi-mapgen builds a VCMI / Heroes 3 random map">
+  <meta property="og:description" content="Seven corpus-learned stages that generate deterministic VCMI and Heroes 3 (HoMM3) .vmap maps from 159 classic H3 maps.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://gabrielcpp.github.io/vcmi-mapgen/how-it-works.html">
+  <meta property="og:image" content="https://gabrielcpp.github.io/vcmi-mapgen/img/vcmi-random-map-detail.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How vcmi-mapgen builds a VCMI / Heroes 3 random map">
+  <meta name="twitter:description" content="Seven corpus-learned stages that generate deterministic VCMI and Heroes 3 (HoMM3) .vmap maps from 159 classic H3 maps.">
+  <meta name="twitter:image" content="https://gabrielcpp.github.io/vcmi-mapgen/img/vcmi-random-map-detail.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">vcmi-mapgen</a>
+      <nav aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="how-it-works.html" aria-current="page">How it works</a>
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen/blob/main/docs/commands.md">Commands</a>
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>How vcmi-mapgen builds a random map</h1>
+      <p class="lead">
+        Every generation step is learned from 159 classic <code>.h3m</code>
+        Heroes of Might and Magic III maps and stays deterministic: the same
+        seed, flags, and generator version produce the same map.
+      </p>
+    </section>
+
+    <section aria-labelledby="stages-heading">
+      <h2 id="stages-heading">The seven generation stages</h2>
+      <ol class="stage-list">
+        <li>
+          <h3>Places</h3>
+          <p>
+            Place shapes grow on the land at the corpus count and sizes. Home
+            territories are placed as far apart as the corpus spaces towns, and
+            remaining places become treasure grounds or pockets with hop counts
+            from the nearest home. Borders between places are closed, gated, or
+            open. Ocean, islands, and an optional underground level linked by
+            Subterranean Gate pairs build on the same rules.
+          </p>
+        </li>
+        <li>
+          <h3>Terrain</h3>
+          <p>
+            Each palette region takes one dominant terrain. Corpus-learned
+            transition bands and accents paint borders and coastlines so they
+            read as hand-drawn.
+          </p>
+        </li>
+        <li>
+          <h3>Vegetation</h3>
+          <p>
+            Each region draws open routes joining its entrances, doors, and
+            waypoints, then covers remaining space with corpus-weighted trees,
+            rocks, and lakes. Optional modes include a cellular field
+            (<code>--vegetation field</code>) and a corpus-fitted Gibbs marked
+            point process (<code>--vegetation gibbs</code>). A protected
+            walkable web keeps every planned passage reachable. Wall thickness
+            signals distance: one tree line between territories one door apart,
+            and wider bands for longer detours.
+          </p>
+        </li>
+        <li>
+          <h3>Doors</h3>
+          <p>
+            Monsters stand in doors between territories at levels drawn from
+            corpus door guards. Doors near a home stay weak enough that each
+            player reaches mines within 14 hero-days. Doors into sealed loot
+            rooms or dead-end treasure places stay open.
+          </p>
+        </li>
+        <li>
+          <h3>Gameplay</h3>
+          <p>
+            Gates, towns, mines, shipyards, dwellings, banks, and shrines settle
+            with their backs against the vegetation. Object counts follow corpus
+            curves scaled by land area and players, with <code>--density</code>,
+            <code>--spread</code>, and <code>--zone-spread</code> controls.
+            Players isolated by water receive a shipyard that reaches a rival's
+            land. Each player should reach a mine of each basic resource within
+            14 hero-days, and gold mines sit at least 8 hero-days (or equivalent
+            guard strength) from every home. Reward value and guard level follow
+            hop count from home.
+          </p>
+        </li>
+        <li>
+          <h3>Loot</h3>
+          <p>
+            Unguarded scatter sits along routes, while guarded caches sit inside
+            pockets behind a monster on the mouth. Guard level scales with the
+            guarded value. Seats below the mean army account receive creature
+            banks, creature boxes, and one free-joining stack on their own land.
+            Half of all prisons hold a hero who brings an army.
+          </p>
+        </li>
+        <li>
+          <h3>Roads</h3>
+          <p>
+            Roads connect towns through the planned passages. If a seat has no
+            room for its seer hut, a road map event pays that player alone.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="more-links">
+      <h2>Next steps</h2>
+      <p>
+        <a href="index.html">Back to overview</a>, explore the
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen/blob/main/docs/commands.md">CLI commands reference</a>,
+        or browse the <a href="https://github.com/GabrielCpp/vcmi-mapgen">source repository on GitHub</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        Code and generated maps are licensed under the MIT License.
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen">Source on GitHub</a>.
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vcmi-mapgen: Random Map Generator (RMG) for VCMI and Heroes 3 (HoMM3)</title>
+  <meta name="description" content="Procedural random map generator (RMG) for VCMI and Heroes of Might and Magic III (HoMM3). Generates deterministic .vmap files learned from 159 classic H3 maps.">
+  <link rel="canonical" href="https://gabrielcpp.github.io/vcmi-mapgen/">
+  <meta property="og:title" content="vcmi-mapgen: Random Map Generator (RMG) for VCMI and Heroes 3 (HoMM3)">
+  <meta property="og:description" content="Procedural random map generator (RMG) for VCMI and Heroes of Might and Magic III (HoMM3). Generates deterministic .vmap files learned from 159 classic H3 maps.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gabrielcpp.github.io/vcmi-mapgen/">
+  <meta property="og:image" content="https://gabrielcpp.github.io/vcmi-mapgen/img/vcmi-random-map-islands.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="vcmi-mapgen: Random Map Generator (RMG) for VCMI and Heroes 3 (HoMM3)">
+  <meta name="twitter:description" content="Procedural random map generator (RMG) for VCMI and Heroes of Might and Magic III (HoMM3). Generates deterministic .vmap files learned from 159 classic H3 maps.">
+  <meta name="twitter:image" content="https://gabrielcpp.github.io/vcmi-mapgen/img/vcmi-random-map-islands.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "vcmi-mapgen",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Linux, macOS, Windows",
+    "softwareVersion": "0.1.0",
+    "license": "https://github.com/GabrielCpp/vcmi-mapgen/blob/main/LICENSE",
+    "url": "https://gabrielcpp.github.io/vcmi-mapgen/",
+    "codeRepository": "https://github.com/GabrielCpp/vcmi-mapgen",
+    "image": "https://gabrielcpp.github.io/vcmi-mapgen/img/vcmi-random-map-islands.png",
+    "description": "Procedural random map generator (RMG) for VCMI and Heroes of Might and Magic III (HoMM3). Generates deterministic .vmap files learned from 159 classic H3 maps.",
+    "keywords": "VCMI, Heroes 3, Heroes of Might and Magic III, HoMM3, random map generator, RMG, procedural generation, vmap"
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">vcmi-mapgen</a>
+      <nav aria-label="Primary">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="how-it-works.html">How it works</a>
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen/blob/main/docs/commands.md">Commands</a>
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>vcmi-mapgen: a random map generator (RMG) for VCMI and Heroes 3</h1>
+      <p class="lead">
+        vcmi-mapgen is a procedural random map generator for
+        <a href="https://vcmi.eu">VCMI</a>, the open-source engine for
+        Heroes of Might and Magic III (HoMM3 / Heroes 3). It runs from the
+        command line, apart from the random map generator built into VCMI, and
+        writes playable <code>.vmap</code> files you can open in VCMI or the
+        VCMI map editor.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/GabrielCpp/vcmi-mapgen">View on GitHub</a>
+        <a class="btn btn-secondary" href="how-it-works.html">How it works</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="features-heading">
+      <h2 id="features-heading">Features</h2>
+      <ul class="feature-grid">
+        <li>
+          <strong>Full maps</strong>
+          Terrain, towns, mines, creature dwellings, guarded treasure, roads, and vegetation.
+        </li>
+        <li>
+          <strong>Your choice of map</strong>
+          Size (S, M, L, XL), player count, teams, water or islands, and an optional underground level.
+        </li>
+        <li>
+          <strong>Learned from real maps</strong>
+          Object counts, spacing, and terrain follow 159 hand-made Heroes III maps.
+        </li>
+        <li>
+          <strong>Repeatable seeds</strong>
+          The same seed, flags, and generator version always produce the same map.
+        </li>
+        <li>
+          <strong>Mod support</strong>
+          Include objects from installed VCMI mods with <code>--mods</code> and exclude items with <code>--ban</code>.
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="gallery-heading">
+      <h2 id="gallery-heading">Example output</h2>
+      <figure class="card-figure">
+        <img src="img/vcmi-random-map-islands.png" alt="Generated 72 by 72 two-player Heroes 3 island map rendered with H3 sprites for VCMI">
+        <figcaption>
+          A 72x72 two-player island map generated from a single seed
+          (<code>generate --seed 7 --size 72 --water-mode islands --players 2</code>)
+          and rendered with the real H3 sprites, matching the VCMI editor view.
+        </figcaption>
+      </figure>
+      <p>
+        Colored discs mark the editor's random-object sprites: random towns,
+        dwellings, artifacts, resources, and some monsters. VCMI rolls them when
+        a game starts, so two games on the same map differ. Most guards are
+        fixed creatures and stay the same.
+      </p>
+      <figure class="card-figure">
+        <img src="img/vcmi-random-map-detail.png" alt="Detail view of a generated Heroes 3 coastline showing a random town, roads, terrain transitions, and a creature dwelling">
+        <figcaption>
+          Detail view: a generated coastline with a random town, roads, and a creature dwelling.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section aria-labelledby="quickstart-heading">
+      <h2 id="quickstart-heading">Generate a map</h2>
+      <p>Clone the repository first:</p>
+      <pre><code>git clone https://github.com/GabrielCpp/vcmi-mapgen.git
+cd vcmi-mapgen</code></pre>
+      <p>Then run <code>generate</code>:</p>
+      <pre><code># A 72x72 two-player island map, written to out/Stormy Frontier (7)/
+uv run python -m vcmi_mapgen.cli generate \
+    --seed 7 --size 72 --water-mode islands --players 2
+
+# Two levels: surface and underground, linked by subterranean gates
+uv run python -m vcmi_mapgen.cli generate \
+    --seed 3 --size 72 --subterrain
+
+# 4 players in two teams
+uv run python -m vcmi_mapgen.cli generate \
+    --seed 5 --size 108 --players 4 --teams 2v2
+
+# Named "Twin Lakes", written to out/Twin Lakes/ and copied into VCMI Maps/pp-gen/
+uv run python -m vcmi_mapgen.cli generate \
+    --seed 9 --size 72 --name "Twin Lakes" --install</code></pre>
+      <p>
+        Each map folder holds the playable <code>.vmap</code>, rendered pictures
+        of the map, and records of the run. Add <code>--install</code> to copy
+        the generated map into VCMI's map list. Useful flags include
+        <code>--size</code> (36 for S, 72 for M, 108 for L, 144 for XL),
+        <code>--no-water</code>, <code>--mods</code>, and <code>--ban</code>.
+      </p>
+    </section>
+
+    <section aria-labelledby="requirements-heading">
+      <h2 id="requirements-heading">Requirements</h2>
+      <ul>
+        <li>
+          <a href="https://docs.astral.sh/uv/"><code>uv</code></a>. Running
+          <code>uv run</code> installs the Python dependencies.
+        </li>
+        <li>
+          A local VCMI install with the Heroes III data files. Standard locations
+          on Linux (including Flatpak), macOS, and Windows are auto-detected.
+          Set <code>VCMI_HOME</code> if your VCMI data directory lives elsewhere.
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        Code and generated maps are licensed under the MIT License.
+        <a href="https://github.com/GabrielCpp/vcmi-mapgen">Source on GitHub</a>.
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
