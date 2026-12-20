@@ -1,0 +1,168 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_publish:
+        description: >-
+          Upload the version currently in the manifest even though release-please
+          has nothing new to release.
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      merged: ${{ steps.merged.outputs.merged }}
+    steps:
+      - name: Look for a merged release PR that is not tagged yet
+        id: merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          merged=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label 'autorelease: pending' \
+            --json number --jq 'length > 0')
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+
+  release-please:
+    needs: plan
+    if: needs.plan.outputs.merged != 'true' && !inputs.force_publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          target-branch: main
+          config-file: .release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - uses: actions/checkout@v4
+        if: steps.rp.outputs.pr
+        with:
+          ref: ${{ fromJSON(steps.rp.outputs.pr || '{}').headBranchName }}
+      - uses: astral-sh/setup-uv@v5
+        if: steps.rp.outputs.pr
+        with:
+          python-version: "3.12"
+      - name: Refresh uv.lock on the release branch
+        if: steps.rp.outputs.pr
+        run: |
+          uv lock
+          if ! git diff --quiet; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add uv.lock
+            git commit -m "chore: refresh uv.lock for the release"
+            git push
+          fi
+
+  verify:
+    needs: plan
+    if: needs.plan.outputs.merged == 'true' || inputs.force_publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --dev
+      - run: make check
+
+  tag:
+    needs: [plan, verify]
+    if: needs.plan.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.rp.outputs.releases_created }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          target-branch: main
+          config-file: .release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: [verify, tag]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      (needs.tag.outputs.releases_created == 'true' || inputs.force_publish)
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Build distribution
+        run: uv build --out-dir dist
+      - name: Smoke test wheel outside checkout
+        run: |
+          uv venv /tmp/vcmi-mapgen-smoke
+          uv pip install --python /tmp/vcmi-mapgen-smoke/bin/python dist/*.whl
+          uv pip check --python /tmp/vcmi-mapgen-smoke/bin/python
+          cd /tmp
+          /tmp/vcmi-mapgen-smoke/bin/vcmi-mapgen --help >/dev/null
+          /tmp/vcmi-mapgen-smoke/bin/python - <<'PY'
+          import importlib.metadata
+          from pathlib import Path
+          import tempfile
+
+          from vcmi_mapgen.cli.provenance import generator_version
+          from vcmi_mapgen.cli.settings import load_settings
+          from vcmi_mapgen.core.pipeline import Pipeline
+          from vcmi_mapgen.cli.steps import StepConfig, build_steps
+          from vcmi_mapgen.corpus.priors import load_priors
+          from vcmi_mapgen.corpus.tiler import load_tiler
+          from vcmi_mapgen.renderers import VmapRenderer
+          from vcmi_mapgen.vcmi.catalog.adapter import VcmiCatalog
+          from vcmi_mapgen.vcmi.catalog.tables import leaf_meta, taxonomy
+          from vcmi_mapgen.vcmi.formats import vmap as VM
+          from vcmi_mapgen.vcmi.formats.vmap.reader import header_template
+
+          s = load_settings()
+          assert s.out_dir == Path.cwd() / "out", s.out_dir
+          assert taxonomy()
+          assert leaf_meta()
+          priors = load_priors(s.pp_dir, s.pockets_file)
+          tiler = load_tiler(s.pp_dir)
+          assert header_template()
+          assert generator_version(s.root).startswith("vcmi-mapgen ")
+          license_text = importlib.metadata.distribution("vcmi-mapgen").read_text("licenses/LICENSE")
+          assert license_text and "MIT License" in license_text
+
+          pipeline = Pipeline(VcmiCatalog(), 36)
+          for name, step in build_steps(priors, StepConfig(1, 36)):
+              pipeline.add_step(step)
+              if name == "vegetation":
+                  break
+          state = pipeline.run()
+          with tempfile.TemporaryDirectory() as tmp:
+              out = VmapRenderer(tmp, tiler).render(state, "smoke.vmap", name="smoke")
+              doc = VM.read(out)
+              assert Path(out).stat().st_size > 0
+              assert doc.width == 36 and doc.height == 36
+          print("smoke test passed")
+          PY
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+          packages-dir: dist

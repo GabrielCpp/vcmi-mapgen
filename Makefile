@@ -5,7 +5,7 @@
 # to list them. Add your own repo-specific (non-agent) targets below the include.
 include .agents/agents.mk
 
-.PHONY: check lint test sweep golden golden-update delete-vcmi-maps
+.PHONY: check lint test sweep golden golden-update delete-vcmi-maps build release
 check:
 	$(MAKE) --no-print-directory -j2 -O lint test
 
@@ -26,6 +26,14 @@ golden:
 
 golden-update:
 	GOLDEN_UPDATE=1 uv run python -m pytest -q -p no:xdist -m golden vcmi_mapgen/golden_test.py
+
+build:
+	rm -rf dist && uv build --out-dir dist
+
+release:
+	gh workflow run release.yml --ref main
+	@echo "dispatched. The release PR appears in ~30s; find it with:"
+	@echo "  gh pr list --label 'autorelease: pending'"
 
 delete-vcmi-maps:
 	rm -rf ~/.var/app/eu.vcmi.VCMI/data/vcmi/Maps/VcmiMapsGen/* && rm -rf ./out/*
