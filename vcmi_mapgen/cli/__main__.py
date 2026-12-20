@@ -5,6 +5,7 @@ Subcommands:
                      (CLI-selectable overlays, renderers, stop point and vegetation
                      sampler). `--mods` enables mods with their dependencies and `--ban`
                      keeps named objects, artifacts, spells and creatures off.
+  regenerate      -> rebuild one or more maps in out/ directly from their run.json.
   pack            -> fill a VCMI map mod with generated maps: for each numbered slot of each
                      size, try seeds until one passes the fairness reading, the two-week mine
                      check and an AI game to day 28, then write the mod folder.
@@ -84,6 +85,7 @@ from vcmi_mapgen.cli.mine_stats import MINERS, mine_stats
 from vcmi_mapgen.cli.pack.run import PackOptions, pack
 from vcmi_mapgen.cli.patch_report import patch_report
 from vcmi_mapgen.cli.readings import readings
+from vcmi_mapgen.cli.regenerate import regenerate_maps, resolve_run_files
 from vcmi_mapgen.cli.render_sprites import render_sprites
 from vcmi_mapgen.cli.render_vmaps import render_vmaps
 from vcmi_mapgen.cli.settings import Settings, load_settings, open_install
@@ -166,6 +168,8 @@ class Args(argparse.Namespace):
     days: int = 28
     play_timeout: int = 1800
     author: str = "vcmi-mapgen"
+    targets: Sequence[str] = ()
+    all_maps: bool = False
 
 
 def _open_catalog(settings: Settings) -> VcmiInstall:
@@ -226,6 +230,12 @@ def cmd_generate(args: Args) -> None:
             front=args.front,
         ),
     )
+
+
+def cmd_regenerate(args: Args) -> None:
+    settings = load_settings()
+    run_files = resolve_run_files(args.targets, settings.out_dir, all_maps=args.all_maps)
+    _ = regenerate_maps(_open_catalog(settings), settings, run_files, jobs=args.jobs)
 
 
 def cmd_pack(args: Args) -> None:
@@ -621,6 +631,29 @@ def main() -> None:
     _add_vegetation_arg(pg)
     _add_content_args(pg)
     _ = pg.set_defaults(func=cmd_generate)
+
+    prg = sub.add_parser(
+        "regenerate",
+        help="rebuild one or more maps in out/ from their run.json",
+    )
+    _ = prg.add_argument(
+        "targets",
+        nargs="*",
+        help="map folder(s) under out/, run.json file(s), or a directory of map folders (e.g. out)",
+    )
+    _ = prg.add_argument(
+        "--all",
+        action="store_true",
+        dest="all_maps",
+        help="regenerate every map folder in out/ that has a run.json",
+    )
+    _ = prg.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="maps to regenerate in parallel (default: 1)",
+    )
+    _ = prg.set_defaults(func=cmd_regenerate)
 
     pin = sub.add_parser(
         "inspect",

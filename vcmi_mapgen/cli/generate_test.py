@@ -16,6 +16,7 @@ from vcmi_mapgen.cli.generate import (
     fresh_folder,
     install_map,
     parse_overlays,
+    read_run,
     replay_flags,
     title_of,
     write_run,
@@ -131,6 +132,36 @@ def test_run_json_records_every_flag(tmp_path: Path) -> None:
     assert record["size"] == 72
     assert record["content"] == {"banned": ["angel"], "mods": ["hota"]}
     assert set(record) == set(GenerateOptions.__dataclass_fields__)
+
+
+def test_read_run_round_trips_every_generate_option(tmp_path: Path) -> None:
+    opts = GenerateOptions(
+        seed=42,
+        size=108,
+        players=4,
+        teams="2v2",
+        water_mode="islands",
+        subterrain=True,
+        overlays="zone,blocking",
+        renderers="vmap",
+        stop_after="roads",
+        vegetation="gibbs",
+        content=ContentSetting(frozenset({"hota"}), frozenset({"angel", "grail"})),
+        density=1.25,
+        spread=0.5,
+        zone_spread=0.2,
+        name="Iron Valley",
+        install=True,
+        front="planned",
+    )
+    assert read_run(write_run(tmp_path, opts)) == opts
+
+
+def test_read_run_refuses_missing_required_fields(tmp_path: Path) -> None:
+    path = tmp_path / "run.json"
+    _ = path.write_text('{"seed": 1, "size": 72}\n', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        _ = read_run(path)
 
 
 def test_topology_json_holds_the_adjacency_the_territories_the_doors_and_the_rivals(

@@ -22,7 +22,7 @@ from vcmi_mapgen.cli.steps import (
     build_steps,
 )
 from vcmi_mapgen.core.grid.pockets import Pockets
-from vcmi_mapgen.core.model import MapState, Zone
+from vcmi_mapgen.core.model import JsonValue, MapState, Zone
 from vcmi_mapgen.core.pipeline import Pipeline
 from vcmi_mapgen.core.steps.doors.result import DoorGuard, DoorGuards
 from vcmi_mapgen.core.steps.gameplay.result import GameplayResult, TownsIndex
@@ -56,6 +56,7 @@ from vcmi_mapgen.vcmi.content.manifest import read_manifests
 from vcmi_mapgen.vcmi.content.mods import load_mods
 from vcmi_mapgen.vcmi.content.sprites import SpriteSource
 from vcmi_mapgen.vcmi.export import Provenance
+from vcmi_mapgen.vcmi.formats import json_value as jv
 from vcmi_mapgen.vcmi.formats.lod import lod
 from vcmi_mapgen.vcmi.formats.vmap import PLAYER_COLOURS
 from vcmi_mapgen.vcmi.install import VcmiInstall
@@ -312,6 +313,49 @@ def write_run(folder: Path, opts: GenerateOptions) -> Path:
     path = folder / "run.json"
     _ = path.write_text(json.dumps(run_record(opts), indent=2, sort_keys=True) + "\n")
     return path
+
+
+def _req_int(raw: Mapping[str, JsonValue], key: str, path: Path) -> int:
+    value = raw.get(key)
+    if not isinstance(value, int) or isinstance(value, bool):
+        sys.exit(f"invalid run.json at {path}: missing integer {key!r}")
+    return value
+
+
+def read_run(path: Path) -> GenerateOptions:
+    """Read a ``run.json`` file back into the ``GenerateOptions`` that rebuild the map."""
+    try:
+        parsed = jv.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"could not read {path}: {e}")
+    raw = jv.opt_object(parsed)
+    if raw is None:
+        sys.exit(f"invalid run.json at {path}: expected a JSON object")
+    content_raw = jv.as_object(raw.get("content"))
+    stop_after = raw.get("stop_after")
+    name = raw.get("name")
+    return GenerateOptions(
+        seed=_req_int(raw, "seed", path),
+        size=_req_int(raw, "size", path),
+        players=_req_int(raw, "players", path),
+        teams=jv.as_str(raw.get("teams"), "ffa"),
+        water_mode=jv.as_str(raw.get("water_mode"), DEFAULT_WATER),
+        subterrain=jv.opt_bool(raw.get("subterrain")) or False,
+        overlays=jv.as_str(raw.get("overlays"), DEFAULT_OVERLAYS),
+        renderers=jv.as_str(raw.get("renderers"), DEFAULT_RENDERERS),
+        stop_after=stop_after if isinstance(stop_after, str) else None,
+        vegetation=jv.as_str(raw.get("vegetation"), DEFAULT_VEGETATION),
+        content=ContentSetting(
+            frozenset(jv.str_list(content_raw.get("mods"))),
+            frozenset(jv.str_list(content_raw.get("banned"))),
+        ),
+        density=jv.as_float(raw.get("density"), 1.0),
+        spread=jv.as_float(raw.get("spread"), 1.0),
+        zone_spread=jv.as_float(raw.get("zone_spread"), 0.0),
+        name=name if isinstance(name, str) else None,
+        install=jv.opt_bool(raw.get("install")) or False,
+        front=jv.as_str(raw.get("front"), DEFAULT_FRONT),
+    )
 
 
 def topology_record(places: PlaceMap, guards: DoorGuards) -> dict[str, object]:

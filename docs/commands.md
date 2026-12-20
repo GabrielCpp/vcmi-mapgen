@@ -16,6 +16,13 @@ writes and the tools for inspecting maps, reading the corpus and building a map 
 
 `generate` empties the map's folder before it writes, so a rerun leaves no file from an
 earlier run. `run.json` records the seed, the size and every flag of the run.
+To rebuild one or more maps in `out/` directly from their `run.json`:
+
+```bash
+uv run python -m vcmi_mapgen.cli regenerate "out/Stormy Frontier (7)"
+uv run python -m vcmi_mapgen.cli regenerate --all --jobs 4
+```
+
 `topology.json` records each level's planned topology under `levels`: the realised place adjacency,
 the territory of each zone, the owner of each territory, and each door with its zones,
 territories, owners and tiles. Each door also records its guard: the tile, the creature level
