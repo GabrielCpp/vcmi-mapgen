@@ -178,6 +178,78 @@ def road_mask(roads: Mapping[Tile, int], x: int, y: int) -> int:
 
 
 ROAD_FOUR_BITS = 0b01011010
+_ROAD_N = 1 << 1
+_ROAD_W = 1 << 3
+_ROAD_E = 1 << 4
+_ROAD_S = 1 << 6
+
+_BASE_ROAD_EDGES: tuple[int, ...] = (
+    _ROAD_E | _ROAD_S,
+    _ROAD_E | _ROAD_S,
+    _ROAD_E | _ROAD_S,
+    _ROAD_E | _ROAD_S,
+    _ROAD_E | _ROAD_S,
+    _ROAD_E | _ROAD_S,
+    _ROAD_N | _ROAD_E | _ROAD_S,
+    _ROAD_N | _ROAD_E | _ROAD_S,
+    _ROAD_W | _ROAD_E | _ROAD_S,
+    _ROAD_W | _ROAD_E | _ROAD_S,
+    _ROAD_N | _ROAD_S,
+    _ROAD_N | _ROAD_S,
+    _ROAD_W | _ROAD_E,
+    _ROAD_W | _ROAD_E,
+    _ROAD_S,
+    _ROAD_E,
+    _ROAD_N | _ROAD_W | _ROAD_E | _ROAD_S,
+)
+
+_FALLBACK_ROAD: dict[int, ViewMirror] = {
+    0: (14, 2),
+    _ROAD_N: (14, 2),
+    _ROAD_S: (14, 0),
+    _ROAD_E: (15, 0),
+    _ROAD_W: (15, 1),
+    _ROAD_N | _ROAD_S: (10, 0),
+    _ROAD_W | _ROAD_E: (12, 0),
+    _ROAD_E | _ROAD_S: (0, 0),
+    _ROAD_W | _ROAD_S: (0, 1),
+    _ROAD_N | _ROAD_E: (0, 2),
+    _ROAD_N | _ROAD_W: (0, 3),
+    _ROAD_N | _ROAD_E | _ROAD_S: (6, 0),
+    _ROAD_N | _ROAD_W | _ROAD_S: (6, 1),
+    _ROAD_W | _ROAD_E | _ROAD_S: (8, 0),
+    _ROAD_N | _ROAD_W | _ROAD_E: (8, 2),
+    _ROAD_N | _ROAD_W | _ROAD_E | _ROAD_S: (16, 0),
+}
+
+
+def road_frame_edges(od: int, om: int) -> int:
+    if not 0 <= od < len(_BASE_ROAD_EDGES):
+        return 0
+    edges = _BASE_ROAD_EDGES[od]
+    if om & 1:
+        west = edges & _ROAD_W
+        east = edges & _ROAD_E
+        edges = (edges & ~(_ROAD_W | _ROAD_E)) | (_ROAD_E if west else 0) | (_ROAD_W if east else 0)
+    if om & 2:
+        north = edges & _ROAD_N
+        south = edges & _ROAD_S
+        edges = (
+            (edges & ~(_ROAD_N | _ROAD_S)) | (_ROAD_S if north else 0) | (_ROAD_N if south else 0)
+        )
+    return edges
+
+
+def _matching_road(
+    hit: collections.Counter[ViewMirror] | None, four: int
+) -> collections.Counter[ViewMirror]:
+    if not hit:
+        return collections.Counter()
+    if four == 0:
+        return hit
+    return collections.Counter(
+        {vm: n for vm, n in hit.items() if road_frame_edges(vm[0], vm[1]) == four}
+    )
 
 
 VARIANT_SHARE = 0.25
@@ -187,9 +259,12 @@ straight frames, so the tiler picks one by position."""
 
 
 def _road_frame(mask: int, x: int, y: int, tables: TilerTables) -> ViewMirror:
-    hit = tables.road_exact.get(mask) or tables.road_four.get(mask & ROAD_FOUR_BITS)
+    four = mask & ROAD_FOUR_BITS
+    hit = _matching_road(tables.road_exact.get(mask), four) or _matching_road(
+        tables.road_four.get(four), four
+    )
     if not hit:
-        return (0, 0)
+        return _FALLBACK_ROAD.get(four, (14, 2))
     ranked = hit.most_common()
     opts = sorted(vm for vm, n in ranked if n >= VARIANT_SHARE * ranked[0][1])
     return opts[(x * 7 + y * 13) % len(opts)]

@@ -7,9 +7,11 @@ from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.vcmi.tiles import (
     CLEAN_VIEWS,
+    ROAD_FOUR_BITS,
     Cell,
     TilerTables,
     decode_tile_string,
+    road_frame_edges,
     road_mask,
     tile,
     tile_string,
@@ -46,14 +48,49 @@ def test_road_mask_sets_one_bit_per_road_neighbour() -> None:
 
 
 def test_tile_strings_draws_each_road_with_the_frame_of_its_neighbours() -> None:
-    straight = collections.Counter({(9, 0): 3})
+    straight = collections.Counter({(12, 0): 3})
     tables = TilerTables({}, {}, {}, road_exact={(1 << 3) | (1 << 4): straight})
     grid = [[Terrain.GRASS] * 3 for _ in range(3)]
     roads = {(0, 1): Road.DIRT, (1, 1): Road.GRAVEL, (2, 1): Road.DIRT}
     rows = tile_strings(grid, tables, roads)
     assert decode_tile_string(rows[1][1]).ot == Road.GRAVEL
-    assert decode_tile_string(rows[1][1]).od == 9
+    assert decode_tile_string(rows[1][1]).od == 12
     assert all("p" not in s[2:] for s in rows[0])
+
+
+def test_every_road_mask_matches_its_cardinal_edges_with_corpus_tiler() -> None:
+    tables = corpus_tiler()
+    offsets = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy)
+    grid = [[Terrain.GRASS] * 7 for _ in range(7)]
+    for mask in range(256):
+        four = mask & ROAD_FOUR_BITS
+        if four == 0:
+            continue
+        for oy in range(4):
+            for ox in range(4):
+                cx, cy = 1 + ox, 1 + oy
+                roads = {(cx, cy): Road.DIRT}
+                for bit, (dx, dy) in enumerate(offsets):
+                    if mask & (1 << bit):
+                        roads[(cx + dx, cy + dy)] = Road.DIRT
+                cell = tile(grid, tables, roads)[cy][cx]
+                assert road_frame_edges(cell.od, cell.om) == four, (mask, ox, oy, cell.od, cell.om)
+
+
+def test_road_frame_rejects_mismatched_exact_and_falls_back() -> None:
+    bad_exact = collections.Counter({(14, 2): 10})
+    good_four = collections.Counter({(13, 0): 5})
+    we = (1 << 3) | (1 << 4)
+    grid = [[Terrain.GRASS] * 3 for _ in range(3)]
+    roads = {(0, 1): Road.DIRT, (1, 1): Road.DIRT, (2, 1): Road.DIRT}
+    tables_with_four = TilerTables(
+        {}, {}, {}, road_exact={we: bad_exact}, road_four={we: good_four}
+    )
+    cell = tile(grid, tables_with_four, roads)[1][1]
+    assert (cell.od, cell.om) == (13, 0)
+    tables_no_four = TilerTables({}, {}, {}, road_exact={we: bad_exact})
+    cell2 = tile(grid, tables_no_four, roads)[1][1]
+    assert road_frame_edges(cell2.od, cell2.om) == we
 
 
 def test_a_hota_tile_decodes_to_its_stand_in() -> None:

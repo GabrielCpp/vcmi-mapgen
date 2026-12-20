@@ -2,6 +2,8 @@
 and passages the terrain planned, each player town's approach, each place's sites and the
 entrance each road ends on."""
 
+from __future__ import annotations
+
 import collections
 import random
 from collections.abc import Iterable, Sequence
@@ -53,7 +55,7 @@ def door_of(obj: PlacedObject, tile: Tile) -> Tile | None:
     near = sorted(
         (abs(x - tile[0]), (x, y))
         for (x, y), role in cells
-        if role is Role.ENTRANCE and abs(x - tile[0]) <= 1 and 0 <= tile[1] - y <= 1
+        if role is Role.ENTRANCE and abs(x - tile[0]) + (tile[1] - y) == 1 and tile[1] >= y
     )
     return near[0][1] if near else None
 

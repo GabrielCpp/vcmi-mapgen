@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import pytest
 
 from vcmi_mapgen.core.catalog import Catalog, PlacementContext
+from vcmi_mapgen.core.grid.components import components
 from vcmi_mapgen.core.model import MapState, Role, Tile, footprint
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.pipeline import PipelineStep, ProviderRegistry
@@ -29,6 +30,7 @@ from vcmi_mapgen.core.steps import (
 )
 from vcmi_mapgen.core.steps.roads.network import PassageRoads
 from vcmi_mapgen.core.steps.roads.sites import SITE_PURPOSES, homes_of
+from vcmi_mapgen.core.steps.roads.straight import corner_joins
 from vcmi_mapgen.core.steps.terrain_gen.coastline import NoiseForm
 from vcmi_mapgen.core.steps.terrain_gen.model import TerrainOptions
 from vcmi_mapgen.core.steps.terrain_gen.places import PlacesTerrain
@@ -131,3 +133,16 @@ def test_no_road_crosses_a_closed_border(road_run: RoadRun) -> None:
     crossed = crossed_pairs(road_run.places.label, road_run.state.roads[0])
     assert crossed
     assert all(kinds.get(pq, AdjacencyKind.CLOSED) != AdjacencyKind.CLOSED for pq in crossed)
+
+
+def test_no_road_has_a_diagonal_break_or_isolated_tile(road_run: RoadRun) -> None:
+    roads = set(road_run.state.roads[0])
+    comp_of = components(roads)
+    assert [(u, v) for u, v in corner_joins(roads) if comp_of[u] != comp_of[v]] == []
+    if len(roads) > 1:
+        isolated = [
+            (x, y)
+            for x, y in sorted(roads)
+            if not any((x + dx, y + dy) in roads for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        ]
+        assert isolated == []

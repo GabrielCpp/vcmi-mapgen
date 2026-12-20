@@ -65,3 +65,18 @@ def test_liftable_holds_a_lone_tree_and_no_gameplay_object() -> None:
     land = {(x, y) for x in range(10) for y in range(10)}
     objs = [_tree(4, 2), PlacedObject(6, 2, 0, Purpose.MINE, "mine", Footprint.one(Role.BLOCKING))]
     assert liftable(land - _blocked(objs), frozenset(), land, objs) == {(4, 2)}
+
+
+def test_straighten_does_not_bridge_two_already_connected_road_tiles() -> None:
+    land = {(x, y) for x in range(10) for y in range(10)}
+    roads = {
+        (2, 2): Road.DIRT,
+        (3, 2): Road.DIRT,
+        (2, 3): Road.DIRT,
+        (4, 3): Road.DIRT,
+        (2, 4): Road.DIRT,
+        (3, 4): Road.DIRT,
+        (4, 4): Road.DIRT,
+    }
+    got = straighten(roads, land, frozenset(), land, [])
+    assert got.roads == roads

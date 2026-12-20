@@ -26,6 +26,31 @@ class Straightened:
     walk: frozenset[Tile]
 
 
+def _connected(roads: AbstractSet[Tile], u: Tile, v: Tile) -> bool:
+    seen = {u}
+    todo = deque([u])
+    while todo:
+        x, y = todo.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (x + dx, y + dy)
+            if n == v:
+                return True
+            if n in roads and n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return False
+
+
+def completes_square(roads: AbstractSet[Tile], t: Tile) -> bool:
+    """Whether laying a road on ``t`` fills a 2x2 square with tiles already in ``roads``."""
+    x, y = t
+    return any(
+        (x + dx, y) in roads and (x, y + dy) in roads and (x + dx, y + dy) in roads
+        for dx in (-1, 1)
+        for dy in (-1, 1)
+    )
+
+
 def corner_joins(roads: AbstractSet[Tile]) -> list[tuple[Tile, Tile]]:
     """Each two road tiles that touch by a corner alone, in tile order."""
     out: list[tuple[Tile, Tile]] = []
@@ -170,7 +195,11 @@ def straighten(
             tried.add((u, v))
             if (u[0], v[1]) in out or (v[0], u[1]) in out:
                 continue
-            sides = [(v[0], u[1]), (u[0], v[1])]
+            if _connected(out.keys(), u, v):
+                continue
+            sides = [s for s in ((v[0], u[1]), (u[0], v[1])) if not completes_square(out.keys(), s)]
+            if not sides:
+                continue
             open_side = next((s for s in sides if ground.bare(s)), None)
             if open_side is not None:
                 out[open_side] = out[u]

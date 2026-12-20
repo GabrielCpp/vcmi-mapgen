@@ -1,18 +1,23 @@
 """Tests for the seat gift the roads step stands."""
 
 from vcmi_mapgen.core.catalog import Catalog
-from vcmi_mapgen.core.model import Gift, MapState, PlacedObject, Tile
+from vcmi_mapgen.core.model import Footprint, Gift, MapState, PlacedObject, Role, Tile
 from vcmi_mapgen.core.model.purpose import Purpose
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
 from vcmi_mapgen.core.pipeline import ProviderRegistry
+from vcmi_mapgen.core.planning.entrances import plan_passages
 from vcmi_mapgen.core.planning.seat_plan import SeatPlan
 from vcmi_mapgen.core.priors.bundle import Priors
+from vcmi_mapgen.core.priors.places import RoadStats
+from vcmi_mapgen.core.reading.ground import read_ground
+from vcmi_mapgen.core.reading.places import PlaceRole
 from vcmi_mapgen.core.steps.loot.result import LootResult
+from vcmi_mapgen.core.steps.roads.layer import RoadLevel
 from vcmi_mapgen.core.steps.roads.network import PassageRoads
 from vcmi_mapgen.core.steps.roads.sites_test import TOWN
 from vcmi_mapgen.core.steps.roads.step import RoadsStep
-from vcmi_mapgen.core.steps.terrain_gen.result import PlaceMap
+from vcmi_mapgen.core.steps.terrain_gen.result import LevelPlaces, PlaceMap, PlannedPlace
 
 SIZE = 16
 WALK = frozenset((x, y) for x in range(SIZE) for y in range(SIZE))
@@ -91,3 +96,62 @@ def test_the_gift_tile_is_the_same_on_every_run(catalog: Catalog, priors: Priors
         step, state = _step(priors, (0,), (900,), 9)
         tiles.append(tuple(g.tile for g in step.gifts(catalog, state, {0: WALK}).gifts))
     assert tiles[0] == tiles[1]
+
+
+def test_roads_step_retries_when_two_trees_jointly_bridge_regions(
+    catalog: Catalog, priors: Priors
+) -> None:
+    size = 10
+    wall_coords = {
+        (x, y)
+        for x in (4, 5)
+        for y in range(size)
+        if (x, y) not in {(4, 3), (5, 3), (4, 4), (5, 4)}
+    }
+    objs = [
+        PlacedObject(x, y, 0, Purpose.MINE, "mine", Footprint.one(Role.BLOCKING))
+        for x, y in sorted(wall_coords)
+    ]
+    objs.append(PlacedObject(4, 3, 0, Purpose.DECORATION, "tree1", Footprint.one(Role.BLOCKING)))
+    objs.append(PlacedObject(5, 3, 0, Purpose.DECORATION, "tree2", Footprint.one(Role.BLOCKING)))
+    objs.append(PlacedObject(4, 5, 0, Purpose.GUARD, "guard", Footprint.one(Role.VISIT)))
+    town = PlacedObject(2, 3, 0, "TOWN", Purpose.TOWN, TOWN)
+    site_town = PlacedObject(9, 3, 0, "TOWN", Purpose.TOWN, TOWN)
+    objs.extend([town, site_town])
+    state = MapState(
+        size=size,
+        terrain={0: [[Terrain.GRASS] * size for _ in range(size)]},
+        objs=objs,
+        player_towns=[town],
+    )
+    label = [[0] * size for _ in range(size)]
+    places = LevelPlaces(
+        label=label,
+        places={0: PlannedPlace(PlaceRole.HOME, 0, Terrain.GRASS)},
+        adjacency=frozenset(),
+        kinds={},
+        passages=plan_passages(label, {}),
+    )
+    ctx = ProviderRegistry()
+    ctx.provide(PlaceMap({0: places}))
+
+    class _CrossingLayer:
+        def lay(self, stats: RoadStats, level: RoadLevel) -> dict[Tile, Road]:
+            _ = stats
+            if {(4, 3), (5, 3)} <= level.lift:
+                return {t: Road.DIRT for t in ((3, 3), (4, 3), (4, 4), (5, 4), (5, 3), (6, 3))}
+            return {t: Road.DIRT for t in ((3, 4), (4, 4), (5, 4), (6, 4))}
+
+    step = RoadsStep(priors, _CrossingLayer(), seed=1)
+    step.inject(ctx)
+    step.run(catalog, state)
+    after = read_ground(catalog, state, 0)
+    assert after is not None
+    entrances = {
+        t
+        for o in state.objs
+        if o.purpose == Purpose.TOWN
+        for t, role in o.footprint.at(o.x, o.y)
+        if role is Role.ENTRANCE
+    }
+    assert set(state.roads[0]) - after.walk <= entrances

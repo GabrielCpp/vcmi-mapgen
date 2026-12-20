@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+from vcmi_mapgen.core.grid.reach import reach
 from vcmi_mapgen.core.model import Tile
 from vcmi_mapgen.core.model.road import Road
 from vcmi_mapgen.core.model.terrain import Terrain
@@ -11,7 +12,16 @@ from vcmi_mapgen.core.reading.borders import AdjacencyKind
 from vcmi_mapgen.core.reading.places import PlaceRole
 from vcmi_mapgen.core.reading.roads import crossed_pairs
 from vcmi_mapgen.core.steps.roads.layer import RoadLevel, RoadPlace
-from vcmi_mapgen.core.steps.roads.network import RoadRules, door_fits, lay_network, rules_of
+from vcmi_mapgen.core.steps.roads.network import (
+    RoadRules,
+    apart,
+    door_fits,
+    lay_network,
+    rules_of,
+    soft_apart,
+    step_cost,
+)
+from vcmi_mapgen.core.steps.roads.route import route
 
 W, H = 12, 6
 HOME: Tile = (1, 3)
@@ -168,12 +178,24 @@ def _thirds(sites: dict[int, tuple[Tile, ...]]) -> RoadLevel:
     )
 
 
-def test_a_road_passes_a_squeeze_the_land_joins_only_by_a_corner() -> None:
+def test_a_road_refuses_an_unliftable_corner_squeeze() -> None:
     wall = {(3, y) for y in range(H) if y != 3} | {(2, 3)}
     walk = frozenset((x, y) for x in range(W) for y in range(H) if (x, y) not in wall)
     roads = lay_network(_level(AdjacencyKind.OPEN, walk), _rules())
+    assert SITE not in roads
+    assert HOME in roads
+    assert reach(set(roads), [HOME]) == set(roads)
+
+
+def test_a_road_passes_a_corner_squeeze_by_lifting_a_side_tree() -> None:
+    wall = {(3, y) for y in range(H) if y != 3} | {(2, 3)}
+    walk = frozenset((x, y) for x in range(W) for y in range(H) if (x, y) not in wall)
+    level = replace(_level(AdjacencyKind.OPEN, walk), lift=frozenset({(2, 3)}))
+    roads = lay_network(level, _rules())
     assert SITE in roads
-    assert (3, 3) in roads
+    assert (2, 3) in roads
+    assert HOME in roads
+    assert reach(set(roads), [HOME]) == set(roads)
 
 
 def test_a_road_goes_around_a_squeeze_when_a_straight_way_exists() -> None:
@@ -248,7 +270,7 @@ def test_no_road_rings_a_block_to_dodge_a_corner_step() -> None:
         "##a.#....",
         "#.#b.....",
         ".#.#.####",
-        ".####..#.",
+        ".###t..#.",
         "##..T#.##",
         "###....##",
         ".###.####",
@@ -301,3 +323,68 @@ def test_a_leg_never_lifts_two_trees_in_a_row() -> None:
     roads = lay_network(level, RoadRules(share=1.0))
     assert marks["a"] not in roads
     assert not level.lift & set(roads)
+
+
+def _squares2x2(roads: set[Tile]) -> list[Tile]:
+    return [
+        (x, y)
+        for x, y in sorted(roads)
+        if {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)} <= roads
+    ]
+
+
+def test_a_leg_does_not_step_into_the_crook_of_a_road_bend() -> None:
+    w, h = 6, 4
+    label = [[0] * w for _ in range(h)]
+    terrain = [[Terrain.GRASS] * w for _ in range(h)]
+    walk = frozenset((x, y) for x in range(w) for y in range(h))
+    existing = {
+        (1, 0): Road.DIRT,
+        (2, 0): Road.DIRT,
+        (2, 1): Road.DIRT,
+        (3, 1): Road.DIRT,
+    }
+    level = RoadLevel(
+        walk=walk,
+        terrain=terrain,
+        label=label,
+        places={0: RoadPlace(PlaceRole.HOME, Terrain.GRASS)},
+        kinds={},
+        passages=plan_passages(label, {}),
+        homes=((0, (1, 0)),),
+    )
+    cost = step_cost(level, RoadRules(share=1.0), {}, {0})
+    path = route(list(existing), {(0, 1)}, apart(cost, existing.keys(), {(0, 1)}), 0.5)
+    assert path is not None
+    assert (1, 1) not in path
+    assert _squares2x2(set(existing) | set(path)) == []
+
+
+def test_a_fallback_leg_walks_on_an_existing_road_rather_than_parallel_beside_it() -> None:
+    w, h = 7, 7
+    label = [[1 if x >= 4 else 0 for x in range(w)] for _ in range(h)]
+    terrain = [[Terrain.GRASS] * w for _ in range(h)]
+    walk = frozenset((x, y) for x in range(w) for y in range(h) if not (x == 1 and 0 < y < 5))
+    existing = (
+        {(4, y): Road.DIRT for y in range(h)}
+        | {(x, 5): Road.DIRT for x in range(4)}
+        | {(2, 0): Road.DIRT}
+    )
+    level = RoadLevel(
+        walk=walk,
+        terrain=terrain,
+        label=label,
+        places={
+            0: RoadPlace(PlaceRole.HOME, Terrain.GRASS),
+            1: RoadPlace(PlaceRole.MIDDLE, Terrain.GRASS),
+        },
+        kinds={},
+        passages=plan_passages(label, {}),
+        homes=((0, (0, 5)),),
+    )
+    cost = step_cost(level, RoadRules(share=1.0), {}, {0})
+    sources = [(x, 5) for x in range(4)]
+    assert route(sources, {(3, 0)}, apart(cost, existing.keys(), {(3, 0)}), 0.5) is None
+    path = route(sources, {(3, 0)}, soft_apart(cost, existing.keys(), {(3, 0)}), 0.5)
+    assert path is not None
+    assert _squares2x2(set(existing) | set(path)) == []

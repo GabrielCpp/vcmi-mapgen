@@ -79,13 +79,18 @@ class RoadsStep(PipelineStep):
             open_land = ground.land - map_state.gate_blk.get(level, frozenset())
             objs = map_state.objs_by_level([level])[level]
             fought = ground.zoc | ground.passages
-            lv = replace(
+            base = replace(
                 road_level(catalog, ground, places, map_state, level),
                 surface=surface,
-                lift=liftable(ground.walk, fought, open_land, objs),
             )
-            laid = self.layer.lay(stats.roads, lv)
-            straight = straighten(laid, ground.walk, fought, open_land, objs)
+            lift = liftable(ground.walk, fought, open_land, objs)
+            while True:
+                laid = self.layer.lay(stats.roads, replace(base, lift=lift))
+                straight = straighten(laid, ground.walk, fought, open_land, objs)
+                refused = (laid.keys() & lift) - straight.walk
+                if not refused:
+                    break
+                lift -= refused
             map_state.lift(straight.lifted)
             map_state.roads[level] = straight.roads
             walks[level] = straight.walk

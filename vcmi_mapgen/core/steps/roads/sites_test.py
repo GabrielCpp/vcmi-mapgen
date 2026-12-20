@@ -71,6 +71,10 @@ def test_the_door_is_the_entrance_beside_a_tile_on_its_row() -> None:
     assert door_of(_obj(SHRINE, 5, 5), (6, 5)) == (5, 5)
 
 
+def test_a_door_never_joins_diagonally_above_its_visit_tile() -> None:
+    assert door_of(_obj(TOWN, 5, 5), (3, 6)) is None
+
+
 def test_a_tile_above_the_entrance_has_no_door() -> None:
     assert door_of(_obj(TOWN, 5, 5), (3, 4)) is None
 

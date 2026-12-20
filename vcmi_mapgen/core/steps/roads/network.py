@@ -22,6 +22,7 @@ from vcmi_mapgen.core.priors.places import RoadStats
 from vcmi_mapgen.core.reading.borders import AdjacencyKind
 from vcmi_mapgen.core.steps.roads.layer import RoadLevel
 from vcmi_mapgen.core.steps.roads.route import StepCost, route
+from vcmi_mapgen.core.steps.roads.straight import completes_square
 
 TURN = 0.5
 PENALTY = 2.0
@@ -29,8 +30,9 @@ SHARE = 0.1
 RATE = 0.25
 MIN_RATE = 0.01
 COURTESY = 12.0
-SQUEEZE = 48.0
 LIFT = 4.0
+HUG = 16.0
+SQUARE = 48.0
 
 RING = ((-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))
 
@@ -100,34 +102,25 @@ def crosses(level: RoadLevel, gate: Mapping[Pair, AbstractSet[Tile]], u: Tile, v
     )
 
 
-def squeezed(walk: AbstractSet[Tile], u: Tile, v: Tile) -> bool:
-    """Whether the diagonal step from ``u`` to ``v`` is the only way between them: neither
-    tile beside both is walkable."""
-    return (u[0], v[1]) not in walk and (v[0], u[1]) not in walk
-
-
 def step_cost(
     level: RoadLevel,
     rules: RoadRules,
     gate: Mapping[Pair, AbstractSet[Tile]],
     allowed: AbstractSet[int],
 ) -> StepCost:
-    """The price of a road step inside the places ``allowed``, None off the walkable tiles
-    or across a border no passage opens. A diagonal step is allowed only through a squeeze,
-    where the land joins by that corner alone, and costs SQUEEZE more, so a road takes one
-    only where no straight way is near. A step onto the sprite of an object the road does not
-    lead to costs COURTESY more. A step onto a tile of ``lift`` costs LIFT more, so a road
-    cuts through one tree rather than wrap round it, and never steps from one such tile onto
-    another."""
+    """The price of a road step inside the places ``allowed``, None off the walkable tiles,
+    on a diagonal, or across a border no passage opens. A step onto the sprite of an object
+    the road does not lead to costs COURTESY more. A step onto a tile of ``lift`` costs LIFT
+    more, so a road cuts through one tree rather than wrap round it, and never steps from
+    one such tile onto another."""
 
     def cost(u: Tile, v: Tile) -> float | None:
+        if u[0] != v[0] and u[1] != v[1]:
+            return None
         lift = v in level.lift
         if v not in level.walk and not lift:
             return None
         if lift and u in level.lift:
-            return None
-        corner = u[0] != v[0] and u[1] != v[1]
-        if corner and not squeezed(level.walk, u, v):
             return None
         b = level.label[v[1]][v[0]]
         if b not in allowed:
@@ -135,9 +128,30 @@ def step_cost(
         if level.label[u[1]][u[0]] != b and not crosses(level, gate, u, v):
             return None
         base = 1.0 if level.terrain[v[1]][v[0]] == level.places[b].dominant else rules.penalty
-        return base + COURTESY * (v in level.shy) + SQUEEZE * corner + LIFT * lift
+        return base + COURTESY * (v in level.shy) + LIFT * lift
 
     return cost
+
+
+def _squares_step(roads: AbstractSet[Tile], u: Tile, v: Tile) -> bool:
+    if v in roads:
+        return False
+    if completes_square(roads, v):
+        return True
+    if u in roads:
+        return False
+    dx, dy = v[0] - u[0], v[1] - u[1]
+    return any(
+        (u[0] + sx, u[1] + sy) in roads and (v[0] + sx, v[1] + sy) in roads
+        for sx, sy in ((-dy, dx), (dy, -dx))
+    )
+
+
+def _near_road(roads: AbstractSet[Tile], targets: AbstractSet[Tile], v: Tile) -> bool:
+    return any(
+        t in roads and t not in targets
+        for t in ((v[0] + dx, v[1] + dy) for dx, dy in ((0, 0), *NB8))
+    )
 
 
 def apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) -> StepCost:
@@ -145,18 +159,31 @@ def apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) 
     tile, or onto a tile beside one, is refused unless that road tile is a target, so the leg
     never runs back beside the road it left and closes a ring with it."""
 
-    def near(v: Tile) -> bool:
-        return any(
-            t in roads and t not in targets
-            for t in ((v[0] + dx, v[1] + dy) for dx, dy in ((0, 0), *NB8))
-        )
-
     def bounded(u: Tile, v: Tile) -> float | None:
-        if u not in roads and v not in targets and near(v):
+        if _squares_step(roads, u, v):
+            return None
+        if u not in roads and v not in targets and _near_road(roads, targets, v):
             return None
         return cost(u, v)
 
     return bounded
+
+
+def soft_apart(cost: StepCost, roads: AbstractSet[Tile], targets: AbstractSet[Tile]) -> StepCost:
+    """``cost`` for a fallback leg that penalises hugging existing roads or closing 2x2 squares."""
+
+    def penalized(u: Tile, v: Tile) -> float | None:
+        c = cost(u, v)
+        if c is None:
+            return None
+        if v not in roads:
+            if _squares_step(roads, u, v):
+                c += SQUARE
+            if u not in roads and v not in targets and _near_road(roads, targets, v):
+                c += HUG
+        return c
+
+    return penalized
 
 
 def door_fits(roads: AbstractSet[Tile], t: Tile) -> bool:
@@ -166,7 +193,7 @@ def door_fits(roads: AbstractSet[Tile], t: Tile) -> bool:
     ring = [(t[0] + dx, t[1] + dy) in roads for dx, dy in RING]
     if sum(1 for i, on in enumerate(ring) if on and not ring[i - 1]) > 1:
         return False
-    return not any(ring[i] and ring[i - 1] and ring[i - 2] for i in range(1, 8, 2))
+    return not completes_square(roads, t)
 
 
 @dataclass
@@ -189,7 +216,13 @@ class _Net:
     ) -> list[Tile] | None:
         cost = step_cost(self.level, self.rules, self.gate, allowed)
         path = route(sources, targets, apart(cost, self.roads.keys(), targets), self.rules.turn)
-        return path if path is not None else route(sources, targets, cost, self.rules.turn)
+        return (
+            path
+            if path is not None
+            else route(
+                sources, targets, soft_apart(cost, self.roads.keys(), targets), self.rules.turn
+            )
+        )
 
     def fresh(self, path: Sequence[Tile]) -> int:
         return sum(1 for t in path if t not in self.roads)
