@@ -82,7 +82,17 @@ def _load_json[T](path: Path, _shape: type[T]) -> T:
         return cast(T, json.load(fh))
 
 
-DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "catalog"
+def _catalog_dir() -> Path:
+    local = Path(__file__).resolve().parents[3] / "data" / "catalog"
+    if local.is_dir():
+        return local
+    bundled = Path(__file__).resolve().parents[2] / "_data" / "catalog"
+    if bundled.is_dir():
+        return bundled
+    return local
+
+
+DATA_DIR = _catalog_dir()
 
 
 @cache

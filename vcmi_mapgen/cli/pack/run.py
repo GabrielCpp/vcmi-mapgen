@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.metadata
 import shutil
 import statistics
 from collections.abc import Mapping, Sequence
@@ -221,6 +222,14 @@ def split_resume(
     return resume
 
 
+def _read_license(root: Path) -> str:
+    path = root / LICENSE_FILE
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    text = importlib.metadata.distribution("vcmi-mapgen").read_text(f"licenses/{LICENSE_FILE}")
+    return text if text is not None else ""
+
+
 def pack(install: VcmiInstall, settings: Settings, opts: PackOptions) -> int:
     """Fill every slot not yet kept or tried out, write the mod from every kept slot and print
     the summary. Returns 0 when every slot holds a map, 1 otherwise."""
@@ -244,7 +253,7 @@ def pack(install: VcmiInstall, settings: Settings, opts: PackOptions) -> int:
             print(_line(record), flush=True)
     ordered = [records[slot.stem] for slot in slots]
     skipped = [] if opts.arena is not None else ["play"]
-    license_text = (settings.root / LICENSE_FILE).read_text(encoding="utf-8")
+    license_text = _read_license(settings.root)
     credits = Credits(generator_version(settings.root), opts.author, license_text)
     mod = write_mod(opts.out / MOD_FOLDER, work, ordered, credits, skipped)
     print(f"mod: {mod}")

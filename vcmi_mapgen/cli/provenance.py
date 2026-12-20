@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import subprocess
 import tomllib
 from pathlib import Path
@@ -31,9 +32,13 @@ def _short_commit(root: Path) -> str:
 def generator_version(root: Path) -> str:
     """``vcmi-mapgen <version> (<short commit>)`` from ``root``'s ``pyproject.toml`` and
     git, without the commit when git gives none."""
-    with (root / "pyproject.toml").open("rb") as handle:
-        data = jv.as_object(cast("JsonValue", tomllib.load(handle)))
-    version = jv.as_str(jv.as_object(data.get("project")).get("version"))
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        with pyproject.open("rb") as handle:
+            data = jv.as_object(cast("JsonValue", tomllib.load(handle)))
+        version = jv.as_str(jv.as_object(data.get("project")).get("version"))
+    else:
+        version = importlib.metadata.version("vcmi-mapgen")
     commit = _short_commit(root)
     text = f"vcmi-mapgen {version}"
     return f"{text} ({commit})" if commit else text

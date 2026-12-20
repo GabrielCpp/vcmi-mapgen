@@ -229,3 +229,7 @@ def test_replay_flags_name_the_mods_and_the_bans() -> None:
 def test_generator_version_is_the_version_alone_outside_a_git_repo(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.2.3"\n')
     assert generator_version(tmp_path) == "vcmi-mapgen 1.2.3"
+
+
+def test_generator_version_falls_back_to_package_metadata(tmp_path: Path) -> None:
+    assert generator_version(tmp_path).startswith("vcmi-mapgen ")
