@@ -1,7 +1,7 @@
 # Map generator reference
 
 **Reader:** contributors and coding agents maintaining the generator.
-**Scope:** this page states the architecture, 15-step pipeline order, stage contracts, and invariants of the current generator. Users start at [README.md](../../README.md), [how-it-works.md](../how-it-works.md), and [commands.md](../commands.md). Historical July 2026 notes stay in [marked-point-process-generation.md](marked-point-process-generation.md) and [pp-generator-v5-changes.md](pp-generator-v5-changes.md).
+**Scope:** this page states the architecture, 15-step pipeline order, stage contracts, and invariants of the current generator. Detailed formulas, thresholds, and sampling rules live in [docs/math/README.md](../math/README.md). Users start at [README.md](../../README.md), [how-it-works.md](../how-it-works.md), and [commands.md](../commands.md). Historical July 2026 notes stay in [marked-point-process-generation.md](marked-point-process-generation.md) and [pp-generator-v5-changes.md](pp-generator-v5-changes.md).
 
 ---
 
